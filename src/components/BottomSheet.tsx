@@ -18,6 +18,7 @@ type Props = {
   children: ReactNode;
   maxHeight?: ViewStyle["maxHeight"];
   sheetStyle?: ViewStyle;
+  fitContent?: boolean;
 };
 
 export default function BottomSheet({
@@ -26,6 +27,7 @@ export default function BottomSheet({
   children,
   maxHeight = "85%",
   sheetStyle,
+  fitContent = false,
 }: Props) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -47,12 +49,15 @@ export default function BottomSheet({
           <View
             style={[
               s.sheet,
-              { maxHeight, height: maxHeight, paddingBottom: 20 + insets.bottom },
+              { maxHeight, paddingBottom: 20 + insets.bottom },
+              !fitContent && { height: maxHeight },
               sheetStyle,
             ]}
           >
             <View style={s.handle} />
-            <View style={s.content}>{children}</View>
+            <View style={[s.content, fitContent && s.contentFit]}>
+              {children}
+            </View>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -83,6 +88,10 @@ function createStyles(colors: ColorScheme) {
     content: {
       flex: 1,
       minHeight: 0,
+    },
+    contentFit: {
+      flex: 0,
+      minHeight: undefined,
     },
     handle: {
       width: 40,
