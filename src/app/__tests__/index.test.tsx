@@ -236,6 +236,7 @@ describe("HomeScreen", () => {
 
     expect(screen.getByText("DONE FOR TODAY ✓")).toBeTruthy();
     expect(screen.getByText(/workout done for today/)).toBeTruthy();
+    expect(screen.getByText("LOG ANOTHER WORKOUT")).toBeTruthy();
     expect(screen.queryByText("＋ START WORKOUT")).toBeNull();
   });
 
@@ -280,10 +281,59 @@ describe("HomeScreen", () => {
 
     expect(screen.getByText("DONE FOR TODAY ✓")).toBeTruthy();
     expect(
-      screen.getByText("You crushed it — rest up and come back tomorrow."),
+      screen.getByText("You crushed it — rest up, or log another workout below."),
     ).toBeTruthy();
+    expect(screen.getByText("LOG ANOTHER WORKOUT")).toBeTruthy();
     expect(screen.getByText(/all exercises logged/)).toBeTruthy();
     expect(screen.queryByText("＋ START WORKOUT")).toBeNull();
+  });
+
+  it("starts a blank session when logging another workout after finishing", async () => {
+    useWorkoutStore.setState({
+      finishedForTodayDate: TODAY_ISO,
+      weeklySchedule: {
+        Wed: {
+          type: "gym",
+          focuses: ["Upper Body"],
+          exercises: [{ name: "Push-Up" }],
+        },
+      },
+      sessions: [
+        {
+          id: "1",
+          date: TODAY_ISO,
+          exercises: [{ name: "Push-Up", sets: [{ weight: 0, reps: 12 }] }],
+        },
+      ],
+    });
+
+    renderHome();
+    fireEvent.press(screen.getByText("LOG ANOTHER WORKOUT"));
+    await flushPromises();
+
+    expect(screen.queryByText("TodayPlanSheet")).toBeNull();
+    expect(useWorkoutStore.getState().activeSession?.exercises).toEqual([]);
+    expect(useWorkoutStore.getState().finishedForTodayDate).toBeNull();
+    expect(router.replace).toHaveBeenCalledWith("/session");
+  });
+
+  it("does not show log another workout when the library is empty", () => {
+    useWorkoutStore.setState({
+      libraryExercises: [],
+      finishedForTodayDate: TODAY_ISO,
+      sessions: [
+        {
+          id: "1",
+          date: TODAY_ISO,
+          exercises: [{ name: "Push-Up", sets: [{ weight: 0, reps: 12 }] }],
+        },
+      ],
+    });
+
+    renderHome();
+
+    expect(screen.getByText("DONE FOR TODAY ✓")).toBeTruthy();
+    expect(screen.queryByText("LOG ANOTHER WORKOUT")).toBeNull();
   });
 
   it("shows rest day messaging", () => {

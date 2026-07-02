@@ -253,7 +253,7 @@ describe("SessionScreen", () => {
     fireEvent.press(screen.getByText("FINISH SESSION ✓"));
 
     const finish = getAlertButtons(Alert.alert as jest.Mock).find(
-      (b) => b.text === "Finish for today",
+      (b) => b.text === "Save session",
     );
     await act(async () => {
       await finish?.onPress?.();
@@ -285,7 +285,7 @@ describe("SessionScreen", () => {
     );
   });
 
-  it("finishes the session after choosing finish for today", async () => {
+  it("saves the session after choosing save session", async () => {
     setActiveSession({
       id: "1",
       date: "2026-06-17T10:00:00.000Z",
@@ -296,7 +296,7 @@ describe("SessionScreen", () => {
     fireEvent.press(screen.getByText("FINISH SESSION ✓"));
 
     const finish = getAlertButtons(Alert.alert as jest.Mock).find(
-      (b) => b.text === "Finish for today",
+      (b) => b.text === "Save session",
     );
     await act(async () => {
       await finish?.onPress?.();

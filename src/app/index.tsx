@@ -72,6 +72,12 @@ export default function HomeScreen() {
     router.replace("/session");
   };
 
+  const handleLogAnotherWorkout = async () => {
+    if (!hasLibrary) return;
+    await startSession();
+    router.replace("/session");
+  };
+
   const openPlanLibrary = () => {
     router.push({ pathname: "/plan", params: { tab: "library" } });
   };
@@ -136,12 +142,22 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
         ) : doneForToday ? (
-          <View style={s.doneBanner}>
-            <Text style={s.doneBannerTitle}>DONE FOR TODAY ✓</Text>
-            <Text style={s.doneBannerSub}>
-              You crushed it — rest up and come back tomorrow.
-            </Text>
-          </View>
+          <>
+            <View style={s.doneBanner}>
+              <Text style={s.doneBannerTitle}>DONE FOR TODAY ✓</Text>
+              <Text style={s.doneBannerSub}>
+                You crushed it — rest up, or log another workout below.
+              </Text>
+            </View>
+            {hasLibrary ? (
+              <TouchableOpacity
+                style={s.logAnotherBtn}
+                onPress={handleLogAnotherWorkout}
+              >
+                <Text style={s.logAnotherBtnText}>LOG ANOTHER WORKOUT</Text>
+              </TouchableOpacity>
+            ) : null}
+          </>
         ) : !hasLibrary ? (
           <>
             <View style={[s.startBtn, s.startBtnDisabled]}>
@@ -359,6 +375,20 @@ function createStyles(colors: ColorScheme) {
       marginTop: 8,
       textAlign: "center",
       lineHeight: 18,
+    },
+    logAnotherBtn: {
+      marginTop: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 8,
+      padding: 14,
+      alignItems: "center",
+    },
+    logAnotherBtnText: {
+      fontFamily: fonts.display,
+      fontSize: 16,
+      color: colors.muted,
+      letterSpacing: 1,
     },
     recentWrap: {
       marginTop: 24,

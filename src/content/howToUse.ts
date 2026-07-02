@@ -20,7 +20,7 @@ export const HOW_TO_USE_STEPS = [
   },
   {
     title: "Finish or resume",
-    body: "Tap Finish Session when you're done. Choose Continue later to pick up where you left off, or Finish for today to save to history.",
+    body: "Tap Finish Session when you're done. Choose Continue later to pick up where you left off, or Save session to add it to history. After finishing, you can log another workout the same day from Home.",
   },
   {
     title: "Review progress",

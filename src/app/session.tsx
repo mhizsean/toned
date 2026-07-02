@@ -156,7 +156,7 @@ export default function SessionScreen() {
     router.replace("/");
   };
 
-  const finishForToday = async () => {
+  const saveSession = async () => {
     await finishSession();
     router.replace("/");
   };
@@ -190,11 +190,11 @@ export default function SessionScreen() {
 
     Alert.alert(
       "Leave session?",
-      `${incompleteNote}Continue later and pick up where you left off, or finish for today and save your logged sets to history.`,
+      `${incompleteNote}Continue later and pick up where you left off, or save your logged sets to history.`,
       [
         { text: "Keep going", style: "cancel" },
         { text: "Continue later", onPress: leaveForLater },
-        { text: "Finish for today", onPress: finishForToday },
+        { text: "Save session", onPress: saveSession },
       ],
     );
   };
