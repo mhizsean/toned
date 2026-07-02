@@ -1,5 +1,6 @@
 import {
-  KeyboardAvoidingView,
+  Dimensions,
+  Keyboard,
   Modal,
   Platform,
   Pressable,
@@ -7,7 +8,7 @@ import {
   View,
   ViewStyle,
 } from "react-native";
-import { ReactNode, useMemo } from "react";
+import { ReactNode, useEffect, useMemo, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ColorScheme } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
@@ -19,8 +20,20 @@ type Props = {
   maxHeight?: ViewStyle["maxHeight"];
   sheetStyle?: ViewStyle;
   fitContent?: boolean;
-  avoidKeyboard?: boolean;
 };
+
+function resolveLength(
+  value: ViewStyle["maxHeight"],
+  windowHeight: number,
+): number | undefined {
+  if (value == null) return undefined;
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && value.endsWith("%")) {
+    const pct = parseFloat(value);
+    if (Number.isFinite(pct)) return (windowHeight * pct) / 100;
+  }
+  return undefined;
+}
 
 export default function BottomSheet({
   visible,
@@ -29,28 +42,57 @@ export default function BottomSheet({
   maxHeight = "85%",
   sheetStyle,
   fitContent = false,
-  avoidKeyboard = true,
 }: Props) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const s = useMemo(() => createStyles(colors), [colors]);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const windowHeight = Dimensions.get("window").height;
 
-  const sheet = (
-    <View style={s.overlay}>
-      <Pressable style={s.backdrop} onPress={onClose} />
-      <View
-        style={[
-          s.sheet,
-          { maxHeight, paddingBottom: 20 + insets.bottom },
-          !fitContent && { height: maxHeight },
-          sheetStyle,
-        ]}
-      >
-        <View style={s.handle} />
-        <View style={[s.content, fitContent && s.contentFit]}>{children}</View>
-      </View>
-    </View>
-  );
+  useEffect(() => {
+    if (!visible) {
+      setKeyboardHeight(0);
+      return;
+    }
+
+    const showEvent =
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent =
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+
+    const showSub = Keyboard.addListener(showEvent, (event) => {
+      setKeyboardHeight(event.endCoordinates.height);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [visible]);
+
+  const keyboardOpen = keyboardHeight > 0;
+  const expandedHeight = !fitContent
+    ? resolveLength(maxHeight, windowHeight)
+    : undefined;
+  const availableAboveKeyboard = Math.max(0, windowHeight - keyboardHeight);
+
+  const sheetSizing: ViewStyle = keyboardOpen
+    ? {
+        marginBottom: keyboardHeight,
+        paddingBottom: 12,
+        maxHeight: availableAboveKeyboard,
+        ...(expandedHeight != null
+          ? { height: Math.min(expandedHeight, availableAboveKeyboard) }
+          : {}),
+      }
+    : {
+        paddingBottom: 20 + insets.bottom,
+        maxHeight,
+        ...(expandedHeight != null ? { height: maxHeight } : {}),
+      };
 
   return (
     <Modal
@@ -59,16 +101,15 @@ export default function BottomSheet({
       animationType="slide"
       onRequestClose={onClose}
     >
-      {avoidKeyboard ? (
-        <KeyboardAvoidingView
-          style={s.keyboardAvoid}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-        >
-          {sheet}
-        </KeyboardAvoidingView>
-      ) : (
-        <View style={s.keyboardAvoid}>{sheet}</View>
-      )}
+      <View style={s.keyboardAvoid}>
+        <View style={s.overlay}>
+          <Pressable style={s.backdrop} onPress={onClose} />
+          <View style={[s.sheet, sheetSizing, sheetStyle]}>
+            <View style={s.handle} />
+            <View style={[s.content, fitContent && s.contentFit]}>{children}</View>
+          </View>
+        </View>
+      </View>
     </Modal>
   );
 }
