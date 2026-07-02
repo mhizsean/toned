@@ -1,5 +1,5 @@
 export const TONED_ABOUT =
-  "Toned is a workout app for planning your training week and tracking progress over time. Build your exercise library from a catalogue of 100+ movements, set up each day as gym, home, or rest, and assign the exercises you want to train. When you're ready, start a session, log sets with weight and reps (or time for holds), and finish when you're done. Your history and personal records update automatically so you can see how you're improving. Everything stays on your device — no account or internet required. Whether you follow a structured weekly plan or log workouts as you go, Toned keeps your training organised and easy to review.";
+  "Toned is a workout app for planning your training week and tracking progress over time. Build your exercise library from a catalogue of 100+ movements, set up each day as gym, home, or rest, and assign the exercises you want to train. When you're ready, start a session, log sets with weight and reps (or time for holds), and finish when you're done. You can log multiple workouts in one day, each session is saved separately. Your history and personal records update automatically so you can see how you're improving. Everything stays on your device. No account or internet required. Whether you follow a structured weekly plan or log workouts as you go, Toned keeps your training organised and easy to review.";
 
 export const HOW_TO_USE_STEPS = [
   {
@@ -20,7 +20,11 @@ export const HOW_TO_USE_STEPS = [
   },
   {
     title: "Finish or resume",
-    body: "Tap Finish Session when you're done. Choose Continue later to pick up where you left off, or Save session to add it to history. After finishing, you can log another workout the same day from Home.",
+    body: "Tap Finish Session when you're done. Choose Continue later to pick up where you left off, or Save session to add it to history.",
+  },
+  {
+    title: "Log another workout",
+    body: "Training twice in one day? After you save a session, Home shows Done for today with a Log another workout button. Tap it to start a fresh blank session, no need to redo today's plan. Each workout is saved separately in History and counts toward PRs.",
   },
   {
     title: "Review progress",

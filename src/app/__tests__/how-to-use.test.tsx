@@ -44,6 +44,7 @@ describe("HowToUseScreen", () => {
     expect(screen.getByText("ABOUT TONED")).toBeTruthy();
     expect(screen.getByText(/Toned is a workout app for planning your training week/)).toBeTruthy();
     expect(screen.getByText("Build your library")).toBeTruthy();
+    expect(screen.getByText("Log another workout")).toBeTruthy();
     expect(screen.getByText("Review progress")).toBeTruthy();
   });
 
