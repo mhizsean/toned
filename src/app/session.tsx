@@ -17,6 +17,7 @@ import { useWorkoutStore } from "../store/workoutStore";
 import { SafeAreaView } from "react-native-safe-area-context";
 import ExercisePicker from "../components/ExercisePicker";
 import DurationPickerSheet from "../components/DurationPickerSheet";
+import WeightPickerSheet from "../components/WeightPickerSheet";
 import { useTheme } from "../context/ThemeContext";
 import { useMemo } from "react";
 import ExerciseInfoButton from "../components/ExerciseInfoButton";
@@ -38,6 +39,7 @@ import {
   sanitizeDecimalInput,
   sanitizeIntegerInput,
 } from "../utils/setInput";
+import { formatWeightLabel } from "../utils/weightOptions";
 
 export default function SessionScreen() {
   const {
@@ -65,6 +67,9 @@ export default function SessionScreen() {
   const [durationPickerExIdx, setDurationPickerExIdx] = useState<number | null>(
     null,
   );
+  const [weightPickerExIdx, setWeightPickerExIdx] = useState<number | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!activeSession) {
@@ -77,6 +82,7 @@ export default function SessionScreen() {
     setExpandedEx(null);
     setInputs({});
     setDurationPickerExIdx(null);
+    setWeightPickerExIdx(null);
     setShowPicker(false);
   }, [activeSession?.id]);
 
@@ -308,23 +314,33 @@ export default function SessionScreen() {
                   >
                     {!timed && (
                       <>
-                        <TextInput
-                          style={s.input}
-                          placeholder="kg"
-                          placeholderTextColor={colors.muted}
-                          keyboardType="numeric"
-                          value={inp.w}
-                          onFocus={() => handleInputFocus(exIdx)}
-                          onChangeText={(v) =>
-                            setInputs((p) => ({
-                              ...p,
-                              [exIdx]: {
-                                ...inp,
-                                w: sanitizeDecimalInput(v),
-                              },
-                            }))
-                          }
-                        />
+                        <View style={s.weightField}>
+                          <TextInput
+                            style={s.weightInput}
+                            placeholder="kg"
+                            placeholderTextColor={colors.muted}
+                            keyboardType="decimal-pad"
+                            value={inp.w}
+                            onFocus={() => handleInputFocus(exIdx)}
+                            onChangeText={(v) =>
+                              setInputs((p) => ({
+                                ...p,
+                                [exIdx]: {
+                                  ...inp,
+                                  w: sanitizeDecimalInput(v),
+                                },
+                              }))
+                            }
+                          />
+                          <TouchableOpacity
+                            style={s.weightPickerBtn}
+                            onPress={() => setWeightPickerExIdx(exIdx)}
+                            accessibilityLabel="Pick weight"
+                            hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
+                          >
+                            <Text style={s.weightPickerBtnText}>▼</Text>
+                          </TouchableOpacity>
+                        </View>
                         <Text style={s.multiply}>×</Text>
                       </>
                     )}
@@ -425,6 +441,25 @@ export default function SessionScreen() {
               ...prev[durationPickerExIdx],
               w: "",
               r: String(seconds),
+            },
+          }));
+        }}
+      />
+      <WeightPickerSheet
+        visible={weightPickerExIdx != null}
+        initialWeight={
+          weightPickerExIdx != null
+            ? parseFloat(inputs[weightPickerExIdx]?.w || "0") || 0
+            : 0
+        }
+        onClose={() => setWeightPickerExIdx(null)}
+        onConfirm={(weight) => {
+          if (weightPickerExIdx == null) return;
+          setInputs((prev) => ({
+            ...prev,
+            [weightPickerExIdx]: {
+              ...prev[weightPickerExIdx],
+              w: formatWeightLabel(weight),
             },
           }));
         }}
@@ -547,6 +582,37 @@ function createStyles(colors: ColorScheme) {
       fontSize: 13,
       color: colors.text,
       textAlign: "center",
+    },
+    weightField: {
+      flexDirection: "row",
+      alignItems: "center",
+      width: 72,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 6,
+      overflow: "hidden",
+    },
+    weightInput: {
+      flex: 1,
+      paddingVertical: 10,
+      paddingLeft: 10,
+      paddingRight: 4,
+      fontFamily: fonts.mono,
+      fontSize: 13,
+      color: colors.text,
+      textAlign: "center",
+    },
+    weightPickerBtn: {
+      paddingHorizontal: 8,
+      paddingVertical: 10,
+      borderLeftWidth: 1,
+      borderLeftColor: colors.border,
+    },
+    weightPickerBtnText: {
+      fontFamily: fonts.mono,
+      fontSize: 10,
+      color: colors.muted,
     },
     inputWide: {
       flex: 1,

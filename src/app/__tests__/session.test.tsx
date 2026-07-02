@@ -84,6 +84,25 @@ jest.mock("../../components/DurationPickerSheet", () => {
   };
 });
 
+jest.mock("../../components/WeightPickerSheet", () => {
+  const React = require("react");
+  const { Text, Pressable } = require("react-native");
+  return function MockWeightPickerSheet({
+    visible,
+    onConfirm,
+  }: {
+    visible: boolean;
+    onConfirm: (weight: number) => void;
+  }) {
+    if (!visible) return null;
+    return React.createElement(
+      Pressable,
+      { onPress: () => onConfirm(20), accessibilityLabel: "confirm-weight" },
+      React.createElement(Text, null, "WeightPicker"),
+    );
+  };
+});
+
 jest.mock("../../hooks/useExerciseInfoSheet", () => ({
   useExerciseInfoSheet: () => ({
     exerciseName: null,
@@ -419,5 +438,42 @@ describe("SessionScreen", () => {
       [{ weight: 0, reps: 60 }],
     );
     expect(screen.getAllByText(/1m/).length).toBeGreaterThan(0);
+  });
+
+  it("logs weighted sets from the weight picker", () => {
+    setActiveSession({
+      id: "1",
+      date: "2026-06-17T10:00:00.000Z",
+      exercises: [{ name: "Hip Thrust (Barbell)", sets: [] }],
+    });
+
+    renderSession();
+    fireEvent.press(screen.getByText("Hip Thrust (Barbell)"));
+    fireEvent.press(screen.getByLabelText("Pick weight"));
+    fireEvent.press(screen.getByLabelText("confirm-weight"));
+    fireEvent.changeText(screen.getByPlaceholderText("reps"), "8");
+    fireEvent.press(screen.getByText("+ SET"));
+
+    expect(useWorkoutStore.getState().activeSession?.exercises[0].sets).toEqual(
+      [{ weight: 20, reps: 8 }],
+    );
+  });
+
+  it("still logs weighted sets when weight is typed manually", () => {
+    setActiveSession({
+      id: "1",
+      date: "2026-06-17T10:00:00.000Z",
+      exercises: [{ name: "Hip Thrust (Barbell)", sets: [] }],
+    });
+
+    renderSession();
+    fireEvent.press(screen.getByText("Hip Thrust (Barbell)"));
+    fireEvent.changeText(screen.getByPlaceholderText("kg"), "22.5");
+    fireEvent.changeText(screen.getByPlaceholderText("reps"), "6");
+    fireEvent.press(screen.getByText("+ SET"));
+
+    expect(useWorkoutStore.getState().activeSession?.exercises[0].sets).toEqual(
+      [{ weight: 22.5, reps: 6 }],
+    );
   });
 });

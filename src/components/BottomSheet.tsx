@@ -19,6 +19,7 @@ type Props = {
   maxHeight?: ViewStyle["maxHeight"];
   sheetStyle?: ViewStyle;
   fitContent?: boolean;
+  avoidKeyboard?: boolean;
 };
 
 export default function BottomSheet({
@@ -28,10 +29,28 @@ export default function BottomSheet({
   maxHeight = "85%",
   sheetStyle,
   fitContent = false,
+  avoidKeyboard = true,
 }: Props) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const s = useMemo(() => createStyles(colors), [colors]);
+
+  const sheet = (
+    <View style={s.overlay}>
+      <Pressable style={s.backdrop} onPress={onClose} />
+      <View
+        style={[
+          s.sheet,
+          { maxHeight, paddingBottom: 20 + insets.bottom },
+          !fitContent && { height: maxHeight },
+          sheetStyle,
+        ]}
+      >
+        <View style={s.handle} />
+        <View style={[s.content, fitContent && s.contentFit]}>{children}</View>
+      </View>
+    </View>
+  );
 
   return (
     <Modal
@@ -40,27 +59,16 @@ export default function BottomSheet({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <KeyboardAvoidingView
-        style={s.keyboardAvoid}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <View style={s.overlay}>
-          <Pressable style={s.backdrop} onPress={onClose} />
-          <View
-            style={[
-              s.sheet,
-              { maxHeight, paddingBottom: 20 + insets.bottom },
-              !fitContent && { height: maxHeight },
-              sheetStyle,
-            ]}
-          >
-            <View style={s.handle} />
-            <View style={[s.content, fitContent && s.contentFit]}>
-              {children}
-            </View>
-          </View>
-        </View>
-      </KeyboardAvoidingView>
+      {avoidKeyboard ? (
+        <KeyboardAvoidingView
+          style={s.keyboardAvoid}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          {sheet}
+        </KeyboardAvoidingView>
+      ) : (
+        <View style={s.keyboardAvoid}>{sheet}</View>
+      )}
     </Modal>
   );
 }
