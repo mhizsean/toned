@@ -173,6 +173,14 @@ function AppLayout() {
         />
 
         <Tabs.Screen
+          name="how-to-use"
+          options={{
+            href: null,
+            tabBarStyle: { display: "none" },
+          }}
+        />
+
+        <Tabs.Screen
           name="settings"
           options={{
             title: "SETTINGS",

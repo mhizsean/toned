@@ -5,6 +5,7 @@ import {
   ScrollView,
   TouchableOpacity,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { fonts, ColorScheme } from "../constants/theme";
 import { formatDate, SESSION_DATE_FORMAT } from "../constants/storage";
 import { useWorkoutStore } from "../store/workoutStore";
@@ -86,8 +87,22 @@ export default function HomeScreen() {
     <SafeAreaView style={s.safe} edges={["top"]}>
       <ScrollView contentContainerStyle={[s.scroll, { paddingBottom: tabBarInset }]}>
         <View style={s.header}>
-          <Text style={s.wordmark}>TONED</Text>
-          <Text style={s.date}>{formatDate()}</Text>
+          <View style={s.headerLeft}>
+            <Text style={s.wordmark}>TONED</Text>
+            <Text style={s.date}>{formatDate()}</Text>
+          </View>
+          <TouchableOpacity
+            style={s.helpBtn}
+            onPress={() => router.push("/how-to-use")}
+            accessibilityLabel="How to use"
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Ionicons
+              name="help-circle-outline"
+              size={28}
+              color={colors.muted}
+            />
+          </TouchableOpacity>
         </View>
 
         <View style={s.statsRow}>
@@ -223,7 +238,17 @@ function createStyles(colors: ColorScheme) {
       padding: 20,
     },
     header: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
       marginBottom: 20,
+    },
+    headerLeft: {
+      flex: 1,
+    },
+    helpBtn: {
+      padding: 4,
+      marginTop: 6,
     },
 
     wordmark: {

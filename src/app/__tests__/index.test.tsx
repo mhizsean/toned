@@ -16,6 +16,15 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { getCalendarDayKey } from "../../utils/sessionHistory";
 import { Session } from "../../types";
 
+jest.mock("@expo/vector-icons", () => {
+  const React = require("react");
+  const { Text } = require("react-native");
+  return {
+    Ionicons: ({ name }: { name: string }) =>
+      React.createElement(Text, null, name),
+  };
+});
+
 jest.mock("expo-router", () => {
   const React = require("react");
   return {
@@ -127,10 +136,19 @@ describe("HomeScreen", () => {
     renderHome();
 
     expect(screen.getByText("TONED")).toBeTruthy();
+    expect(screen.getByLabelText("How to use")).toBeTruthy();
     expect(screen.getByText("SESSIONS")).toBeTruthy();
     expect(screen.getByText("THIS WEEK")).toBeTruthy();
     expect(screen.getByText("PRs")).toBeTruthy();
     expect(screen.getAllByText("0")).toHaveLength(3);
+  });
+
+  it("opens the how to use screen from the home header", () => {
+    renderHome();
+
+    fireEvent.press(screen.getByLabelText("How to use"));
+
+    expect(router.push).toHaveBeenCalledWith("/how-to-use");
   });
 
   it("shows a setup prompt when the library is empty", () => {

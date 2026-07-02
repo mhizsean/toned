@@ -1,6 +1,8 @@
 import { View, Text, Switch, StyleSheet, ScrollView } from "react-native";
 import { useMemo } from "react";
 import Constants from "expo-constants";
+import { router } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../context/ThemeContext";
 import { fonts, ColorScheme } from "../constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -43,6 +45,19 @@ export default function SettingsScreen() {
 
           <Text style={s.sectionLabel}>ABOUT</Text>
           <View style={s.card}>
+            <TouchableOpacity
+              style={s.infoRow}
+              onPress={() => router.push("/how-to-use")}
+            >
+              <View style={s.rowLeft}>
+                <Text style={s.rowTitle}>How to use</Text>
+                <Text style={s.rowSub}>
+                  About Toned and getting started
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+            </TouchableOpacity>
+            <View style={s.divider} />
             <View style={s.infoRow}>
               <Text style={s.infoLabel}>App</Text>
               <Text style={s.infoValue}>Toned</Text>
