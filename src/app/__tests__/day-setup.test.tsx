@@ -261,11 +261,89 @@ describe("DaySetupScreen", () => {
   it("only shows add exercise when a focus is selected in edit mode", () => {
     renderDaySetup();
 
+    expect(screen.queryByText("EXERCISES")).toBeNull();
     expect(screen.queryByText("+ ADD EXERCISE")).toBeNull();
 
     fireEvent.press(screen.getByText("Select focus areas..."));
     fireEvent.press(screen.getByText("💪 Upper Body"));
 
+    expect(screen.getByText("EXERCISES")).toBeTruthy();
     expect(screen.getByText("+ ADD EXERCISE")).toBeTruthy();
+  });
+
+  it("keeps the exercise picker open after adding an exercise", () => {
+    useWorkoutStore.setState({
+      libraryExercises: ["Push-Up", "Bench Press (Barbell)"],
+    });
+
+    renderDaySetup();
+
+    fireEvent.press(screen.getByText("Select focus areas..."));
+    fireEvent.press(screen.getByText("💪 Upper Body"));
+    fireEvent.press(screen.getByText("DONE"));
+    fireEvent.press(screen.getByText("+ ADD EXERCISE"));
+    fireEvent.press(screen.getByText("Push-Up"));
+
+    expect(screen.getByText("Push-Up")).toBeTruthy();
+    expect(screen.getByLabelText("Done adding exercises")).toBeTruthy();
+    expect(screen.getByText("Bench Press (Barbell)")).toBeTruthy();
+  });
+
+  it("shows a scroll hint when the exercise list is long", () => {
+    useWorkoutStore.setState({
+      libraryExercises: [
+        "Push-Up",
+        "Bench Press (Barbell)",
+        "Incline Bench Press (Barbell)",
+        "Cable Chest Fly",
+        "Chest Fly (Dumbbell)",
+        "Overhead Press (Barbell)",
+      ],
+    });
+
+    renderDaySetup();
+    fireEvent.press(screen.getByText("Select focus areas..."));
+    fireEvent.press(screen.getByText("💪 Upper Body"));
+    fireEvent.press(screen.getByText("DONE"));
+    fireEvent.press(screen.getByText("+ ADD EXERCISE"));
+
+    fireEvent.scroll(screen.getByTestId("exercise-picker-list"), {
+      nativeEvent: {
+        contentOffset: { y: 0 },
+        contentSize: { height: 480, width: 300 },
+        layoutMeasurement: { height: 280, width: 300 },
+      },
+    });
+
+    expect(screen.getByText("Scroll for more exercises ↓")).toBeTruthy();
+  });
+
+  it("hides the scroll hint when the exercise list is scrolled to the end", () => {
+    useWorkoutStore.setState({
+      libraryExercises: [
+        "Push-Up",
+        "Bench Press (Barbell)",
+        "Incline Bench Press (Barbell)",
+        "Cable Chest Fly",
+        "Chest Fly (Dumbbell)",
+        "Overhead Press (Barbell)",
+      ],
+    });
+
+    renderDaySetup();
+    fireEvent.press(screen.getByText("Select focus areas..."));
+    fireEvent.press(screen.getByText("💪 Upper Body"));
+    fireEvent.press(screen.getByText("DONE"));
+    fireEvent.press(screen.getByText("+ ADD EXERCISE"));
+
+    fireEvent.scroll(screen.getByTestId("exercise-picker-list"), {
+      nativeEvent: {
+        contentOffset: { y: 200 },
+        contentSize: { height: 480, width: 300 },
+        layoutMeasurement: { height: 280, width: 300 },
+      },
+    });
+
+    expect(screen.queryByText("Scroll for more exercises ↓")).toBeNull();
   });
 });

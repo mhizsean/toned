@@ -5,8 +5,10 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
 } from "react-native";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { fonts, ColorScheme } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
@@ -62,6 +64,25 @@ export default function DaySetupScreen() {
   );
   const [showExPicker, setShowExPicker] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [exPickerScrollHint, setExPickerScrollHint] = useState({
+    canScroll: false,
+    atBottom: false,
+  });
+  const exPickerListHeightRef = useRef(0);
+  const exPickerContentHeightRef = useRef(0);
+  const exPickerScrollOffsetRef = useRef(0);
+
+  const syncExPickerScrollHint = () => {
+    const listHeight = exPickerListHeightRef.current;
+    const contentHeight = exPickerContentHeightRef.current;
+    const offsetY = exPickerScrollOffsetRef.current;
+
+    if (listHeight === 0 || contentHeight === 0) return;
+
+    const canScroll = contentHeight > listHeight + 1;
+    const atBottom = offsetY + listHeight >= contentHeight - 8;
+    setExPickerScrollHint({ canScroll, atBottom: !canScroll || atBottom });
+  };
 
   const [originalType, setOriginalType] = useState<DayType>(
     existing?.type || "gym",
@@ -105,6 +126,36 @@ export default function DaySetupScreen() {
   const isRest = type === "rest";
   const canAddExercises = isEditing && focuses.length > 0;
 
+  useEffect(() => {
+    if (!showExPicker) {
+      exPickerListHeightRef.current = 0;
+      exPickerContentHeightRef.current = 0;
+      exPickerScrollOffsetRef.current = 0;
+      setExPickerScrollHint({ canScroll: false, atBottom: false });
+    }
+  }, [showExPicker, filteredExercises]);
+
+  const handleExPickerScroll = (
+    event: NativeSyntheticEvent<NativeScrollEvent>,
+  ) => {
+    const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+    exPickerListHeightRef.current = layoutMeasurement.height;
+    exPickerContentHeightRef.current = contentSize.height;
+    exPickerScrollOffsetRef.current = contentOffset.y;
+    syncExPickerScrollHint();
+  };
+
+  const handleExPickerContentSizeChange = (_w: number, contentHeight: number) => {
+    exPickerContentHeightRef.current = contentHeight;
+    exPickerScrollOffsetRef.current = 0;
+    syncExPickerScrollHint();
+  };
+
+  const handleExPickerLayout = (height: number) => {
+    exPickerListHeightRef.current = height;
+    syncExPickerScrollHint();
+  };
+
   const applyFocusChange = (nextFocuses: ExerciseCategory[]) => {
     setFocuses(nextFocuses);
     setExercises((prev) => filterPlannedExercisesByFocuses(prev, nextFocuses));
@@ -114,7 +165,6 @@ export default function DaySetupScreen() {
   const addExercise = (name: string) => {
     if (exercises.find((e) => e.name === name)) return;
     setExercises((prev) => [...prev, { name }]);
-    setShowExPicker(false);
   };
 
   const removeExercise = (index: number) => {
@@ -322,83 +372,106 @@ export default function DaySetupScreen() {
                 </View>
               )}
 
-              <Text style={s.sectionLabel}>EXERCISES</Text>
+              {focuses.length > 0 && (
+                <>
+                  <Text style={s.sectionLabel}>EXERCISES</Text>
 
-              {exercises.length === 0 && (
-                <View style={s.exEmpty}>
-                  <Text style={s.exEmptyText}>
-                    {focuses.length === 0
-                      ? "Select focus areas above to start adding exercises"
-                      : "No exercises added yet"}
-                  </Text>
-                </View>
-              )}
-              {exercises.map((ex, i) => (
-                <View key={ex.name} style={s.exCard}>
-                  <View style={s.exCardTop}>
-                    <Text style={s.exName}>{ex.name}</Text>
-                    <View style={s.exCardTopRight}>
-                      <ExerciseInfoButton onPress={() => openInfo(ex.name)} />
-                      {isEditing && (
-                        <RemoveButton onPress={() => removeExercise(i)} />
+                  {exercises.length === 0 && (
+                    <View style={s.exEmpty}>
+                      <Text style={s.exEmptyText}>No exercises added yet</Text>
+                    </View>
+                  )}
+                  {exercises.map((ex, i) => (
+                    <View key={ex.name} style={s.exCard}>
+                      <View style={s.exCardTop}>
+                        <Text style={s.exName}>{ex.name}</Text>
+                        <View style={s.exCardTopRight}>
+                          <ExerciseInfoButton onPress={() => openInfo(ex.name)} />
+                          {isEditing && (
+                            <RemoveButton onPress={() => removeExercise(i)} />
+                          )}
+                        </View>
+                      </View>
+                    </View>
+                  ))}
+
+                  {canAddExercises && (
+                    <TouchableOpacity
+                      style={s.addExBtn}
+                      onPress={() => setShowExPicker(!showExPicker)}
+                    >
+                      <Text style={s.addExBtnText}>+ ADD EXERCISE</Text>
+                      <Text style={s.chevron}>{showExPicker ? "▲" : "▼"}</Text>
+                    </TouchableOpacity>
+                  )}
+
+                  {showExPicker && canAddExercises && (
+                    <View style={s.exPicker}>
+                      {filteredExercises.length === 0 ? (
+                        <Text style={s.exPickerEmpty}>
+                          {libraryExercises.length === 0
+                            ? "No exercises in your library yet. Add some in the Library tab first."
+                            : "No library exercises match your selected focus areas. Add relevant exercises in the Library tab."}
+                        </Text>
+                      ) : (
+                        <>
+                          <ScrollView
+                            testID="exercise-picker-list"
+                            style={s.exPickerList}
+                            nestedScrollEnabled
+                            keyboardShouldPersistTaps="handled"
+                            showsVerticalScrollIndicator
+                            scrollEventThrottle={16}
+                            onLayout={(event) => {
+                              handleExPickerLayout(event.nativeEvent.layout.height);
+                            }}
+                            onContentSizeChange={handleExPickerContentSizeChange}
+                            onScroll={handleExPickerScroll}
+                          >
+                            {filteredExercises.map((ex) => {
+                              const added = addedExerciseNames.has(ex.name);
+                              return (
+                                <TouchableOpacity
+                                  key={ex.name}
+                                  style={[
+                                    s.exPickerItem,
+                                    added && s.exPickerItemAdded,
+                                  ]}
+                                  onPress={() => !added && addExercise(ex.name)}
+                                >
+                                  <Text
+                                    style={[
+                                      s.exPickerItemText,
+                                      added && s.exPickerItemTextAdded,
+                                    ]}
+                                  >
+                                    {added ? "✓ " : ""}
+                                    {ex.name}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </ScrollView>
+                          {exPickerScrollHint.canScroll &&
+                          !exPickerScrollHint.atBottom ? (
+                            <View style={s.exPickerScrollHint}>
+                              <Text style={s.exPickerScrollHintText}>
+                                Scroll for more exercises ↓
+                              </Text>
+                            </View>
+                          ) : null}
+                          <TouchableOpacity
+                            style={s.exPickerDone}
+                            onPress={() => setShowExPicker(false)}
+                            accessibilityLabel="Done adding exercises"
+                          >
+                            <Text style={s.exPickerDoneText}>DONE</Text>
+                          </TouchableOpacity>
+                        </>
                       )}
                     </View>
-                  </View>
-                </View>
-              ))}
-
-              {canAddExercises && (
-                <TouchableOpacity
-                  style={s.addExBtn}
-                  onPress={() => setShowExPicker(!showExPicker)}
-                >
-                  <Text style={s.addExBtnText}>+ ADD EXERCISE</Text>
-                </TouchableOpacity>
-              )}
-
-              {showExPicker && canAddExercises && (
-                <View style={s.exPicker}>
-                  {filteredExercises.length === 0 ? (
-                    <Text style={s.exPickerEmpty}>
-                      {libraryExercises.length === 0
-                        ? "No exercises in your library yet. Add some in the Library tab first."
-                        : focuses.length === 0
-                          ? "Select at least one focus to see matching exercises."
-                          : "No library exercises match your selected focus areas. Add relevant exercises in the Library tab."}
-                    </Text>
-                  ) : (
-                    <ScrollView
-                      style={s.exPickerList}
-                      nestedScrollEnabled
-                      keyboardShouldPersistTaps="handled"
-                      showsVerticalScrollIndicator={false}
-                    >
-                      {filteredExercises.map((ex) => {
-                        const added = addedExerciseNames.has(ex.name);
-                        return (
-                          <TouchableOpacity
-                            key={ex.name}
-                            style={[
-                              s.exPickerItem,
-                              added && s.exPickerItemAdded,
-                            ]}
-                            onPress={() => !added && addExercise(ex.name)}
-                          >
-                            <Text
-                              style={[
-                                s.exPickerItemText,
-                                added && s.exPickerItemTextAdded,
-                              ]}
-                            >
-                              {added ? "✓ " : ""}
-                              {ex.name}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </ScrollView>
                   )}
-                </View>
+                </>
               )}
             </>
           )}
@@ -643,7 +716,10 @@ function createStyles(colors: ColorScheme) {
       borderColor: colors.amber + "66",
       borderRadius: 8,
       padding: 14,
+      flexDirection: "row",
       alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
       marginTop: 4,
     },
     addExBtnText: {
@@ -686,6 +762,32 @@ function createStyles(colors: ColorScheme) {
     },
     exPickerItemTextAdded: {
       color: colors.amber,
+    },
+    exPickerScrollHint: {
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingVertical: 8,
+      alignItems: "center",
+      backgroundColor: colors.background,
+    },
+    exPickerScrollHintText: {
+      fontFamily: fonts.body,
+      fontSize: 11,
+      color: colors.muted,
+      letterSpacing: 0.5,
+    },
+    exPickerDone: {
+      padding: 14,
+      alignItems: "center",
+      backgroundColor: colors.amber + "11",
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    exPickerDoneText: {
+      fontFamily: fonts.display,
+      fontSize: 14,
+      color: colors.amber,
+      letterSpacing: 1,
     },
     restCard: {
       backgroundColor: colors.surface,
