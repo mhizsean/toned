@@ -6,7 +6,13 @@ import { useFonts, BebasNeue_400Regular } from "@expo-google-fonts/bebas-neue";
 import {
   DMSans_400Regular,
   DMSans_500Medium,
+  DMSans_600SemiBold,
 } from "@expo-google-fonts/dm-sans";
+import {
+  IBMPlexMono_400Regular,
+  IBMPlexMono_500Medium,
+  IBMPlexMono_700Bold,
+} from "@expo-google-fonts/ibm-plex-mono";
 import { fonts } from "../constants/theme";
 import { useWorkoutStore } from "../store/workoutStore";
 import { Ionicons } from "@expo/vector-icons";
@@ -37,6 +43,10 @@ function AppLayout() {
     BebasNeue_400Regular,
     DMSans_400Regular,
     DMSans_500Medium,
+    DMSans_600SemiBold,
+    IBMPlexMono_400Regular,
+    IBMPlexMono_500Medium,
+    IBMPlexMono_700Bold,
   });
   const [preloadDone, setPreloadDone] = useState(false);
   const [welcomeChecked, setWelcomeChecked] = useState(false);
@@ -155,9 +165,9 @@ function AppLayout() {
             paddingVertical: 2,
           },
           tabBarActiveTintColor: colors.amber,
-          tabBarInactiveTintColor: colors.muted,
+          tabBarInactiveTintColor: colors.subtext,
           tabBarLabelStyle: {
-            fontFamily: fonts.body,
+            fontFamily: fonts.bodySemi,
             fontSize: 9,
             letterSpacing: 0.5,
             marginTop: 2,

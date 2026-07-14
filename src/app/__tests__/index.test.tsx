@@ -39,48 +39,11 @@ jest.mock("expo-router", () => {
   };
 });
 
-jest.mock("../../constants/planning", () => ({
-  getToday: () => "Wed",
-  DAYS: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-}));
-
-jest.mock("../../components/TodayPlanSheet", () => {
-  const React = require("react");
-  const { View, Text, Pressable } = require("react-native");
-
-  return function MockTodayPlanSheet({
-    visible,
-    onStartWithPlan,
-    onStartBlank,
-    onClose,
-  }: {
-    visible: boolean;
-    onStartWithPlan: () => void;
-    onStartBlank: () => void;
-    onClose: () => void;
-  }) {
-    if (!visible) return null;
-
-    return React.createElement(
-      View,
-      null,
-      React.createElement(Text, null, "TodayPlanSheet"),
-      React.createElement(
-        Pressable,
-        { onPress: onStartWithPlan },
-        React.createElement(Text, null, "Start with plan"),
-      ),
-      React.createElement(
-        Pressable,
-        { onPress: onStartBlank },
-        React.createElement(Text, null, "Start blank"),
-      ),
-      React.createElement(
-        Pressable,
-        { onPress: onClose },
-        React.createElement(Text, null, "Close sheet"),
-      ),
-    );
+jest.mock("../../constants/planning", () => {
+  const actual = jest.requireActual("../../constants/planning") as object;
+  return {
+    ...actual,
+    getToday: () => "Wed",
   };
 });
 
@@ -118,6 +81,24 @@ function resetStore() {
   });
 }
 
+function setTodayPlan(
+  overrides: Partial<{
+    type: "gym" | "home" | "rest";
+    focuses: ("Upper Body" | "Glutes & Legs")[];
+    exercises: { name: string }[];
+  }> = {},
+) {
+  useWorkoutStore.setState({
+    weeklySchedule: {
+      Wed: {
+        type: overrides.type ?? "gym",
+        focuses: overrides.focuses ?? ["Upper Body"],
+        exercises: overrides.exercises ?? [{ name: "Push-Up" }],
+      },
+    },
+  });
+}
+
 describe("HomeScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -132,74 +113,120 @@ describe("HomeScreen", () => {
     jest.restoreAllMocks();
   });
 
-  it("renders the dashboard header and stats", () => {
+  it("renders the dashboard greeting, streak, stats, and week tracker", () => {
+    setTodayPlan();
     renderHome();
 
-    expect(screen.getByText("TONED")).toBeTruthy();
-    expect(screen.getByLabelText("How to use")).toBeTruthy();
+    expect(screen.getByTestId("home-greeting")).toBeTruthy();
+    expect(screen.getByText("Hi 👋🏾")).toBeTruthy();
+    expect(screen.getByTestId("home-streak-chip")).toBeTruthy();
+    expect(screen.getByTestId("week-progress-card")).toBeTruthy();
     expect(screen.getByText("SESSIONS")).toBeTruthy();
-    expect(screen.getByText("THIS WEEK")).toBeTruthy();
+    expect(screen.getAllByText("THIS WEEK").length).toBeGreaterThan(0);
     expect(screen.getByText("PRs")).toBeTruthy();
-    expect(screen.getAllByText("0")).toHaveLength(3);
+    expect(screen.queryByLabelText("How to use")).toBeNull();
   });
 
-  it("opens the how to use screen from the home header", () => {
+  it("shows the empty today plan card when no day is scheduled", () => {
     renderHome();
 
-    fireEvent.press(screen.getByLabelText("How to use"));
+    expect(screen.getByTestId("empty-today-plan-card")).toBeTruthy();
+    expect(screen.getByText("NO PLAN SET FOR TODAY")).toBeTruthy();
+    expect(screen.getByText("Set up your week →")).toBeTruthy();
+    expect(screen.queryByTestId("today-plan-hero")).toBeNull();
+    expect(screen.queryByTestId("week-progress-card")).toBeNull();
+    expect(screen.getByTestId("get-started-timeline")).toBeTruthy();
+    expect(screen.getByText("GET STARTED")).toBeTruthy();
+    expect(screen.getByText("Add exercises to your library")).toBeTruthy();
+    expect(screen.getByText(/only bad workout/i)).toBeTruthy();
 
-    expect(router.push).toHaveBeenCalledWith("/how-to-use");
+    fireEvent.press(screen.getByText("Set up your week →"));
+    expect(router.push).toHaveBeenCalledWith("/plan");
   });
 
-  it("shows a setup prompt when the library is empty", () => {
-    useWorkoutStore.setState({ libraryExercises: [] });
-
+  it("opens the library step from the get started timeline", () => {
     renderHome();
 
-    expect(screen.getByText("GET SET UP FIRST")).toBeTruthy();
-    expect(
-      screen.getByText("Go to Plan → Library to add exercises"),
-    ).toBeTruthy();
-    expect(screen.queryByText("＋ START WORKOUT")).toBeTruthy();
-
-    fireEvent.press(screen.getByText("Go to Plan → Library to add exercises"));
+    fireEvent.press(screen.getByTestId("get-started-step-library"));
     expect(router.push).toHaveBeenCalledWith({
       pathname: "/plan",
       params: { tab: "library" },
     });
   });
 
-  it("shows start workout when no active session and plan is incomplete", () => {
-    useWorkoutStore.setState({
-      weeklySchedule: {
-        Wed: {
-          type: "gym",
-          focuses: ["Upper Body"],
-          exercises: [{ name: "Push-Up" }],
-        },
-      },
+  it("opens the schedule step from the get started timeline", () => {
+    useWorkoutStore.setState({ libraryExercises: ["Push-Up"] });
+    renderHome();
+
+    fireEvent.press(screen.getByTestId("get-started-step-schedule"));
+    expect(router.push).toHaveBeenCalledWith("/plan");
+  });
+
+  it("shows the plan-set hero when today has a workout plan", () => {
+    setTodayPlan({
+      focuses: ["Glutes & Legs"],
+      exercises: [
+        { name: "Hip Thrust (Smith)" },
+        { name: "RDL" },
+        { name: "Cable Kickback" },
+        { name: "Leg Press" },
+      ],
     });
 
     renderHome();
 
-    expect(screen.getByText("＋ START WORKOUT")).toBeTruthy();
-    expect(screen.queryByText("DONE FOR TODAY ✓")).toBeNull();
-    expect(screen.getByText(/1 exercises loaded/)).toBeTruthy();
+    expect(screen.getByTestId("today-plan-hero")).toBeTruthy();
+    expect(screen.getByText("GLUTES & LEGS")).toBeTruthy();
+    expect(screen.getByText("Hip Thrust (Smith)")).toBeTruthy();
+    expect(screen.getByText("+1 more")).toBeTruthy();
+    expect(screen.getByText("START WITH TODAY'S PLAN")).toBeTruthy();
+    expect(screen.getByText("Start blank session")).toBeTruthy();
+  });
+
+  it("starts a planned session from the hero card", async () => {
+    setTodayPlan({
+      exercises: [{ name: "Push-Up" }, { name: "Hip Thrust (Barbell)" }],
+    });
+
+    renderHome();
+    fireEvent.press(screen.getByTestId("start-with-today-plan"));
+    await flushPromises();
+
+    expect(useWorkoutStore.getState().activeSession?.exercises).toEqual([
+      { name: "Push-Up", sets: [] },
+      { name: "Hip Thrust (Barbell)", sets: [] },
+    ]);
+    expect(router.replace).toHaveBeenCalledWith("/session");
+  });
+
+  it("starts a blank session from the hero card", async () => {
+    setTodayPlan();
+
+    renderHome();
+    fireEvent.press(screen.getByText("Start blank session"));
+    await flushPromises();
+
+    expect(useWorkoutStore.getState().activeSession?.exercises).toEqual([]);
+    expect(router.replace).toHaveBeenCalledWith("/session");
+  });
+
+  it("shows a library hint when today has a plan but library is empty", () => {
+    useWorkoutStore.setState({ libraryExercises: [] });
+    setTodayPlan();
+
+    renderHome();
+
+    expect(screen.getByText("Add exercises to your library to start")).toBeTruthy();
+    expect(screen.queryByText("Start blank session")).toBeNull();
   });
 
   it("shows resume banner when a session is in progress", () => {
+    setTodayPlan();
     useWorkoutStore.setState({
       activeSession: {
         id: "active-1",
         date: TODAY_ISO,
         exercises: [{ name: "Push-Up", sets: [] }],
-      },
-      weeklySchedule: {
-        Wed: {
-          type: "gym",
-          focuses: ["Upper Body"],
-          exercises: [{ name: "Push-Up" }],
-        },
       },
     });
 
@@ -207,22 +234,18 @@ describe("HomeScreen", () => {
 
     expect(screen.getByText("SESSION IN PROGRESS")).toBeTruthy();
     expect(screen.getByText("1 exercise logged")).toBeTruthy();
-    expect(screen.queryByText("＋ START WORKOUT")).toBeNull();
+    expect(screen.queryByTestId("today-plan-hero")).toBeNull();
 
     fireEvent.press(screen.getByText("RESUME →"));
     expect(router.replace).toHaveBeenCalledWith("/session");
   });
 
-  it("shows done for today when the user finished for today", () => {
+  it("shows done for today in the hero when finished", () => {
+    setTodayPlan({
+      exercises: [{ name: "Push-Up" }, { name: "Hip Thrust (Barbell)" }],
+    });
     useWorkoutStore.setState({
       finishedForTodayDate: TODAY_ISO,
-      weeklySchedule: {
-        Wed: {
-          type: "gym",
-          focuses: ["Upper Body"],
-          exercises: [{ name: "Push-Up" }, { name: "Hip Thrust (Barbell)" }],
-        },
-      },
       sessions: [
         {
           id: "1",
@@ -235,69 +258,14 @@ describe("HomeScreen", () => {
     renderHome();
 
     expect(screen.getByText("DONE FOR TODAY ✓")).toBeTruthy();
-    expect(screen.getByText(/workout done for today/)).toBeTruthy();
     expect(screen.getByText("LOG ANOTHER WORKOUT")).toBeTruthy();
-    expect(screen.queryByText("＋ START WORKOUT")).toBeNull();
-  });
-
-  it("shows start workout when the finish flag is stale after history was deleted", () => {
-    useWorkoutStore.setState({
-      finishedForTodayDate: TODAY_ISO,
-      weeklySchedule: {
-        Wed: {
-          type: "gym",
-          focuses: ["Upper Body"],
-          exercises: [{ name: "Push-Up" }],
-        },
-      },
-      sessions: [],
-    });
-
-    renderHome();
-
-    expect(screen.queryByText("DONE FOR TODAY ✓")).toBeNull();
-    expect(screen.getByText("＋ START WORKOUT")).toBeTruthy();
-  });
-
-  it("shows done for today when the plan is complete", () => {
-    useWorkoutStore.setState({
-      weeklySchedule: {
-        Wed: {
-          type: "gym",
-          focuses: ["Upper Body"],
-          exercises: [{ name: "Push-Up" }],
-        },
-      },
-      sessions: [
-        {
-          id: "1",
-          date: TODAY_ISO,
-          exercises: [{ name: "Push-Up", sets: [{ weight: 0, reps: 12 }] }],
-        },
-      ],
-    });
-
-    renderHome();
-
-    expect(screen.getByText("DONE FOR TODAY ✓")).toBeTruthy();
-    expect(
-      screen.getByText("You crushed it — rest up, or log another workout below."),
-    ).toBeTruthy();
-    expect(screen.getByText("LOG ANOTHER WORKOUT")).toBeTruthy();
-    expect(screen.getByText(/all exercises logged/)).toBeTruthy();
-    expect(screen.queryByText("＋ START WORKOUT")).toBeNull();
+    expect(screen.queryByText("START WITH TODAY'S PLAN")).toBeNull();
   });
 
   it("starts a blank session when logging another workout after finishing", async () => {
+    setTodayPlan();
     useWorkoutStore.setState({
       finishedForTodayDate: TODAY_ISO,
-      weeklySchedule: {
-        Wed: {
-          type: "gym",
-          focuses: ["Upper Body"],
-          exercises: [{ name: "Push-Up" }],
-        },
-      },
       sessions: [
         {
           id: "1",
@@ -311,13 +279,13 @@ describe("HomeScreen", () => {
     fireEvent.press(screen.getByText("LOG ANOTHER WORKOUT"));
     await flushPromises();
 
-    expect(screen.queryByText("TodayPlanSheet")).toBeNull();
     expect(useWorkoutStore.getState().activeSession?.exercises).toEqual([]);
     expect(useWorkoutStore.getState().finishedForTodayDate).toBeNull();
     expect(router.replace).toHaveBeenCalledWith("/session");
   });
 
   it("does not show log another workout when the library is empty", () => {
+    setTodayPlan();
     useWorkoutStore.setState({
       libraryExercises: [],
       finishedForTodayDate: TODAY_ISO,
@@ -336,90 +304,16 @@ describe("HomeScreen", () => {
     expect(screen.queryByText("LOG ANOTHER WORKOUT")).toBeNull();
   });
 
-  it("shows rest day messaging", () => {
-    useWorkoutStore.setState({
-      weeklySchedule: {
-        Wed: {
-          type: "rest",
-          focuses: [],
-          exercises: [],
-        },
-      },
-    });
+  it("shows rest day hero messaging", () => {
+    setTodayPlan({ type: "rest", focuses: [], exercises: [] });
 
     renderHome();
 
-    expect(screen.getByText("😴 Rest day — take it easy")).toBeTruthy();
-  });
-
-  it("opens the today plan sheet when starting with a configured plan", () => {
-    useWorkoutStore.setState({
-      weeklySchedule: {
-        Wed: {
-          type: "gym",
-          focuses: ["Upper Body"],
-          exercises: [{ name: "Push-Up" }, { name: "Hip Thrust (Barbell)" }],
-        },
-      },
-    });
-
-    renderHome();
-    fireEvent.press(screen.getByText("＋ START WORKOUT"));
-
-    expect(screen.getByText("TodayPlanSheet")).toBeTruthy();
-    expect(router.push).not.toHaveBeenCalled();
-  });
-
-  it("starts a blank session when there is no today plan", async () => {
-    renderHome();
-    fireEvent.press(screen.getByText("＋ START WORKOUT"));
-    await flushPromises();
-
-    expect(screen.queryByText("TodayPlanSheet")).toBeNull();
-    expect(useWorkoutStore.getState().activeSession).not.toBeNull();
-    expect(router.replace).toHaveBeenCalledWith("/session");
-  });
-
-  it("starts with today plan exercises from the sheet", async () => {
-    useWorkoutStore.setState({
-      weeklySchedule: {
-        Wed: {
-          type: "gym",
-          focuses: ["Upper Body"],
-          exercises: [{ name: "Push-Up" }],
-        },
-      },
-    });
-
-    renderHome();
-    fireEvent.press(screen.getByText("＋ START WORKOUT"));
-    fireEvent.press(screen.getByText("Start with plan"));
-    await flushPromises();
-
-    const { activeSession } = useWorkoutStore.getState();
-    expect(activeSession?.exercises).toEqual([{ name: "Push-Up", sets: [] }]);
-    expect(router.replace).toHaveBeenCalledWith("/session");
-    expect(screen.queryByText("TodayPlanSheet")).toBeNull();
-  });
-
-  it("starts a blank session from the today plan sheet", async () => {
-    useWorkoutStore.setState({
-      weeklySchedule: {
-        Wed: {
-          type: "gym",
-          focuses: ["Upper Body"],
-          exercises: [{ name: "Push-Up" }],
-        },
-      },
-    });
-
-    renderHome();
-    fireEvent.press(screen.getByText("＋ START WORKOUT"));
-    fireEvent.press(screen.getByText("Start blank"));
-    await flushPromises();
-
-    expect(useWorkoutStore.getState().activeSession?.exercises).toEqual([]);
-    expect(router.replace).toHaveBeenCalledWith("/session");
+    expect(screen.getByText("REST DAY")).toBeTruthy();
+    expect(
+      screen.getByText("Take it easy — recovery is part of the plan."),
+    ).toBeTruthy();
+    expect(screen.getByText("Start blank session")).toBeTruthy();
   });
 
   it("navigates to history when a recent session is tapped", () => {
@@ -433,7 +327,7 @@ describe("HomeScreen", () => {
     useWorkoutStore.setState({ sessions });
 
     renderHome();
-    fireEvent.press(screen.getByText("1 exercise →"));
+    fireEvent.press(screen.getByText("1 exercise ›"));
 
     expect(router.navigate).toHaveBeenCalledWith({
       pathname: "/history",
@@ -452,6 +346,6 @@ describe("HomeScreen", () => {
     renderHome();
 
     expect(screen.getByText("RECENT SESSIONS")).toBeTruthy();
-    expect(screen.getAllByText("1 exercise →")).toHaveLength(3);
+    expect(screen.getAllByText("1 exercise ›")).toHaveLength(3);
   });
 });

@@ -4,9 +4,9 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  Platform,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { fonts, ColorScheme } from "../constants/theme";
+import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
 import { formatDate, SESSION_DATE_FORMAT } from "../constants/storage";
 import { useWorkoutStore } from "../store/workoutStore";
 import { calculatePRs } from "../utils/prCalculations";
@@ -17,58 +17,73 @@ import { useMemo, useState } from "react";
 import { useToday } from "../hooks/useToday";
 import { useTabBarInset } from "../hooks/useTabBarInset";
 import { WorkoutSet } from "../types";
-import TodayPlanSheet from "../components/TodayPlanSheet";
+import EmptyTodayPlanCard from "../components/EmptyTodayPlanCard";
+import TodayPlanHeroCard from "../components/TodayPlanHeroCard";
+import WeekProgressCard from "../components/WeekProgressCard";
+import GetStartedTimeline, {
+  GetStartedStepId,
+} from "../components/GetStartedTimeline";
 import ExerciseTag, { ExerciseTagRow } from "../components/ExerciseTag";
-import { pluralize, getDayFocusLabel } from "../utils/text";
-import { isDoneForToday, isTodayPlanComplete } from "../utils/todayWorkout";
-import { getCalendarDayKey } from "../utils/sessionHistory";
+import { pluralize } from "../utils/text";
+import { isDoneForToday } from "../utils/todayWorkout";
+import {
+  formatDaySummary,
+  getCalendarDayKey,
+  getDayWorkoutSummary,
+} from "../utils/sessionHistory";
+import { getCurrentStreak } from "../utils/streak";
+import { buildWeekProgress, formatStreakChip } from "../utils/homeWeek";
+import { isDayConfigured } from "../data/exerciseTypes";
 
 export default function HomeScreen() {
-  const [showTodayPrompt, setShowTodayPrompt] = useState(false);
   const today = useToday();
   const tabBarInset = useTabBarInset();
-  const { sessions, activeSession, startSession, weeklySchedule, libraryExercises, finishedForTodayDate } =
-    useWorkoutStore();
+  const {
+    sessions,
+    activeSession,
+    startSession,
+    weeklySchedule,
+    libraryExercises,
+    finishedForTodayDate,
+  } = useWorkoutStore();
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
   const hasLibrary = libraryExercises.length > 0;
-  const weekCount = sessions.filter(
-    (session) => new Date(session.date) > new Date(Date.now() - 7 * 86_400_000),
-  ).length;
+  const hasSchedule = useMemo(
+    () => Object.values(weeklySchedule).some((day) => isDayConfigured(day)),
+    [weeklySchedule],
+  );
 
   const todayPlan = weeklySchedule[today];
+  const hasTodayPlan = Boolean(todayPlan);
+  const showEmptyOnboarding = !hasTodayPlan && !activeSession;
   const totalPRs = Object.keys(calculatePRs(sessions)).length;
-  const todayPlanComplete = isTodayPlanComplete(todayPlan, sessions);
-  const doneForToday = isDoneForToday(todayPlan, sessions, finishedForTodayDate);
+  const doneForToday = isDoneForToday(
+    todayPlan,
+    sessions,
+    finishedForTodayDate,
+  );
 
-  const handleStartSession = async () => {
-    if (!hasLibrary) return;
-    if (
-      todayPlan &&
-      todayPlan.type !== "rest" &&
-      todayPlan.exercises.length > 0
-    ) {
-      setShowTodayPrompt(true);
-    } else {
-      await startSession();
-      router.replace("/session");
-    }
-  };
+  const weekProgress = useMemo(() => buildWeekProgress(sessions), [sessions]);
+  const streakDays = useMemo(() => getCurrentStreak(sessions), [sessions]);
+  const streakChip = formatStreakChip(streakDays);
+  const weekCount = weekProgress.completedCount;
+
+  // Signed-in name comes later with accounts; local-only greeting for now.
+  const greeting = "Hi 👋🏾";
 
   const handleStartWithPlan = async () => {
-    if (!todayPlan) return;
+    if (!todayPlan || todayPlan.type === "rest") return;
     const exercises = todayPlan.exercises.map((ex) => ({
       name: ex.name,
       sets: [] as WorkoutSet[],
     }));
     await startSession(exercises);
-    setShowTodayPrompt(false);
     router.replace("/session");
   };
 
   const handleStartBlank = async () => {
     await startSession();
-    setShowTodayPrompt(false);
     router.replace("/session");
   };
 
@@ -78,8 +93,28 @@ export default function HomeScreen() {
     router.replace("/session");
   };
 
+  const openPlan = () => {
+    router.push("/plan");
+  };
+
   const openPlanLibrary = () => {
     router.push({ pathname: "/plan", params: { tab: "library" } });
+  };
+
+  const handleGetStartedStep = (id: GetStartedStepId) => {
+    if (id === "library") {
+      openPlanLibrary();
+      return;
+    }
+    if (id === "schedule") {
+      openPlan();
+      return;
+    }
+    if (!hasLibrary) {
+      openPlanLibrary();
+      return;
+    }
+    void handleStartBlank();
   };
 
   const openDayHistory = (date: string) => {
@@ -91,44 +126,56 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={s.safe} edges={["top"]}>
-      <ScrollView contentContainerStyle={[s.scroll, { paddingBottom: tabBarInset }]}>
+      <ScrollView
+        contentContainerStyle={[s.scroll, { paddingBottom: tabBarInset }]}
+      >
         <View style={s.header}>
-          <View style={s.headerLeft}>
-            <Text style={s.wordmark}>TONED</Text>
+          <View style={s.headerText}>
+            <Text style={s.greeting} testID="home-greeting">
+              {greeting}
+            </Text>
             <Text style={s.date}>{formatDate()}</Text>
           </View>
-          <TouchableOpacity
-            style={s.helpBtn}
-            onPress={() => router.push("/how-to-use")}
-            accessibilityLabel="How to use"
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Ionicons
-              name="help-circle-outline"
-              size={28}
-              color={colors.muted}
-            />
-          </TouchableOpacity>
+
+          <View style={s.streakChip} testID="home-streak-chip">
+            <Text style={s.streakEmoji}>🔥</Text>
+            <Text style={s.streakValue}>{streakChip}</Text>
+          </View>
         </View>
 
         <View style={s.statsRow}>
           <View style={s.statBox}>
-            <Text style={s.statNum}>{sessions.length}</Text>
+            <Text
+              style={[s.statNum, sessions.length === 0 && s.statNumMuted]}
+            >
+              {sessions.length}
+            </Text>
             <Text style={s.statLabel}>SESSIONS</Text>
           </View>
           <View style={s.statBox}>
-            <Text style={s.statNum}>{weekCount}</Text>
+            <Text style={[s.statNum, weekCount === 0 && s.statNumMuted]}>
+              {weekCount}
+            </Text>
             <Text style={s.statLabel}>THIS WEEK</Text>
           </View>
           <View style={s.statBox}>
-            <Text style={s.statNum}>{totalPRs}</Text>
+            <Text style={[s.statNum, totalPRs === 0 && s.statNumMuted]}>
+              {totalPRs}
+            </Text>
             <Text style={s.statLabel}>PRs</Text>
           </View>
         </View>
 
+        {!showEmptyOnboarding ? (
+          <WeekProgressCard
+            days={weekProgress.days}
+            completedCount={weekProgress.completedCount}
+          />
+        ) : null}
+
         {activeSession ? (
           <View style={s.activeBanner}>
-            <View>
+            <View style={s.activeBannerCopy}>
               <Text style={s.activeBannerTitle}>SESSION IN PROGRESS</Text>
               <Text style={s.activeBannerSub}>
                 {`${pluralize(activeSession.exercises.length, "exercise")} logged`}
@@ -141,105 +188,90 @@ export default function HomeScreen() {
               <Text style={s.resumeBtnText}>RESUME →</Text>
             </TouchableOpacity>
           </View>
-        ) : doneForToday ? (
+        ) : !hasTodayPlan ? (
           <>
-            <View style={s.doneBanner}>
-              <Text style={s.doneBannerTitle}>DONE FOR TODAY ✓</Text>
-              <Text style={s.doneBannerSub}>
-                You crushed it — rest up, or log another workout below.
-              </Text>
-            </View>
-            {hasLibrary ? (
-              <TouchableOpacity
-                style={s.logAnotherBtn}
-                onPress={handleLogAnotherWorkout}
-              >
-                <Text style={s.logAnotherBtnText}>LOG ANOTHER WORKOUT</Text>
-              </TouchableOpacity>
-            ) : null}
+            <EmptyTodayPlanCard onSetupWeek={openPlan} />
+            <GetStartedTimeline
+              hasLibrary={hasLibrary}
+              hasSchedule={hasSchedule}
+              hasSessions={sessions.length > 0}
+              onPressStep={handleGetStartedStep}
+            />
           </>
-        ) : !hasLibrary ? (
-          <>
-            <View style={[s.startBtn, s.startBtnDisabled]}>
-              <Text style={[s.startBtnText, s.startBtnTextDisabled]}>
-                ＋ START WORKOUT
-              </Text>
-            </View>
-            <View style={s.setupBanner}>
-              <Text style={s.setupBannerTitle}>GET SET UP FIRST</Text>
-              <Text style={s.setupBannerText}>
-                Add exercises to your library, then set up your weekly plan
-                before starting a workout.
-              </Text>
-              <TouchableOpacity onPress={openPlanLibrary} activeOpacity={0.8}>
-                <Text style={s.setupBannerLink}>
-                  Go to Plan → Library to add exercises
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </>
-        ) : (
-          <TouchableOpacity style={s.startBtn} onPress={handleStartSession}>
-            <Text style={s.startBtnText}>＋ START WORKOUT</Text>
-          </TouchableOpacity>
-        )}
-        {todayPlan && todayPlan.type !== "rest" && (
-          <View style={s.todayPlanBanner}>
-            <Text style={s.todayPlanText}>
-              {todayPlanComplete
-                ? `✅ ${getDayFocusLabel(todayPlan)} · all exercises logged`
-                : doneForToday
-                  ? `✅ ${getDayFocusLabel(todayPlan)} · workout done for today`
-                  : `📋 ${getDayFocusLabel(todayPlan)} · ${todayPlan.exercises.length} exercises loaded`}
-            </Text>
-          </View>
-        )}
-
-        {todayPlan?.type === "rest" && (
-          <View style={s.todayPlanBanner}>
-            <Text style={s.todayPlanText}>😴 Rest day — take it easy</Text>
-          </View>
-        )}
+        ) : todayPlan ? (
+          <TodayPlanHeroCard
+            plan={todayPlan}
+            canStart={hasLibrary}
+            doneForToday={doneForToday}
+            onStartWithPlan={handleStartWithPlan}
+            onStartBlank={handleStartBlank}
+            onLogAnother={handleLogAnotherWorkout}
+          />
+        ) : null}
 
         {sessions.length > 0 && (
           <View style={s.recentWrap}>
             <Text style={s.sectionLabel}>RECENT SESSIONS</Text>
 
-            {sessions.slice(0, 3).map((session) => (
-              <TouchableOpacity
-                key={session.id}
-                style={s.sessionCard}
-                onPress={() => openDayHistory(session.date)}
-                activeOpacity={0.8}
-              >
-                <View style={s.sessionCardTop}>
-                  <Text style={s.sessionDate}>
-                    {formatDate(session.date, SESSION_DATE_FORMAT)}
-                  </Text>
+            {sessions.slice(0, 3).map((session) => {
+              const summary = getDayWorkoutSummary([session]);
+              const metaParts: { text: string; accent?: boolean }[] = [];
+              if (summary.setCount > 0) {
+                metaParts.push({ text: pluralize(summary.setCount, "set") });
+              }
+              if (summary.topWeight != null && summary.topWeight > 0) {
+                metaParts.push({
+                  text: `${summary.topWeight}kg top`,
+                  accent: true,
+                });
+              } else if (summary.topTimedSeconds != null) {
+                metaParts.push({
+                  text: `${formatDaySummary(summary).replace(/^top /, "")} top`,
+                  accent: true,
+                });
+              }
 
-                  <Text style={s.sessionVol}>
-                    {pluralize(session.exercises.length, "exercise")} →
-                  </Text>
-                </View>
-                <ExerciseTagRow>
-                  {session.exercises.map((exercise) => (
-                    <ExerciseTag key={exercise.name} name={exercise.name} />
-                  ))}
-                </ExerciseTagRow>
-              </TouchableOpacity>
-            ))}
+              return (
+                <TouchableOpacity
+                  key={session.id}
+                  style={s.sessionCard}
+                  onPress={() => openDayHistory(session.date)}
+                  activeOpacity={0.8}
+                >
+                  <View style={s.sessionCardTop}>
+                    <Text style={s.sessionDate}>
+                      {formatDate(session.date, SESSION_DATE_FORMAT)}
+                    </Text>
+                    <Text style={s.sessionVol}>
+                      {pluralize(session.exercises.length, "exercise")} ›
+                    </Text>
+                  </View>
+
+                  {metaParts.length > 0 ? (
+                    <Text style={s.sessionMeta}>
+                      {metaParts.map((part, index) => (
+                        <Text
+                          key={`${session.id}-meta-${index}`}
+                          style={part.accent ? s.sessionMetaAccent : undefined}
+                        >
+                          {index > 0 ? " · " : ""}
+                          {part.text}
+                        </Text>
+                      ))}
+                    </Text>
+                  ) : null}
+
+                  <ExerciseTagRow>
+                    {session.exercises.map((exercise) => (
+                      <ExerciseTag key={exercise.name} name={exercise.name} />
+                    ))}
+                  </ExerciseTagRow>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         )}
       </ScrollView>
-
-      <TodayPlanSheet
-        visible={showTodayPrompt}
-        focus={todayPlan ? getDayFocusLabel(todayPlan) : undefined}
-        exercises={todayPlan?.exercises ?? []}
-        onClose={() => setShowTodayPrompt(false)}
-        onStartWithPlan={handleStartWithPlan}
-        onStartBlank={handleStartBlank}
-      />
     </SafeAreaView>
   );
 }
@@ -251,152 +283,89 @@ function createStyles(colors: ColorScheme) {
       backgroundColor: colors.background,
     },
     scroll: {
-      padding: 20,
+      padding: spacing.screenPadding,
     },
     header: {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "flex-start",
-      marginBottom: 20,
+      marginBottom: spacing.sectionGap,
     },
-    headerLeft: {
+    headerText: {
       flex: 1,
+      paddingRight: 12,
     },
-    helpBtn: {
-      padding: 4,
-      marginTop: 6,
-    },
-
-    wordmark: {
+    greeting: {
       fontFamily: fonts.display,
-      fontSize: 42,
-      color: colors.amber,
-      letterSpacing: 4,
-      lineHeight: 44,
+      fontSize: 34,
+      color: colors.text,
+      letterSpacing: 1,
+      lineHeight: 36,
+      includeFontPadding: false,
     },
     date: {
       fontFamily: fonts.mono,
       fontSize: 10,
-      color: colors.muted,
+      color: colors.subtext,
       letterSpacing: 2,
-      marginTop: 4,
+      marginTop: 6,
+    },
+    streakChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: colors.activeBanner,
+      borderWidth: 1,
+      borderColor: colors.amberDim,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+    },
+    streakEmoji: {
+      fontSize: 12,
+    },
+    streakValue: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 12,
+      color: colors.amber,
+      letterSpacing: 0.5,
     },
     statsRow: {
       flexDirection: "row",
       gap: 8,
-      marginBottom: 20,
+      marginBottom: spacing.sectionGap,
     },
     statBox: {
       flex: 1,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 8,
+      borderRadius: radius.md,
       padding: 12,
       alignItems: "center",
     },
     statNum: {
-      fontFamily: fonts.mono,
+      fontFamily: fonts.monoBold,
       fontSize: 26,
       color: colors.amber,
-      fontWeight: "600",
+    },
+    statNumMuted: {
+      color: colors.muted,
     },
     statLabel: {
       fontFamily: fonts.body,
       fontSize: 9,
-      color: colors.muted,
+      color: colors.subtext,
       letterSpacing: 1,
       marginTop: 4,
     },
-    startBtn: {
-      backgroundColor: colors.amber,
-      borderRadius: 8,
-      padding: 16,
-      alignItems: "center",
-    },
-    startBtnText: {
-      fontFamily: fonts.display,
-      fontSize: 22,
-      color: colors.background,
-      letterSpacing: 2,
-    },
-    startBtnDisabled: {
-      backgroundColor: colors.border,
-    },
-    startBtnTextDisabled: {
-      color: colors.muted,
-    },
-    setupBanner: {
-      marginTop: 10,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 8,
-      padding: 16,
-    },
-    setupBannerTitle: {
-      fontFamily: fonts.display,
-      fontSize: 16,
-      color: colors.text,
-      letterSpacing: 1,
-      marginBottom: 8,
-    },
-    setupBannerText: {
-      fontFamily: fonts.body,
-      fontSize: 13,
-      color: colors.muted,
-      lineHeight: 19,
-      marginBottom: 12,
-    },
-    setupBannerLink: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 13,
-      color: colors.amber,
-      lineHeight: 19,
-    },
-    doneBanner: {
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.amber + "44",
-      borderRadius: 8,
-      padding: 20,
-      alignItems: "center",
-    },
-    doneBannerTitle: {
-      fontFamily: fonts.display,
-      fontSize: 24,
-      color: colors.amber,
-      letterSpacing: 2,
-    },
-    doneBannerSub: {
-      fontFamily: fonts.body,
-      fontSize: 13,
-      color: colors.muted,
-      marginTop: 8,
-      textAlign: "center",
-      lineHeight: 18,
-    },
-    logAnotherBtn: {
-      marginTop: 10,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 8,
-      padding: 14,
-      alignItems: "center",
-    },
-    logAnotherBtnText: {
-      fontFamily: fonts.display,
-      fontSize: 16,
-      color: colors.muted,
-      letterSpacing: 1,
-    },
     recentWrap: {
-      marginTop: 24,
+      marginTop: 0,
     },
     sectionLabel: {
       fontFamily: fonts.body,
       fontSize: 10,
-      color: colors.muted,
+      color: colors.subtext,
       letterSpacing: 2,
       marginBottom: 10,
     },
@@ -404,34 +373,48 @@ function createStyles(colors: ColorScheme) {
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 8,
-      padding: 14,
-      marginBottom: 8,
+      borderRadius: radius.lg,
+      padding: spacing.cardPadding,
+      marginBottom: spacing.itemGap,
     },
     sessionCardTop: {
       flexDirection: "row",
       justifyContent: "space-between",
-      marginBottom: 8,
+      marginBottom: 6,
     },
     sessionDate: {
-      fontFamily: fonts.mono,
-      fontSize: 11,
+      fontFamily: fonts.bodySemi,
+      fontSize: 13,
       color: colors.text,
     },
     sessionVol: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: 12,
+      color: colors.amber,
+    },
+    sessionMeta: {
       fontFamily: fonts.mono,
       fontSize: 11,
+      color: colors.subtext,
+      marginBottom: 10,
+    },
+    sessionMetaAccent: {
       color: colors.amber,
     },
     activeBanner: {
       backgroundColor: colors.activeBanner,
       borderWidth: 1,
-      borderColor: colors.amber + "44",
-      borderRadius: 8,
-      padding: 16,
+      borderColor: colors.amberDim,
+      borderRadius: radius.lg,
+      padding: spacing.cardPadding,
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
+      marginBottom: spacing.sectionGap,
+      gap: 12,
+    },
+    activeBannerCopy: {
+      flex: 1,
     },
     activeBannerTitle: {
       fontFamily: fonts.display,
@@ -442,34 +425,29 @@ function createStyles(colors: ColorScheme) {
     activeBannerSub: {
       fontFamily: fonts.body,
       fontSize: 12,
-      color: colors.muted,
+      color: colors.subtext,
       marginTop: 3,
     },
     resumeBtn: {
       backgroundColor: colors.amber,
-      borderRadius: 6,
+      borderRadius: radius.sm,
       paddingHorizontal: 14,
       paddingVertical: 8,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.amber,
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.3,
+          shadowRadius: 8,
+        },
+        default: {},
+      }),
     },
     resumeBtnText: {
-      fontFamily: fonts.display,
-      fontSize: 16,
-      color: colors.background,
-      letterSpacing: 1,
-    },
-    todayPlanBanner: {
-      marginTop: 8,
-      padding: 10,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 8,
-      alignItems: "center",
-    },
-    todayPlanText: {
-      fontFamily: fonts.body,
+      fontFamily: fonts.bodySemi,
       fontSize: 12,
-      color: colors.muted,
+      color: "#0A0A0A",
+      letterSpacing: 1,
     },
   });
 }

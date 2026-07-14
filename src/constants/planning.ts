@@ -13,6 +13,6 @@ export function getTypeBadge(
   return {
     gym: { label: "🏋🏽 Gym", color: colors.amber },
     home: { label: "🏠 Home", color: colors.blue },
-    rest: { label: "😴 Rest", color: colors.muted },
+    rest: { label: "😴 Rest", color: colors.subtext },
   };
 }

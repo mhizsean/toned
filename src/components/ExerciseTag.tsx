@@ -34,7 +34,7 @@ function createStyles(colors: ColorScheme, size: "sm" | "md") {
       gap: 4,
     },
     tag: {
-      backgroundColor: colors.background,
+      backgroundColor: colors.pillBackground,
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: 20,
@@ -44,7 +44,7 @@ function createStyles(colors: ColorScheme, size: "sm" | "md") {
     tagText: {
       fontFamily: fonts.body,
       fontSize: size === "sm" ? 10 : 11,
-      color: colors.muted,
+      color: colors.subtext,
     },
   });
 }
