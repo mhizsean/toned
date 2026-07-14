@@ -10,10 +10,17 @@ export type Exercise = {
   sets: WorkoutSet[];
 };
 
+export type SessionTimerStatus = "running" | "paused" | "stopped";
+
 export type Session = {
   id: string;
   date: string;
   exercises: Exercise[];
+  /** ISO timestamp for the current running segment start */
+  startedAt?: string;
+  /** Accumulated elapsed time from completed running segments */
+  elapsedMs?: number;
+  timerStatus?: SessionTimerStatus;
 };
 
 export type PlannedExercise = {

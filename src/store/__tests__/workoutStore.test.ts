@@ -53,10 +53,16 @@ describe("workoutStore", () => {
       const { activeSession, finishedForTodayDate } = useWorkoutStore.getState();
       expect(activeSession?.id).toBe("1700000000000");
       expect(activeSession?.exercises).toEqual([]);
+      expect(activeSession?.timerStatus).toBe("running");
+      expect(activeSession?.elapsedMs).toBe(0);
+      expect(activeSession?.startedAt).toBeTruthy();
       expect(finishedForTodayDate).toBeNull();
 
       const stored = await AsyncStorage.getItem(ACTIVE_SESSION_KEY);
-      expect(JSON.parse(stored!)).toMatchObject({ id: "1700000000000" });
+      expect(JSON.parse(stored!)).toMatchObject({
+        id: "1700000000000",
+        timerStatus: "running",
+      });
     });
 
     it("restores an active session on load", async () => {
@@ -71,7 +77,12 @@ describe("workoutStore", () => {
 
       await useWorkoutStore.getState().loadActiveSession();
 
-      expect(useWorkoutStore.getState().activeSession).toEqual(session);
+      expect(useWorkoutStore.getState().activeSession).toEqual({
+        ...session,
+        startedAt: "2026-06-17T10:00:00.000Z",
+        elapsedMs: 0,
+        timerStatus: "paused",
+      });
     });
 
     it("canonicalizes exercise names when starting with a plan", () => {
@@ -116,6 +127,39 @@ describe("workoutStore", () => {
       expect(useWorkoutStore.getState().activeSession).toBeNull();
       expect(await AsyncStorage.getItem(ACTIVE_SESSION_KEY)).toBeNull();
     });
+
+    it("pauses and resumes the session timer", () => {
+      const start = "2026-07-14T10:00:00.000Z";
+      useWorkoutStore.setState({
+        activeSession: {
+          id: "timer-1",
+          date: start,
+          exercises: [],
+          startedAt: start,
+          elapsedMs: 0,
+          timerStatus: "running",
+        },
+      });
+
+      jest
+        .spyOn(Date, "now")
+        .mockReturnValue(Date.parse("2026-07-14T10:00:10.000Z"));
+      useWorkoutStore.getState().pauseSessionTimer();
+
+      const paused = useWorkoutStore.getState().activeSession;
+      expect(paused?.timerStatus).toBe("paused");
+      expect(paused?.elapsedMs).toBe(10_000);
+
+      jest
+        .spyOn(Date, "now")
+        .mockReturnValue(Date.parse("2026-07-14T10:05:00.000Z"));
+      useWorkoutStore.getState().resumeSessionTimer();
+
+      const resumed = useWorkoutStore.getState().activeSession;
+      expect(resumed?.timerStatus).toBe("running");
+      expect(resumed?.elapsedMs).toBe(10_000);
+      expect(resumed?.startedAt).toBe("2026-07-14T10:05:00.000Z");
+    });
   });
 
   describe("finishSession", () => {
@@ -133,6 +177,8 @@ describe("workoutStore", () => {
       expect(sessions[0].exercises).toEqual([
         { name: "Push-Up", sets: [{ weight: 0, reps: 12 }] },
       ]);
+      expect(sessions[0].timerStatus).toBe("stopped");
+      expect(typeof sessions[0].elapsedMs).toBe("number");
 
       const stored = await AsyncStorage.getItem("toned_sessions");
       expect(JSON.parse(stored!)).toHaveLength(1);

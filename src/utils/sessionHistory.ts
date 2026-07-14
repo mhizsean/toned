@@ -19,6 +19,7 @@ export type DayWorkoutSummary = {
   topTimedSeconds: number | null;
   allWeighted: boolean;
   allTimed: boolean;
+  totalDurationMs: number;
 };
 
 export function getCalendarDayKey(dateStr: string): string {
@@ -62,6 +63,16 @@ export function getUniqueExerciseNames(sessions: Session[]): string[] {
   return Array.from(names);
 }
 
+function sumSessionDurationMs(sessions: Session[]): number {
+  return sessions.reduce((total, session) => {
+    const elapsed = session.elapsedMs;
+    if (!Number.isFinite(elapsed) || elapsed == null || elapsed <= 0) {
+      return total;
+    }
+    return total + elapsed;
+  }, 0);
+}
+
 export function getDayWorkoutSummary(sessions: Session[]): DayWorkoutSummary {
   const exerciseNames = new Set<string>();
   let setCount = 0;
@@ -69,6 +80,7 @@ export function getDayWorkoutSummary(sessions: Session[]): DayWorkoutSummary {
   let allTimed = true;
   const allSets: { weight: number; reps: number }[] = [];
   const timedSets: { weight: number; reps: number }[] = [];
+  const totalDurationMs = sumSessionDurationMs(sessions);
 
   for (const session of sessions) {
     for (const exercise of session.exercises) {
@@ -101,6 +113,7 @@ export function getDayWorkoutSummary(sessions: Session[]): DayWorkoutSummary {
       topTimedSeconds: null,
       allWeighted: false,
       allTimed: false,
+      totalDurationMs,
     };
   }
 
@@ -111,21 +124,33 @@ export function getDayWorkoutSummary(sessions: Session[]): DayWorkoutSummary {
     topTimedSeconds: timedSets.length ? getTopReps(timedSets) : null,
     allWeighted,
     allTimed,
+    totalDurationMs,
   };
 }
 
 export function formatDaySummary(summary: DayWorkoutSummary): string {
-  if (summary.setCount === 0) return "";
+  const durationLabel =
+    summary.totalDurationMs >= 1000
+      ? formatDuration(Math.floor(summary.totalDurationMs / 1000))
+      : null;
 
-  if (summary.allWeighted && summary.topWeight != null && summary.topWeight > 0) {
-    return `top ${summary.topWeight}kg`;
+  let body = "";
+  if (summary.setCount > 0) {
+    if (
+      summary.allWeighted &&
+      summary.topWeight != null &&
+      summary.topWeight > 0
+    ) {
+      body = `top ${summary.topWeight}kg`;
+    } else if (summary.allTimed && summary.topTimedSeconds != null) {
+      body = `top ${formatDuration(summary.topTimedSeconds)}`;
+    } else {
+      body = `${pluralize(summary.exerciseCount, "exercise")} · ${pluralize(summary.setCount, "set")}`;
+    }
   }
 
-  if (summary.allTimed && summary.topTimedSeconds != null) {
-    return `top ${formatDuration(summary.topTimedSeconds)}`;
-  }
-
-  return `${pluralize(summary.exerciseCount, "exercise")} · ${pluralize(summary.setCount, "set")}`;
+  if (durationLabel && body) return `${durationLabel} · ${body}`;
+  return durationLabel ?? body;
 }
 
 export function formatHistoryDayLabel(

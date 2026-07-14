@@ -24,6 +24,7 @@ import {
   groupSessionsByDay,
 } from "../utils/sessionHistory";
 import { pluralize } from "../utils/text";
+import { formatDuration } from "../utils/formatDuration";
 
 export default function HistoryScreen() {
   const { sessions, deleteSessionsForDay } = useWorkoutStore();
@@ -108,12 +109,21 @@ export default function HistoryScreen() {
               {isOpen && (
                 <View style={s.breakdown}>
                   <View style={s.divider} />
-                  {day.sessions.map((session, sessionIndex) => (
+                  {day.sessions.map((session, sessionIndex) => {
+                    const sessionDuration =
+                      session.elapsedMs != null && session.elapsedMs >= 1000
+                        ? formatDuration(Math.floor(session.elapsedMs / 1000))
+                        : null;
+
+                    return (
                     <View key={session.id} style={s.sessionSection}>
                       {day.sessions.length > 1 ? (
                         <Text style={s.sessionLabel}>
                           Session {sessionIndex + 1}
+                          {sessionDuration ? ` · ${sessionDuration}` : ""}
                         </Text>
+                      ) : sessionDuration ? (
+                        <Text style={s.sessionLabel}>{sessionDuration}</Text>
                       ) : null}
                       {session.exercises.map((ex) => {
                         if (ex.sets.length === 0) return null;
@@ -140,7 +150,8 @@ export default function HistoryScreen() {
                         );
                       })}
                     </View>
-                  ))}
+                    );
+                  })}
                 </View>
               )}
             </TouchableOpacity>

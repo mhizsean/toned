@@ -123,7 +123,14 @@ function renderSession() {
 
 function setActiveSession(session: Session | null) {
   useWorkoutStore.setState({
-    activeSession: session,
+    activeSession: session
+      ? {
+          startedAt: session.date,
+          elapsedMs: 0,
+          timerStatus: "running",
+          ...session,
+        }
+      : null,
     libraryExercises: ["Push-Up", "Hip Thrust (Barbell)", "Plank"],
   });
 }
@@ -155,7 +162,7 @@ describe("SessionScreen", () => {
     expect(router.replace).toHaveBeenCalledWith("/");
   });
 
-  it("renders session header and exercises", () => {
+  it("renders session timer header and exercises", () => {
     setActiveSession({
       id: "1",
       date: "2026-06-17T10:00:00.000Z",
@@ -167,8 +174,9 @@ describe("SessionScreen", () => {
 
     renderSession();
 
-    expect(screen.getByText("SESSION")).toBeTruthy();
-    expect(screen.getByText("2 exercises logged")).toBeTruthy();
+    expect(screen.getByText("LIVE SESSION")).toBeTruthy();
+    expect(screen.getByTestId("session-timer-clock")).toBeTruthy();
+    expect(screen.getByText("DISCARD")).toBeTruthy();
     expect(screen.getByText("Push-Up")).toBeTruthy();
     expect(screen.getByText("Hip Thrust (Barbell)")).toBeTruthy();
     expect(screen.getByText("FINISH SESSION ✓")).toBeTruthy();
@@ -253,6 +261,7 @@ describe("SessionScreen", () => {
     });
 
     expect(useWorkoutStore.getState().activeSession).not.toBeNull();
+    expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe("paused");
     expect(useWorkoutStore.getState().finishedForTodayDate).toBeNull();
     expect(useWorkoutStore.getState().sessions).toHaveLength(0);
     expect(router.replace).toHaveBeenCalledWith("/");
@@ -344,6 +353,7 @@ describe("SessionScreen", () => {
     });
 
     expect(useWorkoutStore.getState().activeSession).not.toBeNull();
+    expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe("paused");
     expect(useWorkoutStore.getState().finishedForTodayDate).toBeNull();
     expect(useWorkoutStore.getState().sessions).toHaveLength(0);
     expect(router.replace).toHaveBeenCalledWith("/");

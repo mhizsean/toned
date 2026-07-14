@@ -68,6 +68,23 @@ describe("getDayWorkoutSummary", () => {
     expect(formatDaySummary(summary)).toBe("top 100kg");
   });
 
+  it("includes total duration when sessions have elapsed time", () => {
+    const summary = getDayWorkoutSummary([
+      {
+        id: "1",
+        date: "2026-06-17T08:00:00.000Z",
+        exercises: [
+          { name: "Hip Thrust (Barbell)", sets: [{ weight: 100, reps: 8 }] },
+        ],
+        elapsedMs: 36 * 60 * 1000,
+        timerStatus: "stopped",
+      },
+    ]);
+
+    expect(summary.totalDurationMs).toBe(36 * 60 * 1000);
+    expect(formatDaySummary(summary)).toBe("36m · top 100kg");
+  });
+
   it("returns exercise and set counts for mixed workouts", () => {
     const summary = getDayWorkoutSummary([
       makeSession("1", "2026-06-17T08:00:00.000Z", [

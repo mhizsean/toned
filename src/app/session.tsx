@@ -40,6 +40,8 @@ import {
   sanitizeIntegerInput,
 } from "../utils/setInput";
 import { formatWeightLabel } from "../utils/weightOptions";
+import SessionTimerHeader from "../components/SessionTimerHeader";
+import { useSessionTimer } from "../hooks/useSessionTimer";
 
 export default function SessionScreen() {
   const {
@@ -49,6 +51,8 @@ export default function SessionScreen() {
     removeSet,
     finishSession,
     discardSession,
+    pauseSessionTimer,
+    resumeSessionTimer,
     libraryExercises,
   } = useWorkoutStore();
   const { colors } = useTheme();
@@ -70,6 +74,7 @@ export default function SessionScreen() {
   const [weightPickerExIdx, setWeightPickerExIdx] = useState<number | null>(
     null,
   );
+  const elapsedSeconds = useSessionTimer(activeSession);
 
   useEffect(() => {
     if (!activeSession) {
@@ -77,6 +82,13 @@ export default function SessionScreen() {
       return;
     }
   }, [activeSession]);
+
+  useEffect(() => {
+    if (!activeSession) return;
+    if (activeSession.timerStatus === "paused") {
+      resumeSessionTimer();
+    }
+  }, [activeSession?.id]);
 
   useEffect(() => {
     setExpandedEx(null);
@@ -164,6 +176,7 @@ export default function SessionScreen() {
     .map((ex) => ex.name);
 
   const leaveForLater = () => {
+    pauseSessionTimer();
     router.replace("/");
   };
 
@@ -226,17 +239,11 @@ export default function SessionScreen() {
 
   return (
     <SafeAreaView style={s.safe}>
-      <View style={s.header}>
-        <View>
-          <Text style={s.title}>SESSION</Text>
-          <Text style={s.sub}>
-            {pluralize(activeSession.exercises.length, "exercise")} logged
-          </Text>
-        </View>
-        <TouchableOpacity onPress={handleDiscard}>
-          <Text style={s.discard}>DISCARD</Text>
-        </TouchableOpacity>
-      </View>
+      <SessionTimerHeader
+        elapsedSeconds={elapsedSeconds}
+        live={activeSession.timerStatus === "running"}
+        onDiscard={handleDiscard}
+      />
 
       <View style={s.flex}>
         <ScrollView
@@ -480,33 +487,6 @@ function createStyles(colors: ColorScheme) {
     },
     flex: {
       flex: 1,
-    },
-    header: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "flex-start",
-      padding: 20,
-      paddingBottom: 8,
-    },
-    title: {
-      fontFamily: fonts.display,
-      fontSize: 36,
-      color: colors.text,
-      letterSpacing: 2,
-      lineHeight: 38,
-    },
-    sub: {
-      fontFamily: fonts.body,
-      fontSize: 12,
-      color: colors.muted,
-      marginTop: 2,
-    },
-    discard: {
-      fontFamily: fonts.display,
-      fontSize: 14,
-      color: colors.muted,
-      letterSpacing: 1,
-      marginTop: 6,
     },
     scroll: {
       padding: 20,

@@ -227,6 +227,9 @@ describe("HomeScreen", () => {
         id: "active-1",
         date: TODAY_ISO,
         exercises: [{ name: "Push-Up", sets: [] }],
+        startedAt: TODAY_ISO,
+        elapsedMs: 0,
+        timerStatus: "paused",
       },
     });
 

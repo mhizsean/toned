@@ -31,6 +31,7 @@ import {
   getCalendarDayKey,
   getDayWorkoutSummary,
 } from "../utils/sessionHistory";
+import { formatDuration } from "../utils/formatDuration";
 import { getCurrentStreak } from "../utils/streak";
 import { buildWeekProgress, formatStreakChip } from "../utils/homeWeek";
 import { isDayConfigured } from "../data/exerciseTypes";
@@ -77,13 +78,19 @@ export default function HomeScreen() {
 
     const summary = getDayWorkoutSummary(todaySessions);
     const parts = ["Great work"];
+    if (summary.totalDurationMs >= 1000) {
+      parts.push(formatDuration(Math.floor(summary.totalDurationMs / 1000)));
+    }
     if (summary.setCount > 0) {
       parts.push(pluralize(summary.setCount, "set"));
     }
     if (summary.topWeight != null && summary.topWeight > 0) {
       parts.push(`${summary.topWeight}kg top`);
     } else if (summary.topTimedSeconds != null) {
-      parts.push(`${formatDaySummary(summary).replace(/^top /, "")} top`);
+      parts.push(`${formatDaySummary({
+        ...summary,
+        totalDurationMs: 0,
+      }).replace(/^top /, "")} top`);
     }
     return parts.join(" · ");
   }, [sessions]);
@@ -235,6 +242,13 @@ export default function HomeScreen() {
             {sessions.slice(0, 3).map((session) => {
               const summary = getDayWorkoutSummary([session]);
               const metaParts: { text: string; accent?: boolean }[] = [];
+              if (summary.totalDurationMs >= 1000) {
+                metaParts.push({
+                  text: formatDuration(
+                    Math.floor(summary.totalDurationMs / 1000),
+                  ),
+                });
+              }
               if (summary.setCount > 0) {
                 metaParts.push({ text: pluralize(summary.setCount, "set") });
               }
@@ -245,7 +259,10 @@ export default function HomeScreen() {
                 });
               } else if (summary.topTimedSeconds != null) {
                 metaParts.push({
-                  text: `${formatDaySummary(summary).replace(/^top /, "")} top`,
+                  text: `${formatDaySummary({
+                    ...summary,
+                    totalDurationMs: 0,
+                  }).replace(/^top /, "")} top`,
                   accent: true,
                 });
               }

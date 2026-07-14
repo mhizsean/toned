@@ -16,6 +16,12 @@ import {
 import { migrateDaySchedule, isDayConfigured } from '../data/exerciseTypes';
 import { isFinishedForToday, hasSessionsForDay } from '../utils/todayWorkout';
 import { getCalendarDayKey } from '../utils/sessionHistory';
+import {
+  normalizeSessionTimer,
+  withPausedTimer,
+  withResumedTimer,
+  withStoppedTimer,
+} from '../utils/sessionTimer';
 
 const ACTIVE_SESSION_KEY = 'toned_active_session';
 const CUSTOM_EXERCISES_KEY = 'toned_custom_exercises';
@@ -26,13 +32,13 @@ function toCanonicalName(name: string): string {
 }
 
 function migrateSession(session: Session): Session {
-  return {
+  return normalizeSessionTimer({
     ...session,
     exercises: session.exercises.map((ex) => ({
       ...ex,
       name: toCanonicalName(ex.name),
     })),
-  };
+  });
 }
 
 function migrateSessions(sessions: Session[]): Session[] {
@@ -65,6 +71,8 @@ type WorkoutStore = {
   addExercise: (name: string) => void;
   addSet: (exIndex: number, set: WorkoutSet) => void;
   removeSet: (exIndex: number, setIndex: number) => void;
+  pauseSessionTimer: () => void;
+  resumeSessionTimer: () => void;
   finishSession: () => Promise<void>;
   discardSession: () => void;
   loadSessions: () => void;
@@ -222,12 +230,16 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
   },
 
   startSession: async (exercises: { name: string; sets: WorkoutSet[] }[] = []) => {
+    const now = new Date().toISOString();
     const session: Session = {
       id: Date.now().toString(),
-      date: new Date().toISOString(),
+      date: now,
       exercises: exercises.length > 0
         ? exercises.map((ex) => ({ ...ex, name: toCanonicalName(ex.name) }))
         : [],
+      startedAt: now,
+      elapsedMs: 0,
+      timerStatus: "running",
     };
     set({ activeSession: session, finishedForTodayDate: null });
     await persistActiveSession(session);
@@ -274,6 +286,25 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     persistActiveSession(next);
   },
 
+  pauseSessionTimer: () => {
+    const { activeSession } = get();
+    if (!activeSession) return;
+    if (activeSession.timerStatus !== "running") return;
+    const next = withPausedTimer(activeSession);
+    set({ activeSession: next });
+    persistActiveSession(next);
+  },
+
+  resumeSessionTimer: () => {
+    const { activeSession } = get();
+    if (!activeSession) return;
+    if (activeSession.timerStatus === "running") return;
+    if (activeSession.timerStatus === "stopped") return;
+    const next = withResumedTimer(activeSession);
+    set({ activeSession: next });
+    persistActiveSession(next);
+  },
+
   finishSession: async () => {
     const { activeSession, sessions } = get();
     if (!activeSession) return;
@@ -281,8 +312,8 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     const exercises = activeSession.exercises.filter((ex) => ex.sets.length > 0);
     if (exercises.length === 0) return;
 
-    const completed: Session = { ...activeSession, exercises };
-    const updated = [completed, ...sessions];
+    const stopped = withStoppedTimer({ ...activeSession, exercises });
+    const updated = [stopped, ...sessions];
     const finishedForTodayDate = new Date().toISOString();
     set({ sessions: updated, activeSession: null, finishedForTodayDate });
     await AsyncStorage.setItem('toned_sessions', JSON.stringify(updated));
