@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Platform, View, StyleSheet } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts, BebasNeue_400Regular } from "@expo-google-fonts/bebas-neue";
@@ -16,8 +16,15 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { TAB_BAR_HEIGHT } from "../constants/tabBar";
+import PreloadScreen, {
+  PRELOAD_DURATION_MS,
+} from "../components/PreloadScreen";
 
 SplashScreen.preventAutoHideAsync();
+SplashScreen.setOptions({
+  duration: 400,
+  fade: true,
+});
 
 function AppLayout() {
   const [fontsLoaded] = useFonts({
@@ -25,12 +32,15 @@ function AppLayout() {
     DMSans_400Regular,
     DMSans_500Medium,
   });
+  const [preloadDone, setPreloadDone] = useState(false);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const tabBarBottomInset = Math.max(insets.bottom, 12);
   const loadSessions = useWorkoutStore((state) => state.loadSessions);
   const loadActiveSession = useWorkoutStore((state) => state.loadActiveSession);
-  const loadFinishedForToday = useWorkoutStore((state) => state.loadFinishedForToday);
+  const loadFinishedForToday = useWorkoutStore(
+    (state) => state.loadFinishedForToday,
+  );
   const loadLibrary = useWorkoutStore((state) => state.loadLibrary);
   const loadCustomExercises = useWorkoutStore(
     (state) => state.loadCustomExercises,
@@ -38,20 +48,28 @@ function AppLayout() {
   const loadSchedule = useWorkoutStore((state) => state.loadSchedule);
 
   useEffect(() => {
-    if (fontsLoaded) {
-      SplashScreen.hideAsync();
-      loadCustomExercises();
-      loadLibrary();
-      loadSchedule();
-      void (async () => {
-        await loadSessions();
-        await loadActiveSession();
-        await loadFinishedForToday();
-      })();
-    }
+    if (!fontsLoaded) return;
+
+    SplashScreen.hideAsync();
+    loadCustomExercises();
+    loadLibrary();
+    loadSchedule();
+    void (async () => {
+      await loadSessions();
+      await loadActiveSession();
+      await loadFinishedForToday();
+    })();
+
+    const timer = setTimeout(() => {
+      setPreloadDone(true);
+    }, PRELOAD_DURATION_MS);
+
+    return () => clearTimeout(timer);
   }, [fontsLoaded]);
 
-  if (!fontsLoaded) return null;
+  if (!fontsLoaded || !preloadDone) {
+    return fontsLoaded ? <PreloadScreen /> : null;
+  }
 
   const tabBarShadow = Platform.select({
     ios: {
