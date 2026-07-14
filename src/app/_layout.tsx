@@ -1,4 +1,4 @@
-import { Tabs } from "expo-router";
+import { Tabs, router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Platform, View, StyleSheet } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
@@ -19,6 +19,12 @@ import { TAB_BAR_HEIGHT } from "../constants/tabBar";
 import PreloadScreen, {
   PRELOAD_DURATION_MS,
 } from "../components/PreloadScreen";
+import WelcomeScreen from "../components/WelcomeScreen";
+import {
+  markWelcomeSeen,
+  shouldShowWelcome,
+  WelcomeRoute,
+} from "../utils/welcome";
 
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({
@@ -33,6 +39,9 @@ function AppLayout() {
     DMSans_500Medium,
   });
   const [preloadDone, setPreloadDone] = useState(false);
+  const [welcomeChecked, setWelcomeChecked] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(false);
+  const [pendingRoute, setPendingRoute] = useState<WelcomeRoute | null>(null);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const tabBarBottomInset = Math.max(insets.bottom, 12);
@@ -51,13 +60,18 @@ function AppLayout() {
     if (!fontsLoaded) return;
 
     SplashScreen.hideAsync();
-    loadCustomExercises();
-    loadLibrary();
-    loadSchedule();
+
     void (async () => {
+      loadCustomExercises();
+      loadLibrary();
+      loadSchedule();
       await loadSessions();
       await loadActiveSession();
       await loadFinishedForToday();
+
+      const needsWelcome = await shouldShowWelcome();
+      setShowWelcome(needsWelcome);
+      setWelcomeChecked(true);
     })();
 
     const timer = setTimeout(() => {
@@ -67,8 +81,24 @@ function AppLayout() {
     return () => clearTimeout(timer);
   }, [fontsLoaded]);
 
-  if (!fontsLoaded || !preloadDone) {
+  useEffect(() => {
+    if (showWelcome || !pendingRoute) return;
+    router.replace(pendingRoute);
+    setPendingRoute(null);
+  }, [showWelcome, pendingRoute]);
+
+  const handleWelcomeContinue = async (route: WelcomeRoute) => {
+    await markWelcomeSeen();
+    setPendingRoute(route);
+    setShowWelcome(false);
+  };
+
+  if (!fontsLoaded || !preloadDone || !welcomeChecked) {
     return fontsLoaded ? <PreloadScreen /> : null;
+  }
+
+  if (showWelcome) {
+    return <WelcomeScreen onContinue={handleWelcomeContinue} />;
   }
 
   const tabBarShadow = Platform.select({
