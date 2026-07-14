@@ -257,7 +257,7 @@ describe("HomeScreen", () => {
 
     renderHome();
 
-    expect(screen.getByText("DONE FOR TODAY ✓")).toBeTruthy();
+    expect(screen.getByText("DONE FOR TODAY!")).toBeTruthy();
     expect(screen.getByText("LOG ANOTHER WORKOUT")).toBeTruthy();
     expect(screen.queryByText("START WITH TODAY'S PLAN")).toBeNull();
   });
@@ -300,7 +300,7 @@ describe("HomeScreen", () => {
 
     renderHome();
 
-    expect(screen.getByText("DONE FOR TODAY ✓")).toBeTruthy();
+    expect(screen.getByText("DONE FOR TODAY!")).toBeTruthy();
     expect(screen.queryByText("LOG ANOTHER WORKOUT")).toBeNull();
   });
 

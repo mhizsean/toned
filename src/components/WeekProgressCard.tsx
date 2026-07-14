@@ -7,9 +7,14 @@ import { WeekDayCell } from "../utils/homeWeek";
 type Props = {
   days: WeekDayCell[];
   completedCount: number;
+  doneForToday?: boolean;
 };
 
-export default function WeekProgressCard({ days, completedCount }: Props) {
+export default function WeekProgressCard({
+  days,
+  completedCount,
+  doneForToday = false,
+}: Props) {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
 
@@ -22,22 +27,28 @@ export default function WeekProgressCard({ days, completedCount }: Props) {
 
       <View style={s.row}>
         {days.map((day) => {
-          const filled = day.isComplete;
-          const todayEmpty = day.isToday && !day.isComplete;
+          const todayDone = Boolean(day.isToday && day.isComplete && doneForToday);
+          const filled = day.isComplete && !todayDone;
+          const todayPending = day.isToday && !day.isComplete;
+          const useSuccess = doneForToday;
 
           return (
             <View key={day.dayKey} style={s.dayCol}>
               <View
                 style={[
                   s.block,
-                  filled && s.blockComplete,
-                  todayEmpty && s.blockToday,
+                  filled && (useSuccess ? s.blockCompleteSuccess : s.blockComplete),
+                  todayDone && s.blockTodayDone,
+                  todayPending && s.blockToday,
                 ]}
               />
               <Text
                 style={[
                   s.dayLabel,
-                  (filled || day.isToday) && s.dayLabelActive,
+                  (filled || todayDone || day.isToday) &&
+                    (useSuccess || todayDone
+                      ? s.dayLabelSuccess
+                      : s.dayLabelActive),
                 ]}
               >
                 {day.label}
@@ -88,19 +99,27 @@ function createStyles(colors: ColorScheme) {
     },
     block: {
       width: "100%",
-      aspectRatio: 1,
-      borderRadius: radius.sm,
+      height: 28,
+      borderRadius: 8,
       backgroundColor: colors.elevated,
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: "transparent",
     },
     blockComplete: {
       backgroundColor: colors.amber,
       borderColor: colors.amber,
     },
+    blockCompleteSuccess: {
+      backgroundColor: colors.success,
+      borderColor: colors.success,
+    },
     blockToday: {
       backgroundColor: colors.amberDim,
       borderColor: colors.amberDim,
+    },
+    blockTodayDone: {
+      backgroundColor: "rgba(16,185,129,0.3)",
+      borderColor: colors.success,
     },
     dayLabel: {
       fontFamily: fonts.mono,
@@ -109,6 +128,9 @@ function createStyles(colors: ColorScheme) {
     },
     dayLabelActive: {
       color: colors.amber,
+    },
+    dayLabelSuccess: {
+      color: colors.success,
     },
   });
 }

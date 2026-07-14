@@ -25,7 +25,7 @@ import GetStartedTimeline, {
 } from "../components/GetStartedTimeline";
 import ExerciseTag, { ExerciseTagRow } from "../components/ExerciseTag";
 import { pluralize } from "../utils/text";
-import { isDoneForToday } from "../utils/todayWorkout";
+import { isDoneForToday, isSameCalendarDay } from "../utils/todayWorkout";
 import {
   formatDaySummary,
   getCalendarDayKey,
@@ -68,6 +68,25 @@ export default function HomeScreen() {
   const streakDays = useMemo(() => getCurrentStreak(sessions), [sessions]);
   const streakChip = formatStreakChip(streakDays);
   const weekCount = weekProgress.completedCount;
+
+  const doneSummary = useMemo(() => {
+    const todaySessions = sessions.filter((session) =>
+      isSameCalendarDay(session.date),
+    );
+    if (todaySessions.length === 0) return "Great work";
+
+    const summary = getDayWorkoutSummary(todaySessions);
+    const parts = ["Great work"];
+    if (summary.setCount > 0) {
+      parts.push(pluralize(summary.setCount, "set"));
+    }
+    if (summary.topWeight != null && summary.topWeight > 0) {
+      parts.push(`${summary.topWeight}kg top`);
+    } else if (summary.topTimedSeconds != null) {
+      parts.push(`${formatDaySummary(summary).replace(/^top /, "")} top`);
+    }
+    return parts.join(" · ");
+  }, [sessions]);
 
   // Signed-in name comes later with accounts; local-only greeting for now.
   const greeting = "Hi 👋🏾";
@@ -170,6 +189,7 @@ export default function HomeScreen() {
           <WeekProgressCard
             days={weekProgress.days}
             completedCount={weekProgress.completedCount}
+            doneForToday={doneForToday}
           />
         ) : null}
 
@@ -203,6 +223,7 @@ export default function HomeScreen() {
             plan={todayPlan}
             canStart={hasLibrary}
             doneForToday={doneForToday}
+            doneSummary={doneSummary}
             onStartWithPlan={handleStartWithPlan}
             onStartBlank={handleStartBlank}
             onLogAnother={handleLogAnotherWorkout}

@@ -16,6 +16,9 @@ export const darkColors = {
   blue: "#60A5FA",
   destructive: "#EF4444",
   success: "#10B981",
+  successDim: "rgba(16,185,129,0.22)",
+  doneSurface: "#0A1A12",
+  doneBorder: "rgba(16,185,129,0.3)",
   bgOverlay: "#000000cc",
 };
 
@@ -37,6 +40,9 @@ export const lightColors = {
   blue: "#2563EB",
   destructive: "#DC2626",
   success: "#10B981",
+  successDim: "rgba(16,185,129,0.22)",
+  doneSurface: "#E8F5EF",
+  doneBorder: "rgba(16,185,129,0.35)",
   bgOverlay: "#00000066",
 };
 
@@ -56,6 +62,7 @@ export const radius = {
   lg: 16,
   xl: 20,
   icon: 22,
+  hero: 22,
 };
 
 export const spacing = {
