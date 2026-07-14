@@ -9,6 +9,8 @@ import {
   Keyboard,
   Platform,
   Dimensions,
+  LayoutAnimation,
+  UIManager,
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -37,12 +39,39 @@ import {
 import { formatWeightLabel } from "../utils/weightOptions";
 import SessionTimerHeader from "../components/SessionTimerHeader";
 import ExerciseIllustrationPanel from "../components/ExerciseIllustrationPanel";
+import RestTimerBanner from "../components/RestTimerBanner";
 import { useSessionTimer } from "../hooks/useSessionTimer";
+import { useRestTimer } from "../hooks/useRestTimer";
+import { DEFAULT_REST_SECONDS } from "../utils/restTimer";
 import {
   formatLastSessionSet,
   getLastExerciseSet,
 } from "../utils/lastExercisePerformance";
 import { WorkoutSet } from "../types";
+
+if (
+  Platform.OS === "android" &&
+  UIManager.setLayoutAnimationEnabledExperimental
+) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+function animateExerciseCards() {
+  LayoutAnimation.configureNext({
+    duration: 280,
+    create: {
+      type: LayoutAnimation.Types.easeInEaseOut,
+      property: LayoutAnimation.Properties.opacity,
+    },
+    update: {
+      type: LayoutAnimation.Types.easeInEaseOut,
+    },
+    delete: {
+      type: LayoutAnimation.Types.easeInEaseOut,
+      property: LayoutAnimation.Properties.opacity,
+    },
+  });
+}
 
 function resolveDraftSet(
   weightStr: string,
@@ -91,6 +120,7 @@ export default function SessionScreen() {
     null,
   );
   const elapsedSeconds = useSessionTimer(activeSession);
+  const restTimer = useRestTimer(DEFAULT_REST_SECONDS);
 
   useEffect(() => {
     if (!activeSession) {
@@ -114,6 +144,7 @@ export default function SessionScreen() {
     setDurationPickerExIdx(null);
     setWeightPickerExIdx(null);
     setShowPicker(false);
+    restTimer.skip();
   }, [activeSession?.id]);
 
   useEffect(() => {
@@ -187,9 +218,11 @@ export default function SessionScreen() {
         ? exercise.sets[exercise.sets.length - 1]
         : lastSessionSet;
     const set = resolveDraftSet(w, r, timed, hint);
-    if (!set) return;
+    if (!set) return false;
     addSet(exIdx, set);
     setInputs((prev) => ({ ...prev, [exIdx]: { w: "", r: "" } }));
+    restTimer.start();
+    return true;
   };
 
   const hasLoggedSets = activeSession.exercises.some(
@@ -200,11 +233,13 @@ export default function SessionScreen() {
     .map((ex) => ex.name);
 
   const leaveForLater = () => {
+    restTimer.skip();
     pauseSessionTimer();
     router.replace("/");
   };
 
   const saveSession = async () => {
+    restTimer.skip();
     await finishSession();
     router.replace("/");
   };
@@ -255,6 +290,7 @@ export default function SessionScreen() {
       confirmLabel: "Discard",
       cancelLabel: "Cancel",
       onConfirm: () => {
+        restTimer.skip();
         discardSession();
         router.replace("/");
       },
@@ -285,10 +321,12 @@ export default function SessionScreen() {
       return;
     }
 
+    animateExerciseCards();
     setExpandedEx(null);
   };
 
   const toggleExerciseCard = (exIdx: number) => {
+    animateExerciseCards();
     setExpandedEx((current) => (current === exIdx ? null : exIdx));
   };
 
@@ -299,6 +337,13 @@ export default function SessionScreen() {
         live={activeSession.timerStatus === "running"}
         onDiscard={handleDiscard}
       />
+      {restTimer.active ? (
+        <RestTimerBanner
+          remainingSeconds={restTimer.remainingSeconds}
+          totalSeconds={restTimer.totalSeconds}
+          onSkip={restTimer.skip}
+        />
+      ) : null}
       <View style={s.flex}>
         <ScrollView
           ref={scrollRef}
@@ -372,6 +417,7 @@ export default function SessionScreen() {
                   <TouchableOpacity
                     style={s.exCardHeaderLeft}
                     onPress={() => toggleExerciseCard(exIdx)}
+                    activeOpacity={1}
                   >
                     <Text style={s.exName}>{ex.name}</Text>
                     <Text style={s.exMeta}>
@@ -399,6 +445,7 @@ export default function SessionScreen() {
                     <TouchableOpacity
                       onPress={() => toggleExerciseCard(exIdx)}
                       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      activeOpacity={1}
                     >
                       <Text
                         style={[s.chevron, !isOpen && s.chevronCollapsed]}

@@ -545,6 +545,8 @@ describe("SessionScreen", () => {
     expect(useWorkoutStore.getState().activeSession?.exercises[0].sets).toEqual(
       [{ weight: 12, reps: 10 }],
     );
+    expect(screen.getByTestId("rest-timer-banner")).toBeTruthy();
+    expect(screen.getByTestId("rest-timer-countdown")).toBeTruthy();
   });
 
   it("shows category illustration for the expanded exercise", () => {
