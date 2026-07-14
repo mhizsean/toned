@@ -110,20 +110,23 @@ export default function SessionScreen() {
     const target = inputRowRefs.current[exIdx];
     if (!target || keyboardHeight <= 0) return;
 
-    setTimeout(() => {
-      target.measureInWindow((_x, y, _width, height) => {
-        const windowHeight = Dimensions.get("window").height;
-        const visibleBottom = windowHeight - keyboardHeight - 16;
-        const inputBottom = y + height;
+    setTimeout(
+      () => {
+        target.measureInWindow((_x, y, _width, height) => {
+          const windowHeight = Dimensions.get("window").height;
+          const visibleBottom = windowHeight - keyboardHeight - 16;
+          const inputBottom = y + height;
 
-        if (inputBottom > visibleBottom) {
-          scrollRef.current?.scrollTo({
-            y: scrollOffsetY.current + (inputBottom - visibleBottom),
-            animated: true,
-          });
-        }
-      });
-    }, Platform.OS === "ios" ? 50 : 100);
+          if (inputBottom > visibleBottom) {
+            scrollRef.current?.scrollTo({
+              y: scrollOffsetY.current + (inputBottom - visibleBottom),
+              animated: true,
+            });
+          }
+        });
+      },
+      Platform.OS === "ios" ? 50 : 100,
+    );
   };
 
   useEffect(() => {
@@ -153,7 +156,9 @@ export default function SessionScreen() {
     setInputs((prev) => ({ ...prev, [exIdx]: { w: "", r: "" } }));
   };
 
-  const hasLoggedSets = activeSession.exercises.some((ex) => ex.sets.length > 0);
+  const hasLoggedSets = activeSession.exercises.some(
+    (ex) => ex.sets.length > 0,
+  );
   const unfinishedNames = activeSession.exercises
     .filter((ex) => ex.sets.length === 0)
     .map((ex) => ex.name);
@@ -245,171 +250,170 @@ export default function SessionScreen() {
           contentContainerStyle={[
             s.scroll,
             {
-              paddingBottom:
-                keyboardHeight > 0 ? keyboardHeight + 24 : 20,
+              paddingBottom: keyboardHeight > 0 ? keyboardHeight + 24 : 20,
             },
           ]}
         >
-        {activeSession.exercises.map((ex, exIdx) => {
-          const isOpen = expandedEx === exIdx;
-          const inp = inputs[exIdx] || { w: "", r: "" };
-          const exerciseInfo = findExercise(ex.name);
-          const timed = isTimedExercise(exerciseInfo);
-          const repLabel = exerciseInfo?.repLabel;
-          const sessionMax = timed
-            ? getTopReps(ex.sets)
-            : getTopWeight(ex.sets);
-          const canAddSet = isValidSetInputs(inp.w, inp.r, timed);
+          {activeSession.exercises.map((ex, exIdx) => {
+            const isOpen = expandedEx === exIdx;
+            const inp = inputs[exIdx] || { w: "", r: "" };
+            const exerciseInfo = findExercise(ex.name);
+            const timed = isTimedExercise(exerciseInfo);
+            const repLabel = exerciseInfo?.repLabel;
+            const sessionMax = timed
+              ? getTopReps(ex.sets)
+              : getTopWeight(ex.sets);
+            const canAddSet = isValidSetInputs(inp.w, inp.r, timed);
 
-          return (
-            <View
-              key={`${ex.name}-${exIdx}`}
-              style={[s.exCard, isOpen && s.exCardOpen]}
-            >
-              <View style={s.exCardHeader}>
-                <TouchableOpacity
-                  style={s.exCardHeaderLeft}
-                  onPress={() => setExpandedEx(isOpen ? null : exIdx)}
-                >
-                  <Text style={s.exName}>{ex.name}</Text>
-                  <Text style={s.exMeta}>
-                    {ex.sets.length > 0
-                      ? timed
-                        ? `${pluralize(ex.sets.length, "set")} · top ${sessionMax != null ? formatDuration(sessionMax) : "—"}`
-                        : `${pluralize(ex.sets.length, "set")} · top ${sessionMax ?? "—"}kg`
-                      : "No sets yet"}
-                  </Text>
-                </TouchableOpacity>
-                <View style={s.exCardHeaderRight}>
-                  <ExerciseInfoButton onPress={() => openInfo(ex.name)} />
+            return (
+              <View
+                key={`${ex.name}-${exIdx}`}
+                style={[s.exCard, isOpen && s.exCardOpen]}
+              >
+                <View style={s.exCardHeader}>
                   <TouchableOpacity
+                    style={s.exCardHeaderLeft}
                     onPress={() => setExpandedEx(isOpen ? null : exIdx)}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   >
-                    <Text style={s.chevron}>{isOpen ? "▲" : "▼"}</Text>
+                    <Text style={s.exName}>{ex.name}</Text>
+                    <Text style={s.exMeta}>
+                      {ex.sets.length > 0
+                        ? timed
+                          ? `${pluralize(ex.sets.length, "set")} · top ${sessionMax != null ? formatDuration(sessionMax) : "—"}`
+                          : `${pluralize(ex.sets.length, "set")} · top ${sessionMax ?? "—"}kg`
+                        : "No sets yet"}
+                    </Text>
                   </TouchableOpacity>
-                </View>
-              </View>
-
-              {isOpen && (
-                <View style={s.exCardBody}>
-                  {ex.sets.map((set, sIdx) => (
-                    <View key={`${ex.name}-set-${sIdx}`} style={s.setRow}>
-                      <Text style={s.setInfo}>
-                        <Text style={s.setNum}>#{sIdx + 1} </Text>
-                        {formatSet(set.weight, set.reps, repLabel)}
-                      </Text>
-                      <RemoveButton
-                        size={16}
-                        onPress={() => removeSet(exIdx, sIdx)}
-                      />
-                    </View>
-                  ))}
-
-                  <View
-                    ref={(node) => {
-                      inputRowRefs.current[exIdx] = node;
-                    }}
-                    style={s.inputRow}
-                  >
-                    {!timed && (
-                      <>
-                        <View style={s.weightField}>
-                          <TextInput
-                            style={s.weightInput}
-                            placeholder="kg"
-                            placeholderTextColor={colors.muted}
-                            keyboardType="decimal-pad"
-                            value={inp.w}
-                            onFocus={() => handleInputFocus(exIdx)}
-                            onChangeText={(v) =>
-                              setInputs((p) => ({
-                                ...p,
-                                [exIdx]: {
-                                  ...inp,
-                                  w: sanitizeDecimalInput(v),
-                                },
-                              }))
-                            }
-                          />
-                          <TouchableOpacity
-                            style={s.weightPickerBtn}
-                            onPress={() => setWeightPickerExIdx(exIdx)}
-                            accessibilityLabel="Pick weight"
-                            hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
-                          >
-                            <Text style={s.weightPickerBtnText}>▼</Text>
-                          </TouchableOpacity>
-                        </View>
-                        <Text style={s.multiply}>×</Text>
-                      </>
-                    )}
-                    {timed ? (
-                      <TouchableOpacity
-                        style={[s.input, s.inputWide, s.durationInput]}
-                        onPress={() => setDurationPickerExIdx(exIdx)}
-                        activeOpacity={0.8}
-                      >
-                        <Text
-                          style={[
-                            s.durationInputText,
-                            !inp.r && s.durationPlaceholder,
-                          ]}
-                        >
-                          {inp.r
-                            ? formatDuration(parseInt(inp.r, 10))
-                            : getRepInputPlaceholder(repLabel)}
-                        </Text>
-                      </TouchableOpacity>
-                    ) : (
-                      <TextInput
-                        style={s.input}
-                        placeholder={getRepInputPlaceholder(repLabel)}
-                        placeholderTextColor={colors.muted}
-                        keyboardType="numeric"
-                        value={inp.r}
-                        onFocus={() => handleInputFocus(exIdx)}
-                        onChangeText={(v) =>
-                          setInputs((p) => ({
-                            ...p,
-                            [exIdx]: {
-                              ...inp,
-                              r: sanitizeIntegerInput(v),
-                            },
-                          }))
-                        }
-                      />
-                    )}
+                  <View style={s.exCardHeaderRight}>
+                    <ExerciseInfoButton onPress={() => openInfo(ex.name)} />
                     <TouchableOpacity
-                      style={[s.addSetBtn, !canAddSet && s.addSetBtnDisabled]}
-                      onPress={() => handleAddSet(exIdx)}
-                      disabled={!canAddSet}
+                      onPress={() => setExpandedEx(isOpen ? null : exIdx)}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     >
-                      <Text style={s.addSetBtnText}>+ SET</Text>
+                      <Text style={s.chevron}>{isOpen ? "▲" : "▼"}</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
-              )}
-            </View>
-          );
-        })}
 
-        {keyboardHeight === 0 && (
-          <>
-            <TouchableOpacity
-              style={s.addExBtn}
-              onPress={() => setShowPicker(true)}
-            >
-              <Text style={s.addExBtnText}>+ ADD EXERCISE</Text>
-            </TouchableOpacity>
+                {isOpen && (
+                  <View style={s.exCardBody}>
+                    {ex.sets.map((set, sIdx) => (
+                      <View key={`${ex.name}-set-${sIdx}`} style={s.setRow}>
+                        <Text style={s.setInfo}>
+                          <Text style={s.setNum}>#{sIdx + 1} </Text>
+                          {formatSet(set.weight, set.reps, repLabel)}
+                        </Text>
+                        <RemoveButton
+                          size={16}
+                          onPress={() => removeSet(exIdx, sIdx)}
+                        />
+                      </View>
+                    ))}
 
-            {activeSession.exercises.length > 0 && (
-              <TouchableOpacity style={s.finishBtn} onPress={handleFinish}>
-                <Text style={s.finishBtnText}>FINISH SESSION ✓</Text>
+                    <View
+                      ref={(node) => {
+                        inputRowRefs.current[exIdx] = node;
+                      }}
+                      style={s.inputRow}
+                    >
+                      {!timed && (
+                        <>
+                          <View style={s.weightField}>
+                            <TextInput
+                              style={s.weightInput}
+                              placeholder="kg"
+                              placeholderTextColor={colors.muted}
+                              keyboardType="decimal-pad"
+                              value={inp.w}
+                              onFocus={() => handleInputFocus(exIdx)}
+                              onChangeText={(v) =>
+                                setInputs((p) => ({
+                                  ...p,
+                                  [exIdx]: {
+                                    ...inp,
+                                    w: sanitizeDecimalInput(v),
+                                  },
+                                }))
+                              }
+                            />
+                            <TouchableOpacity
+                              style={s.weightPickerBtn}
+                              onPress={() => setWeightPickerExIdx(exIdx)}
+                              accessibilityLabel="Pick weight"
+                              hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
+                            >
+                              <Text style={s.weightPickerBtnText}>▼</Text>
+                            </TouchableOpacity>
+                          </View>
+                          <Text style={s.multiply}>×</Text>
+                        </>
+                      )}
+                      {timed ? (
+                        <TouchableOpacity
+                          style={[s.input, s.inputWide, s.durationInput]}
+                          onPress={() => setDurationPickerExIdx(exIdx)}
+                          activeOpacity={0.8}
+                        >
+                          <Text
+                            style={[
+                              s.durationInputText,
+                              !inp.r && s.durationPlaceholder,
+                            ]}
+                          >
+                            {inp.r
+                              ? formatDuration(parseInt(inp.r, 10))
+                              : getRepInputPlaceholder(repLabel)}
+                          </Text>
+                        </TouchableOpacity>
+                      ) : (
+                        <TextInput
+                          style={s.input}
+                          placeholder={getRepInputPlaceholder(repLabel)}
+                          placeholderTextColor={colors.muted}
+                          keyboardType="numeric"
+                          value={inp.r}
+                          onFocus={() => handleInputFocus(exIdx)}
+                          onChangeText={(v) =>
+                            setInputs((p) => ({
+                              ...p,
+                              [exIdx]: {
+                                ...inp,
+                                r: sanitizeIntegerInput(v),
+                              },
+                            }))
+                          }
+                        />
+                      )}
+                      <TouchableOpacity
+                        style={[s.addSetBtn, !canAddSet && s.addSetBtnDisabled]}
+                        onPress={() => handleAddSet(exIdx)}
+                        disabled={!canAddSet}
+                      >
+                        <Text style={s.addSetBtnText}>+ SET</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+              </View>
+            );
+          })}
+
+          {keyboardHeight === 0 && (
+            <>
+              <TouchableOpacity
+                style={s.addExBtn}
+                onPress={() => setShowPicker(true)}
+              >
+                <Text style={s.addExBtnText}>+ ADD EXERCISE</Text>
               </TouchableOpacity>
-            )}
-          </>
-        )}
+
+              {activeSession.exercises.length > 0 && (
+                <TouchableOpacity style={s.finishBtn} onPress={handleFinish}>
+                  <Text style={s.finishBtnText}>FINISH SESSION ✓</Text>
+                </TouchableOpacity>
+              )}
+            </>
+          )}
         </ScrollView>
       </View>
       <ExercisePicker

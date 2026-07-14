@@ -13,7 +13,7 @@ import { calculatePRs } from "../utils/prCalculations";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useTheme } from "../context/ThemeContext";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useToday } from "../hooks/useToday";
 import { useTabBarInset } from "../hooks/useTabBarInset";
 import { WorkoutSet } from "../types";
@@ -164,9 +164,7 @@ export default function HomeScreen() {
 
         <View style={s.statsRow}>
           <View style={s.statBox}>
-            <Text
-              style={[s.statNum, sessions.length === 0 && s.statNumMuted]}
-            >
+            <Text style={[s.statNum, sessions.length === 0 && s.statNumMuted]}>
               {sessions.length}
             </Text>
             <Text style={s.statLabel}>SESSIONS</Text>
