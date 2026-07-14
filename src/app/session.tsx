@@ -10,8 +10,8 @@ import {
   Platform,
   Dimensions,
 } from "react-native";
-import { router } from "expo-router";
-import { useState, useEffect, useRef } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { ColorScheme, fonts } from "../constants/theme";
 import { useWorkoutStore } from "../store/workoutStore";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -25,27 +25,43 @@ import RemoveButton from "../components/RemoveButton";
 import ExerciseInfoSheet from "../components/ExerciseInfoSheet";
 import { useExerciseInfoSheet } from "../hooks/useExerciseInfoSheet";
 import { pluralize } from "../utils/text";
-import { formatSet, getTopReps, getTopWeight } from "../utils/formatWorkout";
+import { getTopReps, getTopWeight } from "../utils/formatWorkout";
 import { formatDuration } from "../utils/formatDuration";
-import {
-  findExercise,
-  getRepInputPlaceholder,
-  isTimedExercise,
-} from "../utils/exerciseCatalogue";
+import { findExercise, isTimedExercise } from "../utils/exerciseCatalogue";
 import { confirmDestructive } from "../utils/alerts";
 import {
-  isValidSetInputs,
   parseSetInputs,
   sanitizeDecimalInput,
   sanitizeIntegerInput,
 } from "../utils/setInput";
 import { formatWeightLabel } from "../utils/weightOptions";
 import SessionTimerHeader from "../components/SessionTimerHeader";
+import ExerciseIllustrationPanel from "../components/ExerciseIllustrationPanel";
 import { useSessionTimer } from "../hooks/useSessionTimer";
+import {
+  formatLastSessionSet,
+  getLastExerciseSet,
+} from "../utils/lastExercisePerformance";
+import { WorkoutSet } from "../types";
+
+function resolveDraftSet(
+  weightStr: string,
+  repsStr: string,
+  timed: boolean,
+  hint: WorkoutSet | null,
+): WorkoutSet | null {
+  const parsed = parseSetInputs(weightStr, repsStr, timed);
+  if (parsed) return parsed;
+  if (!hint) return null;
+  const w = weightStr || (timed ? "" : String(hint.weight));
+  const r = repsStr || String(hint.reps);
+  return parseSetInputs(w, r, timed);
+}
 
 export default function SessionScreen() {
   const {
     activeSession,
+    sessions,
     addExercise,
     addSet,
     removeSet,
@@ -83,12 +99,14 @@ export default function SessionScreen() {
     }
   }, [activeSession]);
 
-  useEffect(() => {
-    if (!activeSession) return;
-    if (activeSession.timerStatus === "paused") {
-      resumeSessionTimer();
-    }
-  }, [activeSession?.id]);
+  useFocusEffect(
+    useCallback(() => {
+      const session = useWorkoutStore.getState().activeSession;
+      if (session?.timerStatus === "paused") {
+        resumeSessionTimer();
+      }
+    }, [resumeSessionTimer]),
+  );
 
   useEffect(() => {
     setExpandedEx(null);
@@ -159,10 +177,16 @@ export default function SessionScreen() {
   }
 
   const handleAddSet = (exIdx: number) => {
-    const exerciseInfo = findExercise(activeSession.exercises[exIdx].name);
+    const exercise = activeSession.exercises[exIdx];
+    const exerciseInfo = findExercise(exercise.name);
     const timed = isTimedExercise(exerciseInfo);
     const { w = "", r = "" } = inputs[exIdx] || {};
-    const set = parseSetInputs(w, r, timed);
+    const lastSessionSet = getLastExerciseSet(sessions, exercise.name);
+    const hint =
+      exercise.sets.length > 0
+        ? exercise.sets[exercise.sets.length - 1]
+        : lastSessionSet;
+    const set = resolveDraftSet(w, r, timed, hint);
     if (!set) return;
     addSet(exIdx, set);
     setInputs((prev) => ({ ...prev, [exIdx]: { w: "", r: "" } }));
@@ -237,6 +261,37 @@ export default function SessionScreen() {
     });
   };
 
+  const handleLogSet = (exIdx: number) => {
+    handleAddSet(exIdx);
+  };
+
+  /** Commit the draft set (if any) and collapse the card. */
+  const handleLogWorkout = (exIdx: number) => {
+    const exercise = activeSession.exercises[exIdx];
+    const exerciseInfo = findExercise(exercise.name);
+    const timed = isTimedExercise(exerciseInfo);
+    const { w = "", r = "" } = inputs[exIdx] || {};
+    const lastSessionSet = getLastExerciseSet(sessions, exercise.name);
+    const hint =
+      exercise.sets.length > 0
+        ? exercise.sets[exercise.sets.length - 1]
+        : lastSessionSet;
+    const canCommit = resolveDraftSet(w, r, timed, hint) != null;
+    const hasSets = exercise.sets.length > 0;
+
+    if (canCommit) {
+      handleAddSet(exIdx);
+    } else if (!hasSets) {
+      return;
+    }
+
+    setExpandedEx(null);
+  };
+
+  const toggleExerciseCard = (exIdx: number) => {
+    setExpandedEx((current) => (current === exIdx ? null : exIdx));
+  };
+
   return (
     <SafeAreaView style={s.safe}>
       <SessionTimerHeader
@@ -244,7 +299,6 @@ export default function SessionScreen() {
         live={activeSession.timerStatus === "running"}
         onDiscard={handleDiscard}
       />
-
       <View style={s.flex}>
         <ScrollView
           ref={scrollRef}
@@ -266,52 +320,151 @@ export default function SessionScreen() {
             const inp = inputs[exIdx] || { w: "", r: "" };
             const exerciseInfo = findExercise(ex.name);
             const timed = isTimedExercise(exerciseInfo);
-            const repLabel = exerciseInfo?.repLabel;
             const sessionMax = timed
               ? getTopReps(ex.sets)
               : getTopWeight(ex.sets);
-            const canAddSet = isValidSetInputs(inp.w, inp.r, timed);
+            const lastSessionSet = getLastExerciseSet(sessions, ex.name);
+            const draftHint =
+              ex.sets.length > 0
+                ? ex.sets[ex.sets.length - 1]
+                : lastSessionSet;
+            const canLogSet =
+              resolveDraftSet(inp.w, inp.r, timed, draftHint) != null;
+            const progressDenom = Math.max(ex.sets.length, 1);
+            const progressNumer = Math.min(ex.sets.length, progressDenom);
+            const muscleLine =
+              exerciseInfo?.muscles?.slice(0, 3).join(", ") ??
+              exerciseInfo?.category ??
+              "";
+            const tags = [
+              exerciseInfo?.equipment,
+              exerciseInfo?.category,
+              timed ? "Seconds" : "Reps",
+              ...(exerciseInfo?.tags ?? []),
+            ].filter(Boolean) as string[];
+            const weightPlaceholder = draftHint
+              ? formatWeightLabel(draftHint.weight)
+              : "—";
+            const repsPlaceholder = draftHint
+              ? timed
+                ? formatDuration(draftHint.reps)
+                : String(draftHint.reps)
+              : "—";
+            const lastSessionLabel = lastSessionSet
+              ? formatLastSessionSet(
+                  lastSessionSet,
+                  timed,
+                  exerciseInfo?.repLabel,
+                )
+              : null;
 
             return (
               <View
                 key={`${ex.name}-${exIdx}`}
-                style={[s.exCard, isOpen && s.exCardOpen]}
+                style={[s.exCard, isOpen ? s.exCardOpen : s.exCardCollapsed]}
               >
-                <View style={s.exCardHeader}>
+                <View
+                  style={[
+                    s.exCardHeader,
+                    !isOpen && s.exCardHeaderCollapsed,
+                  ]}
+                >
                   <TouchableOpacity
                     style={s.exCardHeaderLeft}
-                    onPress={() => setExpandedEx(isOpen ? null : exIdx)}
+                    onPress={() => toggleExerciseCard(exIdx)}
                   >
                     <Text style={s.exName}>{ex.name}</Text>
                     <Text style={s.exMeta}>
-                      {ex.sets.length > 0
-                        ? timed
-                          ? `${pluralize(ex.sets.length, "set")} · top ${sessionMax != null ? formatDuration(sessionMax) : "—"}`
-                          : `${pluralize(ex.sets.length, "set")} · top ${sessionMax ?? "—"}kg`
-                        : "No sets yet"}
+                      {muscleLine ||
+                        (ex.sets.length > 0
+                          ? timed
+                            ? `${pluralize(ex.sets.length, "set")} · top ${sessionMax != null ? formatDuration(sessionMax) : "—"}`
+                            : `${pluralize(ex.sets.length, "set")} · top ${sessionMax ?? "—"}kg`
+                          : "No sets yet")}
                     </Text>
                   </TouchableOpacity>
                   <View style={s.exCardHeaderRight}>
                     <ExerciseInfoButton onPress={() => openInfo(ex.name)} />
+                    <Text
+                      style={[
+                        s.progressCount,
+                        !isOpen &&
+                          ex.sets.length > 0 &&
+                          s.progressCountActive,
+                      ]}
+                    >
+                      {!isOpen && ex.sets.length > 0 ? "✓ " : ""}
+                      {progressNumer}/{progressDenom}
+                    </Text>
                     <TouchableOpacity
-                      onPress={() => setExpandedEx(isOpen ? null : exIdx)}
+                      onPress={() => toggleExerciseCard(exIdx)}
                       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     >
-                      <Text style={s.chevron}>{isOpen ? "▲" : "▼"}</Text>
+                      <Text
+                        style={[s.chevron, !isOpen && s.chevronCollapsed]}
+                      >
+                        {isOpen ? "▲" : "▾"}
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 </View>
 
                 {isOpen && (
                   <View style={s.exCardBody}>
+                    {tags.length > 0 ? (
+                      <View style={s.tagRow}>
+                        {tags.map((tag) => (
+                          <View key={`${ex.name}-${tag}`} style={s.tag}>
+                            <Text style={s.tagText}>{tag}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
+
+                    <ExerciseIllustrationPanel exerciseName={ex.name} />
+
+                    {lastSessionLabel ? (
+                      <Text style={s.lastSessionLine} testID={`last-session-${exIdx}`}>
+                        LAST SESSION{"  "}
+                        {lastSessionLabel}
+                      </Text>
+                    ) : null}
+
+                    <View style={s.setTableHeader}>
+                      <Text style={[s.setHeaderCell, s.setColSet]}>SET</Text>
+                      {!timed ? (
+                        <Text style={[s.setHeaderCell, s.setColGrow]}>KG</Text>
+                      ) : null}
+                      <Text style={[s.setHeaderCell, s.setColGrow]}>
+                        {timed ? "TIME" : "REPS"}
+                      </Text>
+                      <Text style={[s.setHeaderCell, s.setColCheck]}>✓</Text>
+                      <View style={s.removeSpacer} />
+                    </View>
+
                     {ex.sets.map((set, sIdx) => (
-                      <View key={`${ex.name}-set-${sIdx}`} style={s.setRow}>
-                        <Text style={s.setInfo}>
-                          <Text style={s.setNum}>#{sIdx + 1} </Text>
-                          {formatSet(set.weight, set.reps, repLabel)}
-                        </Text>
+                      <View
+                        key={`${ex.name}-set-${sIdx}`}
+                        style={[s.setRow, s.setRowComplete]}
+                      >
+                        <Text style={[s.setNum, s.setColSet]}>{sIdx + 1}</Text>
+                        {!timed ? (
+                          <View style={[s.pillField, s.pillFieldComplete]}>
+                            <Text style={s.pillValue}>{set.weight}</Text>
+                          </View>
+                        ) : null}
+                        <View style={[s.pillField, s.pillFieldComplete]}>
+                          <Text style={s.pillValue}>
+                            {timed ? formatDuration(set.reps) : set.reps}
+                          </Text>
+                        </View>
+                        <View style={s.checkWrap}>
+                          <View style={[s.radio, s.radioChecked]}>
+                            <Text style={s.radioCheckMark}>✓</Text>
+                          </View>
+                        </View>
                         <RemoveButton
-                          size={16}
+                          size={14}
                           onPress={() => removeSet(exIdx, sIdx)}
                         />
                       </View>
@@ -321,64 +474,71 @@ export default function SessionScreen() {
                       ref={(node) => {
                         inputRowRefs.current[exIdx] = node;
                       }}
-                      style={s.inputRow}
+                      style={s.setRow}
                     >
-                      {!timed && (
-                        <>
-                          <View style={s.weightField}>
-                            <TextInput
-                              style={s.weightInput}
-                              placeholder="kg"
-                              placeholderTextColor={colors.muted}
-                              keyboardType="decimal-pad"
-                              value={inp.w}
-                              onFocus={() => handleInputFocus(exIdx)}
-                              onChangeText={(v) =>
-                                setInputs((p) => ({
-                                  ...p,
-                                  [exIdx]: {
-                                    ...inp,
-                                    w: sanitizeDecimalInput(v),
-                                  },
-                                }))
-                              }
-                            />
-                            <TouchableOpacity
-                              style={s.weightPickerBtn}
-                              onPress={() => setWeightPickerExIdx(exIdx)}
-                              accessibilityLabel="Pick weight"
-                              hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
-                            >
-                              <Text style={s.weightPickerBtnText}>▼</Text>
-                            </TouchableOpacity>
-                          </View>
-                          <Text style={s.multiply}>×</Text>
-                        </>
-                      )}
+                      <Text style={[s.setNum, s.setColSet]}>
+                        {ex.sets.length + 1}
+                      </Text>
+                      {!timed ? (
+                        <View style={s.pillField}>
+                          <TextInput
+                            style={s.pillInput}
+                            placeholder={weightPlaceholder}
+                            placeholderTextColor={colors.muted}
+                            keyboardType="decimal-pad"
+                            value={inp.w}
+                            testID={`set-weight-${exIdx}`}
+                            accessibilityLabel="kg"
+                            onFocus={() => handleInputFocus(exIdx)}
+                            onChangeText={(v) =>
+                              setInputs((p) => ({
+                                ...p,
+                                [exIdx]: {
+                                  ...inp,
+                                  w: sanitizeDecimalInput(v),
+                                },
+                              }))
+                            }
+                          />
+                          <TouchableOpacity
+                            style={s.weightPickerBtn}
+                            onPress={() => setWeightPickerExIdx(exIdx)}
+                            accessibilityLabel="Pick weight"
+                            hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
+                          >
+                            <Text style={s.weightPickerBtnText}>▼</Text>
+                          </TouchableOpacity>
+                        </View>
+                      ) : null}
                       {timed ? (
                         <TouchableOpacity
-                          style={[s.input, s.inputWide, s.durationInput]}
+                          style={s.pillField}
                           onPress={() => setDurationPickerExIdx(exIdx)}
                           activeOpacity={0.8}
+                          accessibilityLabel="add time"
                         >
                           <Text
                             style={[
-                              s.durationInputText,
-                              !inp.r && s.durationPlaceholder,
+                              s.pillValue,
+                              !inp.r && s.pillPlaceholder,
                             ]}
                           >
                             {inp.r
                               ? formatDuration(parseInt(inp.r, 10))
-                              : getRepInputPlaceholder(repLabel)}
+                              : repsPlaceholder}
                           </Text>
                         </TouchableOpacity>
                       ) : (
                         <TextInput
-                          style={s.input}
-                          placeholder={getRepInputPlaceholder(repLabel)}
+                          style={s.pillInputSolo}
+                          placeholder={repsPlaceholder}
                           placeholderTextColor={colors.muted}
                           keyboardType="numeric"
                           value={inp.r}
+                          testID={`set-reps-${exIdx}`}
+                          accessibilityLabel={
+                            exerciseInfo?.repLabel ?? "reps"
+                          }
                           onFocus={() => handleInputFocus(exIdx)}
                           onChangeText={(v) =>
                             setInputs((p) => ({
@@ -392,13 +552,46 @@ export default function SessionScreen() {
                         />
                       )}
                       <TouchableOpacity
-                        style={[s.addSetBtn, !canAddSet && s.addSetBtnDisabled]}
-                        onPress={() => handleAddSet(exIdx)}
-                        disabled={!canAddSet}
+                        style={s.checkWrap}
+                        onPress={() => handleLogSet(exIdx)}
+                        disabled={!canLogSet}
+                        accessibilityLabel={`log-set-check-${exIdx}`}
+                        accessibilityRole="button"
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                       >
-                        <Text style={s.addSetBtnText}>+ SET</Text>
+                        <View
+                          style={[
+                            s.radio,
+                            s.radioInteractive,
+                            canLogSet && s.radioReady,
+                          ]}
+                        />
                       </TouchableOpacity>
+                      <View style={s.removeSpacer} />
                     </View>
+
+                    <TouchableOpacity
+                      style={[
+                        s.logWorkoutBtn,
+                        !canLogSet &&
+                          ex.sets.length === 0 &&
+                          s.logWorkoutBtnDisabled,
+                      ]}
+                      onPress={() => handleLogWorkout(exIdx)}
+                      disabled={!canLogSet && ex.sets.length === 0}
+                      testID={`log-workout-${exIdx}`}
+                    >
+                      <Text
+                        style={[
+                          s.logWorkoutBtnText,
+                          !canLogSet &&
+                            ex.sets.length === 0 &&
+                            s.logWorkoutBtnTextDisabled,
+                        ]}
+                      >
+                        LOG WORKOUT
+                      </Text>
+                    </TouchableOpacity>
                   </View>
                 )}
               </View>
@@ -411,7 +604,7 @@ export default function SessionScreen() {
                 style={s.addExBtn}
                 onPress={() => setShowPicker(true)}
               >
-                <Text style={s.addExBtnText}>+ ADD EXERCISE</Text>
+                <Text style={s.addExBtnText}>+ Add exercise</Text>
               </TouchableOpacity>
 
               {activeSession.exercises.length > 0 && (
@@ -494,20 +687,40 @@ function createStyles(colors: ColorScheme) {
     },
     exCard: {
       backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 8,
       marginBottom: 10,
       overflow: "hidden",
     },
     exCardOpen: {
+      borderWidth: 1,
       borderColor: colors.amber + "55",
+      borderRadius: 8,
+    },
+    exCardCollapsed: {
+      borderLeftWidth: 3,
+      borderLeftColor: colors.amber + "80",
+      borderRadius: 16,
     },
     exCardHeader: {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
       padding: 14,
+      gap: 8,
+    },
+    exCardHeaderCollapsed: {
+      paddingTop: 14,
+      paddingBottom: 14,
+      paddingLeft: 14,
+      paddingRight: 16,
+      gap: 10,
+    },
+    exCardHeaderLeft: {
+      flex: 1,
+    },
+    exCardHeaderRight: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
     },
     exName: {
       fontFamily: fonts.bodyMedium,
@@ -520,75 +733,153 @@ function createStyles(colors: ColorScheme) {
       color: colors.muted,
       marginTop: 3,
     },
+    progressCount: {
+      fontFamily: fonts.mono,
+      fontSize: 11,
+      color: colors.muted,
+    },
+    progressCountActive: {
+      fontFamily: fonts.monoMedium,
+      fontSize: 12,
+      color: colors.amber,
+    },
     chevron: {
       color: colors.muted,
       fontSize: 10,
+    },
+    chevronCollapsed: {
+      color: colors.subtext,
+      fontSize: 16,
+      fontFamily: fonts.bodySemi,
+      lineHeight: 18,
+    },
+    tagRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      marginBottom: 4,
+    },
+    tag: {
+      borderWidth: 1,
+      borderColor: colors.amber,
+      borderRadius: 20,
+      paddingHorizontal: 12,
+      paddingVertical: 5,
+      backgroundColor: colors.activeBanner,
+    },
+    tagText: {
+      fontFamily: fonts.body,
+      fontSize: 12,
+      color: colors.amber,
     },
     exCardBody: {
       borderTopWidth: 1,
       borderTopColor: colors.border,
       padding: 14,
     },
+    lastSessionLine: {
+      fontFamily: fonts.mono,
+      fontSize: 10,
+      color: colors.muted,
+      letterSpacing: 0.6,
+      marginBottom: 10,
+    },
+    setTableHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: 8,
+      paddingHorizontal: 4,
+    },
+    setHeaderCell: {
+      fontFamily: fonts.mono,
+      fontSize: 10,
+      color: colors.muted,
+      letterSpacing: 1,
+    },
+    setColSet: {
+      width: 32,
+      textAlign: "center",
+    },
+    setColGrow: {
+      flex: 1,
+      textAlign: "center",
+    },
+    setColCheck: {
+      width: 36,
+      textAlign: "center",
+    },
     setRow: {
       flexDirection: "row",
-      justifyContent: "space-between",
       alignItems: "center",
-      backgroundColor: colors.background,
-      borderRadius: 5,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: 8,
-      marginBottom: 6,
+      backgroundColor: colors.elevated,
+      borderRadius: 28,
+      paddingVertical: 8,
+      paddingHorizontal: 8,
+      marginBottom: 8,
+      gap: 6,
     },
-    setInfo: {
-      fontFamily: fonts.mono,
-      fontSize: 12,
-      color: colors.text,
+    setRowComplete: {
+      backgroundColor: colors.activeBanner,
     },
     setNum: {
-      color: colors.muted,
-      fontSize: 10,
-    },
-    inputRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      marginTop: 8,
-    },
-    input: {
-      width: 72,
-      backgroundColor: colors.background,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 6,
-      padding: 10,
       fontFamily: fonts.mono,
       fontSize: 13,
-      color: colors.text,
+      color: colors.muted,
       textAlign: "center",
     },
-    weightField: {
+    pillField: {
+      flex: 1,
       flexDirection: "row",
       alignItems: "center",
-      width: 72,
+      minHeight: 40,
       backgroundColor: colors.background,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 6,
+      borderRadius: 20,
       overflow: "hidden",
     },
-    weightInput: {
+    pillFieldComplete: {
+      backgroundColor: colors.surface,
+      borderColor: "transparent",
+      justifyContent: "center",
+    },
+    pillInput: {
       flex: 1,
       paddingVertical: 10,
-      paddingLeft: 10,
-      paddingRight: 4,
-      fontFamily: fonts.mono,
-      fontSize: 13,
+      paddingHorizontal: 8,
+      fontFamily: fonts.monoMedium,
+      fontSize: 14,
       color: colors.text,
       textAlign: "center",
     },
-    weightPickerBtn: {
+    pillInputSolo: {
+      flex: 1,
+      minHeight: 40,
+      paddingVertical: 10,
       paddingHorizontal: 8,
+      fontFamily: fonts.monoMedium,
+      fontSize: 14,
+      color: colors.text,
+      textAlign: "center",
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 20,
+    },
+    pillValue: {
+      flex: 1,
+      paddingVertical: 10,
+      paddingHorizontal: 8,
+      fontFamily: fonts.monoMedium,
+      fontSize: 14,
+      color: colors.text,
+      textAlign: "center",
+    },
+    pillPlaceholder: {
+      color: colors.muted,
+    },
+    weightPickerBtn: {
+      paddingHorizontal: 10,
       paddingVertical: 10,
       borderLeftWidth: 1,
       borderLeftColor: colors.border,
@@ -598,45 +889,66 @@ function createStyles(colors: ColorScheme) {
       fontSize: 10,
       color: colors.muted,
     },
-    inputWide: {
-      flex: 1,
-      width: undefined,
-    },
-    durationInput: {
+    checkWrap: {
+      width: 36,
+      height: 36,
+      alignItems: "center",
       justifyContent: "center",
     },
-    durationInputText: {
-      fontFamily: fonts.mono,
-      fontSize: 13,
-      color: colors.text,
-      textAlign: "center",
-    },
-    durationPlaceholder: {
-      color: colors.muted,
-    },
-    multiply: {
-      color: colors.muted,
-      fontSize: 14,
-    },
-    addSetBtn: {
-      flex: 1,
-      backgroundColor: colors.amber,
-      borderRadius: 6,
-      padding: 10,
+    radio: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      borderWidth: 2,
+      borderColor: colors.muted,
+      backgroundColor: "transparent",
       alignItems: "center",
+      justifyContent: "center",
     },
-    addSetBtnDisabled: {
+    radioInteractive: {
+      borderColor: colors.subtext,
+      backgroundColor: colors.surface,
+    },
+    radioReady: {
+      borderColor: colors.amber,
+      backgroundColor: colors.amberDim,
+    },
+    radioChecked: {
+      borderColor: colors.amber,
+      backgroundColor: colors.amber,
+    },
+    radioCheckMark: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 14,
+      color: colors.background,
+      lineHeight: 16,
+    },
+    removeSpacer: {
+      width: 14,
+    },
+    logWorkoutBtn: {
+      backgroundColor: colors.amber,
+      borderRadius: 8,
+      paddingVertical: 14,
+      alignItems: "center",
+      marginTop: 8,
+    },
+    logWorkoutBtnDisabled: {
       opacity: 0.4,
     },
-    addSetBtnText: {
-      fontFamily: fonts.display,
-      fontSize: 16,
+    logWorkoutBtnText: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: 12,
       color: colors.background,
-      letterSpacing: 1,
+      letterSpacing: 1.5,
+    },
+    logWorkoutBtnTextDisabled: {
+      color: colors.muted,
     },
     addExBtn: {
       borderWidth: 1,
       borderColor: colors.amber + "66",
+      borderStyle: "dashed",
       borderRadius: 8,
       padding: 14,
       alignItems: "center",
@@ -659,14 +971,6 @@ function createStyles(colors: ColorScheme) {
       fontSize: 20,
       color: colors.background,
       letterSpacing: 2,
-    },
-    exCardHeaderLeft: {
-      flex: 1,
-    },
-    exCardHeaderRight: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
     },
   });
 }

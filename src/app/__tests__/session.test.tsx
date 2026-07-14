@@ -15,11 +15,17 @@ const TEST_SAFE_AREA = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
-jest.mock("expo-router", () => ({
-  router: {
-    replace: jest.fn(),
-  },
-}));
+jest.mock("expo-router", () => {
+  const React = require("react");
+  return {
+    router: {
+      replace: jest.fn(),
+    },
+    useFocusEffect: (callback: () => void) => {
+      React.useEffect(() => callback(), [callback]);
+    },
+  };
+});
 
 jest.mock("../../utils/alerts", () => ({
   confirmDestructive: jest.fn(),
@@ -267,6 +273,23 @@ describe("SessionScreen", () => {
     expect(router.replace).toHaveBeenCalledWith("/");
   });
 
+  it("resumes a paused timer when the session screen is shown", () => {
+    setActiveSession({
+      id: "1",
+      date: "2026-06-17T10:00:00.000Z",
+      exercises: [{ name: "Push-Up", sets: [{ weight: 0, reps: 12 }] }],
+      startedAt: "2026-06-17T10:00:00.000Z",
+      elapsedMs: 15_000,
+      timerStatus: "paused",
+    });
+
+    renderSession();
+
+    expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe(
+      "running",
+    );
+  });
+
   it("finishes and navigates home when finishing for today with partial progress", async () => {
     setActiveSession({
       id: "1",
@@ -387,7 +410,8 @@ describe("SessionScreen", () => {
     renderSession();
     fireEvent.press(screen.getByText("Push-Up"));
 
-    expect(screen.getByText(/0kg × 12/)).toBeTruthy();
+    expect(screen.getByText("0")).toBeTruthy();
+    expect(screen.getByText("12")).toBeTruthy();
   });
 
   it("does not add a set when inputs are incomplete", () => {
@@ -400,12 +424,12 @@ describe("SessionScreen", () => {
     renderSession();
     fireEvent.press(screen.getByText("Hip Thrust (Barbell)"));
 
-    const kgInput = screen.getByPlaceholderText("kg");
-    const repsInput = screen.getByPlaceholderText("reps");
+    const kgInput = screen.getByLabelText("kg");
+    const repsInput = screen.getByLabelText("reps");
 
     fireEvent.changeText(kgInput, ".");
     fireEvent.changeText(repsInput, "5");
-    fireEvent.press(screen.getByText("+ SET"));
+    fireEvent.press(screen.getByText("LOG WORKOUT"));
 
     expect(useWorkoutStore.getState().activeSession?.exercises[0].sets).toEqual(
       [],
@@ -422,9 +446,9 @@ describe("SessionScreen", () => {
     renderSession();
     fireEvent.press(screen.getByText("Bulgarian Split Squat"));
 
-    fireEvent.changeText(screen.getByPlaceholderText("kg"), "20");
-    fireEvent.changeText(screen.getByPlaceholderText("reps/leg"), "0");
-    fireEvent.press(screen.getByText("+ SET"));
+    fireEvent.changeText(screen.getByLabelText("kg"), "20");
+    fireEvent.changeText(screen.getByTestId("set-reps-0"), "0");
+    fireEvent.press(screen.getByText("LOG WORKOUT"));
 
     expect(useWorkoutStore.getState().activeSession?.exercises[0].sets).toEqual(
       [],
@@ -440,14 +464,13 @@ describe("SessionScreen", () => {
 
     renderSession();
     fireEvent.press(screen.getByText("Plank"));
-    fireEvent.press(screen.getByText("add time"));
+    fireEvent.press(screen.getByLabelText("add time"));
     fireEvent.press(screen.getByLabelText("confirm-duration"));
-    fireEvent.press(screen.getByText("+ SET"));
+    fireEvent.press(screen.getByText("LOG WORKOUT"));
 
     expect(useWorkoutStore.getState().activeSession?.exercises[0].sets).toEqual(
       [{ weight: 0, reps: 60 }],
     );
-    expect(screen.getAllByText(/1m/).length).toBeGreaterThan(0);
   });
 
   it("logs weighted sets from the weight picker", () => {
@@ -461,8 +484,8 @@ describe("SessionScreen", () => {
     fireEvent.press(screen.getByText("Hip Thrust (Barbell)"));
     fireEvent.press(screen.getByLabelText("Pick weight"));
     fireEvent.press(screen.getByLabelText("confirm-weight"));
-    fireEvent.changeText(screen.getByPlaceholderText("reps"), "8");
-    fireEvent.press(screen.getByText("+ SET"));
+    fireEvent.changeText(screen.getByLabelText("reps"), "8");
+    fireEvent.press(screen.getByText("LOG WORKOUT"));
 
     expect(useWorkoutStore.getState().activeSession?.exercises[0].sets).toEqual(
       [{ weight: 20, reps: 8 }],
@@ -478,12 +501,74 @@ describe("SessionScreen", () => {
 
     renderSession();
     fireEvent.press(screen.getByText("Hip Thrust (Barbell)"));
-    fireEvent.changeText(screen.getByPlaceholderText("kg"), "22.5");
-    fireEvent.changeText(screen.getByPlaceholderText("reps"), "6");
-    fireEvent.press(screen.getByText("+ SET"));
+    fireEvent.changeText(screen.getByLabelText("kg"), "22.5");
+    fireEvent.changeText(screen.getByLabelText("reps"), "6");
+    fireEvent.press(screen.getByText("LOG WORKOUT"));
 
     expect(useWorkoutStore.getState().activeSession?.exercises[0].sets).toEqual(
       [{ weight: 22.5, reps: 6 }],
+    );
+  });
+
+  it("shows last session hints and logs them when the tick is tapped empty", () => {
+    useWorkoutStore.setState({
+      sessions: [
+        {
+          id: "past",
+          date: "2026-07-10T10:00:00.000Z",
+          exercises: [
+            {
+              name: "Hip Thrust (Barbell)",
+              sets: [{ weight: 12, reps: 10 }],
+            },
+          ],
+        },
+      ],
+    });
+    setActiveSession({
+      id: "1",
+      date: "2026-06-17T10:00:00.000Z",
+      exercises: [{ name: "Hip Thrust (Barbell)", sets: [] }],
+    });
+
+    renderSession();
+    fireEvent.press(screen.getByText("Hip Thrust (Barbell)"));
+
+    expect(screen.getByTestId("last-session-0")).toBeTruthy();
+    expect(screen.getByText(/LAST SESSION/)).toBeTruthy();
+    expect(screen.getByText(/12kg × 10 reps/)).toBeTruthy();
+    expect(screen.getByLabelText("kg").props.placeholder).toBe("12");
+    expect(screen.getByLabelText("reps").props.placeholder).toBe("10");
+
+    fireEvent.press(screen.getByLabelText("log-set-check-0"));
+
+    expect(useWorkoutStore.getState().activeSession?.exercises[0].sets).toEqual(
+      [{ weight: 12, reps: 10 }],
+    );
+  });
+
+  it("shows category illustration for the expanded exercise", () => {
+    setActiveSession({
+      id: "1",
+      date: "2026-06-17T10:00:00.000Z",
+      exercises: [
+        { name: "Sumo Squat (Dumbbell)", sets: [] },
+        { name: "Lat Pulldown (Cable)", sets: [] },
+      ],
+    });
+
+    renderSession();
+
+    fireEvent.press(screen.getByText("Sumo Squat (Dumbbell)"));
+    expect(screen.getByTestId("exercise-illustration")).toBeTruthy();
+    expect(screen.getByText("GLUTES & LEGS")).toBeTruthy();
+
+    fireEvent.changeText(screen.getByLabelText("kg"), "16");
+    fireEvent.changeText(screen.getByLabelText("reps"), "10");
+    fireEvent.press(screen.getByText("LOG WORKOUT"));
+
+    expect(useWorkoutStore.getState().activeSession?.exercises[0].sets).toEqual(
+      [{ weight: 16, reps: 10 }],
     );
   });
 });

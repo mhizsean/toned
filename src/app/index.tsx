@@ -43,6 +43,7 @@ export default function HomeScreen() {
     sessions,
     activeSession,
     startSession,
+    resumeSessionTimer,
     weeklySchedule,
     libraryExercises,
     finishedForTodayDate,
@@ -208,7 +209,10 @@ export default function HomeScreen() {
             </View>
             <TouchableOpacity
               style={s.resumeBtn}
-              onPress={() => router.replace("/session")}
+              onPress={() => {
+                resumeSessionTimer();
+                router.replace("/session");
+              }}
             >
               <Text style={s.resumeBtnText}>RESUME →</Text>
             </TouchableOpacity>

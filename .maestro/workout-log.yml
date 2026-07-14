@@ -48,7 +48,7 @@ appId: com.mzsean.Toned
 - tapOn: "reps"
 - inputText: "5"
 - hideKeyboard
-- tapOn: "+ SET"
+- tapOn: "LOG WORKOUT"
 - assertVisible: "100kg"
 
 # Finish session

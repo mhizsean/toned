@@ -240,6 +240,9 @@ describe("HomeScreen", () => {
     expect(screen.queryByTestId("today-plan-hero")).toBeNull();
 
     fireEvent.press(screen.getByText("RESUME →"));
+    expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe(
+      "running",
+    );
     expect(router.replace).toHaveBeenCalledWith("/session");
   });
 
