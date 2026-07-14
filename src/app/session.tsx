@@ -32,6 +32,7 @@ import { formatDuration } from "../utils/formatDuration";
 import { findExercise, isTimedExercise } from "../utils/exerciseCatalogue";
 import { confirmDestructive } from "../utils/alerts";
 import {
+  isValidSetInputs,
   parseSetInputs,
   sanitizeDecimalInput,
   sanitizeIntegerInput,
@@ -47,7 +48,6 @@ import {
   formatLastSessionSet,
   getLastExerciseSet,
 } from "../utils/lastExercisePerformance";
-import { WorkoutSet } from "../types";
 
 if (
   Platform.OS === "android" &&
@@ -71,20 +71,6 @@ function animateExerciseCards() {
       property: LayoutAnimation.Properties.opacity,
     },
   });
-}
-
-function resolveDraftSet(
-  weightStr: string,
-  repsStr: string,
-  timed: boolean,
-  hint: WorkoutSet | null,
-): WorkoutSet | null {
-  const parsed = parseSetInputs(weightStr, repsStr, timed);
-  if (parsed) return parsed;
-  if (!hint) return null;
-  const w = weightStr || (timed ? "" : String(hint.weight));
-  const r = repsStr || String(hint.reps);
-  return parseSetInputs(w, r, timed);
 }
 
 export default function SessionScreen() {
@@ -212,12 +198,7 @@ export default function SessionScreen() {
     const exerciseInfo = findExercise(exercise.name);
     const timed = isTimedExercise(exerciseInfo);
     const { w = "", r = "" } = inputs[exIdx] || {};
-    const lastSessionSet = getLastExerciseSet(sessions, exercise.name);
-    const hint =
-      exercise.sets.length > 0
-        ? exercise.sets[exercise.sets.length - 1]
-        : lastSessionSet;
-    const set = resolveDraftSet(w, r, timed, hint);
+    const set = parseSetInputs(w, r, timed);
     if (!set) return false;
     addSet(exIdx, set);
     setInputs((prev) => ({ ...prev, [exIdx]: { w: "", r: "" } }));
@@ -307,12 +288,7 @@ export default function SessionScreen() {
     const exerciseInfo = findExercise(exercise.name);
     const timed = isTimedExercise(exerciseInfo);
     const { w = "", r = "" } = inputs[exIdx] || {};
-    const lastSessionSet = getLastExerciseSet(sessions, exercise.name);
-    const hint =
-      exercise.sets.length > 0
-        ? exercise.sets[exercise.sets.length - 1]
-        : lastSessionSet;
-    const canCommit = resolveDraftSet(w, r, timed, hint) != null;
+    const canCommit = isValidSetInputs(w, r, timed);
     const hasSets = exercise.sets.length > 0;
 
     if (canCommit) {
@@ -369,12 +345,7 @@ export default function SessionScreen() {
               ? getTopReps(ex.sets)
               : getTopWeight(ex.sets);
             const lastSessionSet = getLastExerciseSet(sessions, ex.name);
-            const draftHint =
-              ex.sets.length > 0
-                ? ex.sets[ex.sets.length - 1]
-                : lastSessionSet;
-            const canLogSet =
-              resolveDraftSet(inp.w, inp.r, timed, draftHint) != null;
+            const canLogSet = isValidSetInputs(inp.w, inp.r, timed);
             const progressDenom = Math.max(ex.sets.length, 1);
             const progressNumer = Math.min(ex.sets.length, progressDenom);
             const muscleLine =
@@ -387,14 +358,6 @@ export default function SessionScreen() {
               timed ? "Seconds" : "Reps",
               ...(exerciseInfo?.tags ?? []),
             ].filter(Boolean) as string[];
-            const weightPlaceholder = draftHint
-              ? formatWeightLabel(draftHint.weight)
-              : "—";
-            const repsPlaceholder = draftHint
-              ? timed
-                ? formatDuration(draftHint.reps)
-                : String(draftHint.reps)
-              : "—";
             const lastSessionLabel = lastSessionSet
               ? formatLastSessionSet(
                   lastSessionSet,
@@ -409,10 +372,7 @@ export default function SessionScreen() {
                 style={[s.exCard, isOpen ? s.exCardOpen : s.exCardCollapsed]}
               >
                 <View
-                  style={[
-                    s.exCardHeader,
-                    !isOpen && s.exCardHeaderCollapsed,
-                  ]}
+                  style={[s.exCardHeader, !isOpen && s.exCardHeaderCollapsed]}
                 >
                   <TouchableOpacity
                     style={s.exCardHeaderLeft}
@@ -434,9 +394,7 @@ export default function SessionScreen() {
                     <Text
                       style={[
                         s.progressCount,
-                        !isOpen &&
-                          ex.sets.length > 0 &&
-                          s.progressCountActive,
+                        !isOpen && ex.sets.length > 0 && s.progressCountActive,
                       ]}
                     >
                       {!isOpen && ex.sets.length > 0 ? "✓ " : ""}
@@ -447,9 +405,7 @@ export default function SessionScreen() {
                       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                       activeOpacity={1}
                     >
-                      <Text
-                        style={[s.chevron, !isOpen && s.chevronCollapsed]}
-                      >
+                      <Text style={[s.chevron, !isOpen && s.chevronCollapsed]}>
                         {isOpen ? "▲" : "▾"}
                       </Text>
                     </TouchableOpacity>
@@ -471,7 +427,10 @@ export default function SessionScreen() {
                     <ExerciseIllustrationPanel exerciseName={ex.name} />
 
                     {lastSessionLabel ? (
-                      <Text style={s.lastSessionLine} testID={`last-session-${exIdx}`}>
+                      <Text
+                        style={s.lastSessionLine}
+                        testID={`last-session-${exIdx}`}
+                      >
                         LAST SESSION{"  "}
                         {lastSessionLabel}
                       </Text>
@@ -530,7 +489,7 @@ export default function SessionScreen() {
                         <View style={s.pillField}>
                           <TextInput
                             style={s.pillInput}
-                            placeholder={weightPlaceholder}
+                            placeholder="—"
                             placeholderTextColor={colors.muted}
                             keyboardType="decimal-pad"
                             value={inp.w}
@@ -565,27 +524,22 @@ export default function SessionScreen() {
                           accessibilityLabel="add time"
                         >
                           <Text
-                            style={[
-                              s.pillValue,
-                              !inp.r && s.pillPlaceholder,
-                            ]}
+                            style={[s.pillValue, !inp.r && s.pillPlaceholder]}
                           >
                             {inp.r
                               ? formatDuration(parseInt(inp.r, 10))
-                              : repsPlaceholder}
+                              : "—"}
                           </Text>
                         </TouchableOpacity>
                       ) : (
                         <TextInput
                           style={s.pillInputSolo}
-                          placeholder={repsPlaceholder}
+                          placeholder="—"
                           placeholderTextColor={colors.muted}
                           keyboardType="numeric"
                           value={inp.r}
                           testID={`set-reps-${exIdx}`}
-                          accessibilityLabel={
-                            exerciseInfo?.repLabel ?? "reps"
-                          }
+                          accessibilityLabel={exerciseInfo?.repLabel ?? "reps"}
                           onFocus={() => handleInputFocus(exIdx)}
                           onChangeText={(v) =>
                             setInputs((p) => ({

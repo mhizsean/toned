@@ -510,7 +510,7 @@ describe("SessionScreen", () => {
     );
   });
 
-  it("shows last session hints and logs them when the tick is tapped empty", () => {
+  it("shows last session performance above the set table", () => {
     useWorkoutStore.setState({
       sessions: [
         {
@@ -537,16 +537,13 @@ describe("SessionScreen", () => {
     expect(screen.getByTestId("last-session-0")).toBeTruthy();
     expect(screen.getByText(/LAST SESSION/)).toBeTruthy();
     expect(screen.getByText(/12kg × 10 reps/)).toBeTruthy();
-    expect(screen.getByLabelText("kg").props.placeholder).toBe("12");
-    expect(screen.getByLabelText("reps").props.placeholder).toBe("10");
+    expect(screen.getByLabelText("kg").props.placeholder).toBe("—");
+    expect(screen.getByLabelText("reps").props.placeholder).toBe("—");
 
     fireEvent.press(screen.getByLabelText("log-set-check-0"));
-
     expect(useWorkoutStore.getState().activeSession?.exercises[0].sets).toEqual(
-      [{ weight: 12, reps: 10 }],
+      [],
     );
-    expect(screen.getByTestId("rest-timer-banner")).toBeTruthy();
-    expect(screen.getByTestId("rest-timer-countdown")).toBeTruthy();
   });
 
   it("shows category illustration for the expanded exercise", () => {
