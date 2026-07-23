@@ -1,13 +1,10 @@
 import { DaySchedule, Session, WeeklySchedule } from "../types";
 import { isDayConfigured } from "../data/exerciseTypes";
-import {
-  getCompletedDayKeysThisWeek,
-  getWeekDayCells,
-  WeekDayCell,
-} from "./homeWeek";
-import { DayWorkoutSummary } from "./sessionHistory";
+import { getWeekDayCells, WeekDayCell } from "./homeWeek";
+import { DayWorkoutSummary, getCalendarDayKey } from "./sessionHistory";
 import { formatDuration } from "./formatDuration";
 import { pluralize } from "./text";
+import { isDoneForToday } from "./todayWorkout";
 
 export type PlanDayStatus = "done" | "training" | "rest" | "unplanned";
 
@@ -117,7 +114,39 @@ export function formatPlanDoneSummary(summary: DayWorkoutSummary): string {
     parts.push(`${formatDuration(summary.topTimedSeconds)} top`);
   }
 
-  return parts.join(" · ");
+  return parts.length > 0 ? parts.join(" · ") : "Great work";
+}
+
+/** True when a calendar day has at least one logged set. */
+export function hasLoggedSetsForDay(
+  sessions: Session[],
+  dayKey: string,
+): boolean {
+  return sessions.some(
+    (session) =>
+      getCalendarDayKey(session.date) === dayKey &&
+      session.exercises.some((exercise) => exercise.sets.length > 0),
+  );
+}
+
+/**
+ * Plan "done" uses Home's today rules for the current day, and logged sets
+ * for any other day in the viewed week.
+ */
+export function isPlanDayComplete(
+  dayKey: string,
+  schedule: DaySchedule | undefined,
+  sessions: Session[],
+  finishedForTodayDate: string | null | undefined,
+  ref: Date = new Date(),
+  now: Date = new Date(),
+): boolean {
+  const todayKey = getWeekDayCells(ref, now).find((cell) => cell.isToday)
+    ?.dayKey;
+  if (dayKey === todayKey) {
+    return isDoneForToday(schedule, sessions, finishedForTodayDate, now);
+  }
+  return hasLoggedSetsForDay(sessions, dayKey);
 }
 
 export function getPlanDayStatus(
@@ -134,11 +163,19 @@ export function buildPlanWeekStrip(
   sessions: Session[],
   weeklySchedule: WeeklySchedule,
   ref: Date = new Date(),
+  finishedForTodayDate: string | null | undefined = null,
+  now: Date = new Date(),
 ): PlanWeekStrip {
-  const completed = getCompletedDayKeysThisWeek(sessions, ref);
-  const days: PlanWeekDay[] = getWeekDayCells(ref).map((cell) => {
+  const days: PlanWeekDay[] = getWeekDayCells(ref, now).map((cell) => {
     const schedule = weeklySchedule[cell.day];
-    const isComplete = completed.has(cell.dayKey);
+    const isComplete = isPlanDayComplete(
+      cell.dayKey,
+      schedule,
+      sessions,
+      finishedForTodayDate,
+      ref,
+      now,
+    );
     return {
       ...cell,
       isComplete,

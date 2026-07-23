@@ -25,9 +25,12 @@ function startOfWeekMonday(ref: Date): Date {
   return date;
 }
 
-export function getWeekDayCells(ref: Date = new Date()): WeekDayCell[] {
+export function getWeekDayCells(
+  ref: Date = new Date(),
+  now: Date = new Date(),
+): WeekDayCell[] {
   const monday = startOfWeekMonday(ref);
-  const todayKey = toLocalDayKey(ref);
+  const todayKey = toLocalDayKey(now);
 
   return DAYS.map((day, index) => {
     const date = new Date(monday);

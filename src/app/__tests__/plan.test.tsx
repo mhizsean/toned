@@ -95,6 +95,7 @@ function resetStore() {
   useWorkoutStore.setState({
     sessions: [],
     activeSession: null,
+    finishedForTodayDate: null,
     scheduleLoaded: false,
     libraryExercises: [],
     weeklySchedule: {},
@@ -241,6 +242,73 @@ describe("PlanScreen", () => {
       expect(screen.getByText("✓ Done")).toBeTruthy();
       expect(screen.getByText("GLUTES & LEGS")).toBeTruthy();
       expect(screen.getByText("38 min · 1 set · 60kg top")).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("marks today done using finishedForTodayDate", () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 6, 15, 12, 0, 0));
+
+    try {
+      useWorkoutStore.setState({
+        weeklySchedule: {
+          Wed: {
+            type: "gym",
+            focuses: ["Upper Body"],
+            exercises: [{ name: "Push-Up" }],
+          },
+        },
+        finishedForTodayDate: "2026-07-15T18:00:00",
+        sessions: [
+          {
+            id: "1",
+            date: "2026-07-15T10:00:00",
+            elapsedMs: 20 * 60 * 1000,
+            exercises: [
+              { name: "Push-Up", sets: [{ weight: 0, reps: 12 }] },
+            ],
+          },
+        ],
+      });
+
+      renderPlan();
+
+      expect(screen.getByText("✓ Done")).toBeTruthy();
+      expect(screen.getByText("UPPER BODY")).toBeTruthy();
+      expect(screen.queryByText("TODAY")).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("does not mark a day done from an empty session", () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 6, 15, 12, 0, 0));
+
+    try {
+      useWorkoutStore.setState({
+        weeklySchedule: {
+          Mon: {
+            type: "gym",
+            focuses: ["Glutes & Legs"],
+            exercises: [{ name: "Hip Thrust (Barbell)" }],
+          },
+        },
+        sessions: [
+          {
+            id: "1",
+            date: "2026-07-13T10:00:00",
+            exercises: [{ name: "Hip Thrust (Barbell)", sets: [] }],
+          },
+        ],
+      });
+
+      renderPlan();
+
+      expect(screen.queryByText("✓ Done")).toBeNull();
+      expect(screen.getByText("Planned")).toBeTruthy();
     } finally {
       jest.useRealTimers();
     }

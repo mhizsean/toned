@@ -14,12 +14,43 @@ import {
   formatScheduleDayLabel,
   getISOWeekNumber,
   getPlanDayStatus,
+  hasLoggedSetsForDay,
+  isPlanDayComplete,
   shiftWeek,
 } from "../planWeek";
+import { getWeekDayCells } from "../homeWeek";
 
-function session(id: string, date: string): Session {
-  return { id, date, exercises: [] };
+function session(
+  id: string,
+  date: string,
+  exercises: Session["exercises"] = [],
+): Session {
+  return { id, date, exercises };
 }
+
+const SCHEDULE: WeeklySchedule = {
+  Mon: {
+    type: "gym",
+    focuses: ["Glutes & Legs"],
+    exercises: [{ name: "Hip Thrust (Barbell)" }],
+  },
+  Tue: {
+    type: "home",
+    focuses: ["Upper Body"],
+    exercises: [{ name: "Push-Up" }],
+  },
+  Wed: {
+    type: "gym",
+    focuses: ["Core & Posture"],
+    exercises: [{ name: "Plank" }],
+  },
+  Thu: { type: "rest", focuses: [], exercises: [] },
+  Sat: {
+    type: "gym",
+    focuses: ["Full Body"],
+    exercises: [{ name: "Burpee" }],
+  },
+};
 
 describe("shiftWeek", () => {
   it("shifts by whole weeks", () => {
@@ -69,6 +100,20 @@ describe("formatPlanDoneSummary", () => {
       }),
     ).toBe("38 min · 6 sets · 60kg top");
   });
+
+  it("falls back when there is no summary data", () => {
+    expect(
+      formatPlanDoneSummary({
+        exerciseCount: 0,
+        setCount: 0,
+        topWeight: null,
+        topTimedSeconds: null,
+        allWeighted: false,
+        allTimed: false,
+        totalDurationMs: 0,
+      }),
+    ).toBe("Great work");
+  });
 });
 
 describe("getPlanDayStatus", () => {
@@ -87,6 +132,81 @@ describe("getPlanDayStatus", () => {
   });
 });
 
+describe("hasLoggedSetsForDay / isPlanDayComplete", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 6, 15, 12, 0, 0)); // Wed
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("ignores empty sessions when checking logged sets", () => {
+    expect(
+      hasLoggedSetsForDay(
+        [session("1", "2026-07-13T10:00:00")],
+        "2026-07-13",
+      ),
+    ).toBe(false);
+    expect(
+      hasLoggedSetsForDay(
+        [
+          session("1", "2026-07-13T10:00:00", [
+            { name: "Hip Thrust (Barbell)", sets: [{ weight: 60, reps: 8 }] },
+          ]),
+        ],
+        "2026-07-13",
+      ),
+    ).toBe(true);
+  });
+
+  it("marks today done via finishedForTodayDate", () => {
+    const sessions = [
+      session("1", "2026-07-15T10:00:00", [
+        { name: "Plank", sets: [{ weight: 0, reps: 30 }] },
+      ]),
+    ];
+
+    expect(
+      isPlanDayComplete(
+        "2026-07-15",
+        SCHEDULE.Wed,
+        sessions,
+        "2026-07-15T18:00:00",
+      ),
+    ).toBe(true);
+  });
+
+  it("does not mark today done from an empty session alone", () => {
+    expect(
+      isPlanDayComplete(
+        "2026-07-15",
+        SCHEDULE.Wed,
+        [session("1", "2026-07-15T10:00:00")],
+        null,
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("getWeekDayCells today marker", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 6, 15, 12, 0, 0)); // Wed
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("keeps real today when browsing another week", () => {
+    const previousWeek = shiftWeek(new Date(), -1);
+    const cells = getWeekDayCells(previousWeek);
+    expect(cells.every((cell) => cell.isToday === false)).toBe(true);
+  });
+});
+
 describe("buildPlanWeekStrip", () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -99,33 +219,13 @@ describe("buildPlanWeekStrip", () => {
   });
 
   it("builds day statuses and legend counts for the week", () => {
-    const weeklySchedule: WeeklySchedule = {
-      Mon: {
-        type: "gym",
-        focuses: ["Glutes & Legs"],
-        exercises: [{ name: "Hip Thrust (Barbell)" }],
-      },
-      Tue: {
-        type: "home",
-        focuses: ["Upper Body"],
-        exercises: [{ name: "Push-Up" }],
-      },
-      Wed: {
-        type: "gym",
-        focuses: ["Core & Posture"],
-        exercises: [{ name: "Plank" }],
-      },
-      Thu: { type: "rest", focuses: [], exercises: [] },
-      Sat: {
-        type: "gym",
-        focuses: ["Full Body"],
-        exercises: [{ name: "Burpee" }],
-      },
-    };
-
     const strip = buildPlanWeekStrip(
-      [session("1", "2026-07-13T10:00:00")],
-      weeklySchedule,
+      [
+        session("1", "2026-07-13T10:00:00", [
+          { name: "Hip Thrust (Barbell)", sets: [{ weight: 60, reps: 8 }] },
+        ]),
+      ],
+      SCHEDULE,
     );
 
     expect(strip.label).toBe("WEEK 29 · JUL 2026");
@@ -143,6 +243,22 @@ describe("buildPlanWeekStrip", () => {
       rest: 1,
       unplanned: 2,
     });
+    expect(strip.days[2].isToday).toBe(true);
+  });
+
+  it("marks today done when finishedForTodayDate is set", () => {
+    const strip = buildPlanWeekStrip(
+      [
+        session("1", "2026-07-15T10:00:00", [
+          { name: "Plank", sets: [{ weight: 0, reps: 45 }] },
+        ]),
+      ],
+      SCHEDULE,
+      new Date(),
+      "2026-07-15T18:00:00",
+    );
+
+    expect(strip.days[2].status).toBe("done");
     expect(strip.days[2].isToday).toBe(true);
   });
 });

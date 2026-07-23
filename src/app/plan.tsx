@@ -46,7 +46,7 @@ export default function PlanScreen() {
   const [libraryTag, setLibraryTag] = useState<ExerciseTagId | null>(null);
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
-  const { libraryExercises, weeklySchedule, sessions, removeFromLibrary } =
+  const { libraryExercises, weeklySchedule, sessions, finishedForTodayDate, removeFromLibrary } =
     useWorkoutStore();
 
   const weekRef = useMemo(
@@ -54,8 +54,14 @@ export default function PlanScreen() {
     [weekOffset],
   );
   const weekStrip = useMemo(
-    () => buildPlanWeekStrip(sessions, weeklySchedule, weekRef),
-    [sessions, weeklySchedule, weekRef],
+    () =>
+      buildPlanWeekStrip(
+        sessions,
+        weeklySchedule,
+        weekRef,
+        finishedForTodayDate,
+      ),
+    [sessions, weeklySchedule, weekRef, finishedForTodayDate],
   );
 
   const sessionsByDayKey = useMemo(() => {
