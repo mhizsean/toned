@@ -1,8 +1,17 @@
-import { describe, expect, it, beforeEach, afterEach, jest } from "@jest/globals";
+import {
+  describe,
+  expect,
+  it,
+  beforeEach,
+  afterEach,
+  jest,
+} from "@jest/globals";
 import { Session, WeeklySchedule } from "../../types";
 import {
   buildPlanWeekStrip,
+  formatPlanDoneSummary,
   formatPlanWeekLabel,
+  formatScheduleDayLabel,
   getISOWeekNumber,
   getPlanDayStatus,
   shiftWeek,
@@ -36,6 +45,29 @@ describe("getISOWeekNumber / formatPlanWeekLabel", () => {
     jest.setSystemTime(new Date(2026, 6, 14, 12, 0, 0));
     expect(getISOWeekNumber(new Date())).toBe(29);
     expect(formatPlanWeekLabel()).toBe("WEEK 29 · JUL 2026");
+  });
+});
+
+describe("formatScheduleDayLabel", () => {
+  it("formats weekday date labels", () => {
+    expect(formatScheduleDayLabel("2026-07-14")).toBe("TUE 14 Jul");
+    expect(formatScheduleDayLabel("2026-07-13")).toBe("MON 13 Jul");
+  });
+});
+
+describe("formatPlanDoneSummary", () => {
+  it("builds a done stats line", () => {
+    expect(
+      formatPlanDoneSummary({
+        exerciseCount: 3,
+        setCount: 6,
+        topWeight: 60,
+        topTimedSeconds: null,
+        allWeighted: true,
+        allTimed: false,
+        totalDurationMs: 38 * 60 * 1000,
+      }),
+    ).toBe("38 min · 6 sets · 60kg top");
   });
 });
 

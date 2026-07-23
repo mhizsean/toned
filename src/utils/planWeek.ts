@@ -5,6 +5,9 @@ import {
   getWeekDayCells,
   WeekDayCell,
 } from "./homeWeek";
+import { DayWorkoutSummary } from "./sessionHistory";
+import { formatDuration } from "./formatDuration";
+import { pluralize } from "./text";
 
 export type PlanDayStatus = "done" | "training" | "rest" | "unplanned";
 
@@ -39,6 +42,21 @@ const MONTHS = [
   "DEC",
 ] as const;
 
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
 /** Shift a reference date by whole weeks (negative = past). */
 export function shiftWeek(ref: Date, weekOffset: number): Date {
   const date = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
@@ -65,6 +83,41 @@ export function formatPlanWeekLabel(ref: Date = new Date()): string {
   const week = getISOWeekNumber(ref);
   const month = MONTHS[monthIndex] ?? "JAN";
   return `WEEK ${week} · ${month} ${year}`;
+}
+
+/** Card date label like "MON 14 Jul" from a YYYY-MM-DD day key. */
+export function formatScheduleDayLabel(dayKey: string): string {
+  const [yearStr, monthStr, dayStr] = dayKey.split("-");
+  const year = Number(yearStr);
+  const monthIndex = Number(monthStr) - 1;
+  const dayNum = Number(dayStr);
+  if (!year || monthIndex < 0 || !dayNum) return dayKey;
+
+  const date = new Date(year, monthIndex, dayNum);
+  const weekday = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][
+    date.getDay()
+  ];
+  const month = SHORT_MONTHS[monthIndex] ?? "";
+  return `${weekday} ${dayNum} ${month}`;
+}
+
+export function formatPlanDoneSummary(summary: DayWorkoutSummary): string {
+  const parts: string[] = [];
+
+  if (summary.totalDurationMs >= 1000) {
+    const minutes = Math.max(1, Math.round(summary.totalDurationMs / 60000));
+    parts.push(`${minutes} min`);
+  }
+  if (summary.setCount > 0) {
+    parts.push(pluralize(summary.setCount, "set"));
+  }
+  if (summary.topWeight != null && summary.topWeight > 0) {
+    parts.push(`${summary.topWeight}kg top`);
+  } else if (summary.topTimedSeconds != null) {
+    parts.push(`${formatDuration(summary.topTimedSeconds)} top`);
+  }
+
+  return parts.join(" · ");
 }
 
 export function getPlanDayStatus(

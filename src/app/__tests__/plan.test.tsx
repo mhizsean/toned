@@ -114,8 +114,8 @@ describe("PlanScreen", () => {
     expect(screen.getByText("SCHEDULE")).toBeTruthy();
     expect(screen.getByTestId("schedule-week-navigator")).toBeTruthy();
     expect(screen.getByTestId("schedule-week-label")).toBeTruthy();
-    expect(screen.getByText("Mon")).toBeTruthy();
-    expect(screen.getByText("Sun")).toBeTruthy();
+    expect(screen.getByTestId("schedule-day-card-Mon")).toBeTruthy();
+    expect(screen.getByTestId("schedule-day-card-Sun")).toBeTruthy();
   });
 
   it("navigates weeks from the week navigator", () => {
@@ -148,28 +148,36 @@ describe("PlanScreen", () => {
   });
 
   it("highlights today and shows configured schedule details", () => {
-    useWorkoutStore.setState({
-      weeklySchedule: {
-        Wed: {
-          type: "gym",
-          focuses: ["Upper Body"],
-          exercises: [{ name: "Push-Up" }, { name: "Hip Thrust (Barbell)" }],
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 6, 15, 12, 0, 0)); // Wed
+
+    try {
+      useWorkoutStore.setState({
+        weeklySchedule: {
+          Wed: {
+            type: "gym",
+            focuses: ["Upper Body"],
+            exercises: [{ name: "Push-Up" }, { name: "Hip Thrust (Barbell)" }],
+          },
         },
-      },
-    });
+      });
 
-    renderPlan();
+      renderPlan();
 
-    expect(screen.getByText("TODAY")).toBeTruthy();
-    expect(screen.getByText("💪 Upper Body")).toBeTruthy();
-    expect(screen.getByText("Push-Up")).toBeTruthy();
-    expect(screen.getByText("Hip Thrust (Barbell)")).toBeTruthy();
+      expect(screen.getByText("TODAY")).toBeTruthy();
+      expect(screen.getByText("UPPER BODY")).toBeTruthy();
+      expect(screen.getByText("Push-Up")).toBeTruthy();
+      expect(screen.getByText("Hip Thrust (Barbell)")).toBeTruthy();
+      expect(screen.getByText("WED 15 Jul")).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("shows setup prompt for days without a schedule", () => {
     renderPlan();
 
-    expect(screen.getAllByText("Tap to set up this day")).toHaveLength(7);
+    expect(screen.getAllByText("Tap to plan this day")).toHaveLength(7);
   });
 
   it("shows setup prompt when a gym day has no focuses", () => {
@@ -185,19 +193,70 @@ describe("PlanScreen", () => {
 
     renderPlan();
 
-    expect(screen.getAllByText("Tap to set up this day")).toHaveLength(7);
+    expect(screen.getAllByText("Tap to plan this day")).toHaveLength(7);
     expect(screen.queryByText("No focus set")).toBeNull();
   });
 
   it("navigates to day setup when a day card is pressed", () => {
     renderPlan();
 
-    fireEvent.press(screen.getByText("Wed"));
+    fireEvent.press(screen.getByTestId("schedule-day-card-Wed"));
 
     expect(router.push).toHaveBeenCalledWith({
       pathname: "/day-setup",
       params: { day: "Wed" },
     });
+  });
+
+  it("shows done summary when a day has logged sessions", () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 6, 15, 12, 0, 0));
+
+    try {
+      useWorkoutStore.setState({
+        weeklySchedule: {
+          Mon: {
+            type: "gym",
+            focuses: ["Glutes & Legs"],
+            exercises: [{ name: "Hip Thrust (Barbell)" }],
+          },
+        },
+        sessions: [
+          {
+            id: "1",
+            date: "2026-07-13T10:00:00",
+            elapsedMs: 38 * 60 * 1000,
+            exercises: [
+              {
+                name: "Hip Thrust (Barbell)",
+                sets: [{ weight: 60, reps: 8 }],
+              },
+            ],
+          },
+        ],
+      });
+
+      renderPlan();
+
+      expect(screen.getByText("✓ Done")).toBeTruthy();
+      expect(screen.getByText("GLUTES & LEGS")).toBeTruthy();
+      expect(screen.getByText("38 min · 1 set · 60kg top")).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("shows rest day card copy", () => {
+    useWorkoutStore.setState({
+      weeklySchedule: {
+        Thu: { type: "rest", focuses: [], exercises: [] },
+      },
+    });
+
+    renderPlan();
+
+    expect(screen.getByText("😴  REST")).toBeTruthy();
+    expect(screen.getByText("Recovery · Walk · Stretch")).toBeTruthy();
   });
 
   it("shows empty library state on the library tab", () => {

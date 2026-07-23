@@ -8,7 +8,7 @@ import {
 import { useMemo, useState, useEffect } from "react";
 import { ColorScheme, fonts } from "../constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { getDayFocusLabel, isDayConfigured } from "../data/exerciseTypes";
+import { isDayConfigured } from "../data/exerciseTypes";
 import {
   ExerciseTagId,
   filterLibraryByTag,
@@ -17,16 +17,24 @@ import {
   getCatalogueGrouped,
   getExerciseTagLabel,
 } from "../utils/exerciseCatalogue";
-import { DAYS, getTypeBadge } from "../constants/planning";
-import { useToday } from "../hooks/useToday";
 import { useWorkoutStore } from "../store/workoutStore";
 import AddExerciseSheet from "../components/AddExerciseSheet";
 import RemoveButton from "../components/RemoveButton";
 import ScheduleWeekNavigator from "../components/ScheduleWeekNavigator";
+import ScheduleDayCard from "../components/ScheduleDayCard";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTheme } from "../context/ThemeContext";
 import { useTabBarInset } from "../hooks/useTabBarInset";
-import { buildPlanWeekStrip, shiftWeek } from "../utils/planWeek";
+import {
+  buildPlanWeekStrip,
+  formatPlanDoneSummary,
+  formatScheduleDayLabel,
+  shiftWeek,
+} from "../utils/planWeek";
+import {
+  getCalendarDayKey,
+  getDayWorkoutSummary,
+} from "../utils/sessionHistory";
 
 export default function PlanScreen() {
   const { colors } = useTheme();
@@ -40,8 +48,6 @@ export default function PlanScreen() {
   const [weekOffset, setWeekOffset] = useState(0);
   const { libraryExercises, weeklySchedule, sessions, removeFromLibrary } =
     useWorkoutStore();
-  const today = useToday();
-  const typeBadge = getTypeBadge(colors);
 
   const weekRef = useMemo(
     () => shiftWeek(new Date(), weekOffset),
@@ -51,6 +57,17 @@ export default function PlanScreen() {
     () => buildPlanWeekStrip(sessions, weeklySchedule, weekRef),
     [sessions, weeklySchedule, weekRef],
   );
+
+  const sessionsByDayKey = useMemo(() => {
+    const map = new Map<string, typeof sessions>();
+    for (const session of sessions) {
+      const key = getCalendarDayKey(session.date);
+      const list = map.get(key);
+      if (list) list.push(session);
+      else map.set(key, [session]);
+    }
+    return map;
+  }, [sessions]);
 
   const availableTags = useMemo(
     () => getActiveLibraryTags(libraryExercises),
@@ -120,89 +137,30 @@ export default function PlanScreen() {
               }
             />
 
-            {DAYS.map((day) => {
-              const schedule = weeklySchedule[day];
-              const isToday = day === today;
-              const isConfigured = isDayConfigured(schedule);
+            {weekStrip.days.map((day) => {
+              const schedule = weeklySchedule[day.day];
+              const daySessions = sessionsByDayKey.get(day.dayKey) ?? [];
+              const doneSummary =
+                day.status === "done"
+                  ? formatPlanDoneSummary(getDayWorkoutSummary(daySessions))
+                  : null;
 
               return (
-                <TouchableOpacity
-                  key={day}
-                  style={[styles.dayCard, isToday && styles.dayCardToday]}
+                <ScheduleDayCard
+                  key={day.dayKey}
+                  day={day.day}
+                  dayLabel={formatScheduleDayLabel(day.dayKey)}
+                  status={day.status}
+                  isToday={day.isToday}
+                  schedule={isDayConfigured(schedule) ? schedule : undefined}
+                  doneSummary={doneSummary || null}
                   onPress={() =>
-                    router.push({ pathname: "/day-setup", params: { day } })
+                    router.push({
+                      pathname: "/day-setup",
+                      params: { day: day.day },
+                    })
                   }
-                  activeOpacity={0.8}
-                >
-                  <View style={styles.dayCardLeft}>
-                    <View style={styles.dayLabelRow}>
-                      <Text
-                        style={[styles.dayName, isToday && styles.dayNameToday]}
-                      >
-                        {day}
-                      </Text>
-                      {isToday && (
-                        <View style={styles.todayBadge}>
-                          <Text style={styles.todayBadgeText}>TODAY</Text>
-                        </View>
-                      )}
-                    </View>
-
-                    {isConfigured ? (
-                      <>
-                        <Text style={styles.dayFocus}>
-                          {getDayFocusLabel(schedule!)}
-                        </Text>
-                        {schedule!.type !== "rest" &&
-                          schedule!.exercises.length > 0 && (
-                            <View style={styles.exTagRow}>
-                              {schedule!.exercises.slice(0, 3).map((ex) => (
-                                <View key={ex.name} style={styles.exTag}>
-                                  <Text style={styles.exTagText}>
-                                    {ex.name}
-                                  </Text>
-                                </View>
-                              ))}
-                              {schedule!.exercises.length > 3 && (
-                                <View style={styles.exTag}>
-                                  <Text style={styles.exTagText}>
-                                    +{schedule!.exercises.length - 3} more
-                                  </Text>
-                                </View>
-                              )}
-                            </View>
-                          )}
-                      </>
-                    ) : (
-                      <Text style={styles.dayEmpty}>
-                        Tap to set up this day
-                      </Text>
-                    )}
-                  </View>
-
-                  <View style={styles.dayCardRight}>
-                    {isConfigured && (
-                      <View
-                        style={[
-                          styles.typeBadge,
-                          {
-                            borderColor: typeBadge[schedule!.type].color + "44",
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.typeBadgeText,
-                            { color: typeBadge[schedule!.type].color },
-                          ]}
-                        >
-                          {typeBadge[schedule!.type].label}
-                        </Text>
-                      </View>
-                    )}
-                    <Text style={styles.dayChevron}>›</Text>
-                  </View>
-                </TouchableOpacity>
+                />
               );
             })}
           </View>
@@ -638,97 +596,6 @@ function createStyles(colors: ColorScheme) {
       fontSize: 16,
       color: colors.amber,
       letterSpacing: 1,
-    },
-    dayCard: {
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 10,
-      padding: 14,
-      marginBottom: 10,
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-    },
-    dayCardToday: {
-      borderColor: colors.amber + "55",
-    },
-    dayCardLeft: {
-      flex: 1,
-    },
-    dayLabelRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      marginBottom: 4,
-    },
-    dayName: {
-      fontFamily: fonts.display,
-      fontSize: 22,
-      color: colors.text,
-      letterSpacing: 1,
-    },
-    dayNameToday: {
-      color: colors.amber,
-    },
-    todayBadge: {
-      backgroundColor: colors.amber + "22",
-      borderRadius: 4,
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-    },
-    todayBadgeText: {
-      fontFamily: fonts.body,
-      fontSize: 9,
-      color: colors.amber,
-      letterSpacing: 1,
-    },
-    dayFocus: {
-      fontFamily: fonts.body,
-      fontSize: 12,
-      color: colors.muted,
-      marginBottom: 6,
-    },
-    dayEmpty: {
-      fontFamily: fonts.body,
-      fontSize: 12,
-      color: colors.muted,
-    },
-    exTagRow: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 4,
-    },
-    exTag: {
-      backgroundColor: colors.background,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 20,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-    },
-    exTagText: {
-      fontFamily: fonts.body,
-      fontSize: 9,
-      color: colors.muted,
-    },
-    dayCardRight: {
-      alignItems: "flex-end",
-      gap: 8,
-    },
-    typeBadge: {
-      borderWidth: 1,
-      borderRadius: 6,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-    },
-    typeBadgeText: {
-      fontFamily: fonts.body,
-      fontSize: 11,
-    },
-    dayChevron: {
-      color: colors.muted,
-      fontSize: 20,
     },
   });
 }
