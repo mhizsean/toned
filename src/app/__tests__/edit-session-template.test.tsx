@@ -89,7 +89,11 @@ describe("EditSessionTemplateScreen", () => {
     useWorkoutStore.setState({
       libraryExercises: ["Push-Up", "Hip Thrust (Smith Machine)"],
     });
-    useSessionTemplateStore.setState({ overrides: {}, loaded: true });
+    useSessionTemplateStore.setState({
+      overrides: {},
+      removedIds: [],
+      loaded: true,
+    });
   });
 
   afterEach(() => {
@@ -133,6 +137,10 @@ describe("EditSessionTemplateScreen", () => {
       useSessionTemplateStore.getState().overrides["glutes-legs-full-warmup"]
         ?.exercises[0]?.name,
     ).toBe("Romanian Deadlift");
+    expect(
+      useSessionTemplateStore.getState().overrides["glutes-legs-full-warmup"]
+        ?.source,
+    ).toBe("saved");
     expect(router.replace).toHaveBeenCalledWith({
       pathname: "/session-template",
       params: { id: "glutes-legs-full-warmup" },

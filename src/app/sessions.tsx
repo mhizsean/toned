@@ -35,6 +35,7 @@ export default function SessionsScreen() {
   const { tab } = useLocalSearchParams<{ tab?: string }>();
   const getTemplates = useSessionTemplateStore((state) => state.getTemplates);
   const overrides = useSessionTemplateStore((state) => state.overrides);
+  const removedIds = useSessionTemplateStore((state) => state.removedIds);
   const [filter, setFilter] = useState<SessionTemplateFilter>(() =>
     parseSessionTemplateFilter(tab),
   );
@@ -50,7 +51,7 @@ export default function SessionsScreen() {
         filterSessionTemplates(getTemplates(), filter),
         sort,
       ),
-    [filter, sort, getTemplates, overrides],
+    [filter, sort, getTemplates, overrides, removedIds],
   );
 
   const sortActive = sort !== "default";

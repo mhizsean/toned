@@ -5,7 +5,6 @@ import {
   ScrollView,
   TouchableOpacity,
   Platform,
-  Alert,
 } from "react-native";
 import { useMemo, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -16,7 +15,7 @@ import { useTheme } from "../context/ThemeContext";
 import { useWorkoutStore } from "../store/workoutStore";
 import { WorkoutSet } from "../types";
 import { pluralize } from "../utils/text";
-import { confirmDestructive } from "../utils/alerts";
+import RemoveTemplateModal from "../components/RemoveTemplateModal";
 import {
   formatSessionTemplateSetReps,
   getSessionTemplateById,
@@ -27,14 +26,16 @@ export default function SessionTemplateScreen() {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const template = useSessionTemplateStore((state) => {
-    if (!id) return undefined;
-    return state.overrides[id] ?? getSessionTemplateById(id);
-  });
+  const overrides = useSessionTemplateStore((state) => state.overrides);
+  const removedIds = useSessionTemplateStore((state) => state.removedIds);
+  const saveTemplate = useSessionTemplateStore((state) => state.saveTemplate);
+  const removeTemplate = useSessionTemplateStore((state) => state.removeTemplate);
+  const template = useMemo(() => {
+    if (!id || removedIds.includes(id)) return undefined;
+    return overrides[id] ?? getSessionTemplateById(id);
+  }, [id, overrides, removedIds]);
   const { startSession } = useWorkoutStore();
-  const [favorited, setFavorited] = useState(
-    () => template?.source === "saved",
-  );
+  const [showRemoveModal, setShowRemoveModal] = useState(false);
 
   if (!template) {
     return (
@@ -56,6 +57,8 @@ export default function SessionTemplateScreen() {
     );
   }
 
+  const isSaved = template.source === "saved";
+
   const handleStart = async () => {
     const exercises = template.exercises.map((exercise) => ({
       name: exercise.name,
@@ -65,16 +68,24 @@ export default function SessionTemplateScreen() {
     router.replace("/session");
   };
 
-  const handleRemove = () => {
-    if (template.source === "system") {
-      Alert.alert("System template", "System templates can't be removed.");
+  const handleBookmark = async () => {
+    if (isSaved) {
+      setShowRemoveModal(true);
       return;
     }
-    confirmDestructive({
-      title: "Remove saved session",
-      message: "Remove this session from your saved list?",
-      onConfirm: () => router.back(),
-    });
+    await saveTemplate(template);
+  };
+
+  const confirmRemove = async () => {
+    if (!isSaved) return;
+    setShowRemoveModal(false);
+    const templateId = template.id;
+    await removeTemplate(templateId);
+    const stillAvailable =
+      useSessionTemplateStore.getState().getTemplate(templateId) != null;
+    if (!stillAvailable) {
+      router.back();
+    }
   };
 
   return (
@@ -92,14 +103,14 @@ export default function SessionTemplateScreen() {
         </Text>
         <TouchableOpacity
           style={s.iconBtn}
-          onPress={() => setFavorited((value) => !value)}
-          accessibilityLabel={favorited ? "Unfavorite" : "Favorite"}
-          testID="session-template-favorite"
+          onPress={() => void handleBookmark()}
+          accessibilityLabel={isSaved ? "Unsave template" : "Save template"}
+          testID="session-template-bookmark"
         >
           <Ionicons
-            name={favorited ? "heart" : "heart-outline"}
+            name={isSaved ? "bookmark" : "bookmark-outline"}
             size={20}
-            color={favorited ? colors.amber : colors.text}
+            color={isSaved ? colors.amber : colors.text}
           />
         </TouchableOpacity>
       </View>
@@ -128,7 +139,7 @@ export default function SessionTemplateScreen() {
 
         <View style={s.sourceBadge}>
           <Text style={s.sourceBadgeText}>
-            {template.source === "saved" ? "YOUR SAVED" : "SYSTEM TEMPLATE"}
+            {isSaved ? "YOUR SAVED" : "SYSTEM TEMPLATE"}
           </Text>
         </View>
 
@@ -168,14 +179,34 @@ export default function SessionTemplateScreen() {
             <Text style={s.secondaryBtnText}>Edit</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[s.secondaryBtn, s.removeBtn]}
-            onPress={handleRemove}
+            style={[
+              s.secondaryBtn,
+              s.removeBtn,
+              !isSaved && s.removeBtnDisabled,
+            ]}
+            onPress={() => {
+              if (!isSaved) return;
+              setShowRemoveModal(true);
+            }}
+            disabled={!isSaved}
+            accessibilityState={{ disabled: !isSaved }}
             testID="session-template-remove"
           >
-            <Text style={s.removeBtnText}>Remove</Text>
+            <Text
+              style={[s.removeBtnText, !isSaved && s.removeBtnTextDisabled]}
+            >
+              Remove
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
+
+      <RemoveTemplateModal
+        visible={showRemoveModal}
+        templateTitle={template.title}
+        onCancel={() => setShowRemoveModal(false)}
+        onConfirm={() => void confirmRemove()}
+      />
     </SafeAreaView>
   );
 }
@@ -351,10 +382,17 @@ function createStyles(colors: ColorScheme) {
     removeBtn: {
       borderColor: "rgba(239,68,68,0.35)",
     },
+    removeBtnDisabled: {
+      borderColor: colors.border,
+      opacity: 0.45,
+    },
     removeBtnText: {
       fontFamily: fonts.bodySemi,
       fontSize: 14,
       color: colors.destructive,
+    },
+    removeBtnTextDisabled: {
+      color: colors.muted,
     },
     missing: {
       flex: 1,

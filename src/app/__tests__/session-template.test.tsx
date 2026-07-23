@@ -73,7 +73,11 @@ describe("SessionTemplateScreen", () => {
       libraryExercises: ["Push-Up"],
       weeklySchedule: {},
     });
-    useSessionTemplateStore.setState({ overrides: {}, loaded: true });
+    useSessionTemplateStore.setState({
+      overrides: {},
+      removedIds: [],
+      loaded: true,
+    });
   });
 
   afterEach(() => {
@@ -134,6 +138,7 @@ describe("SessionTemplateScreen", () => {
       overrides: {
         "glutes-legs-full-warmup": {
           ...base,
+          source: "saved",
           title: "My Leg Day Warmup",
           exercises: [{ name: "Romanian Deadlift", sets: 3, reps: 12 }],
         },
@@ -143,8 +148,102 @@ describe("SessionTemplateScreen", () => {
     renderDetail();
 
     expect(screen.getByText("MY LEG DAY WARMUP")).toBeTruthy();
+    expect(screen.getByText("YOUR SAVED")).toBeTruthy();
     expect(screen.getByText("Romanian Deadlift")).toBeTruthy();
     expect(screen.queryByText("Hip Thrust (Smith Machine)")).toBeNull();
+  });
+
+  it("disables remove on system templates", () => {
+    renderDetail();
+
+    const remove = screen.getByTestId("session-template-remove");
+    expect(remove.props.accessibilityState?.disabled).toBe(true);
+
+    fireEvent.press(remove);
+    expect(screen.queryByText("Remove this template?")).toBeNull();
+  });
+
+  it("bookmarks a system template into saved", async () => {
+    renderDetail();
+
+    fireEvent.press(screen.getByTestId("session-template-bookmark"));
+    await flushPromises();
+
+    const saved = useSessionTemplateStore
+      .getState()
+      .getTemplate("glutes-legs-full-warmup");
+    expect(saved?.source).toBe("saved");
+    expect(screen.getByText("YOUR SAVED")).toBeTruthy();
+  });
+
+  it("opens the remove confirmation modal for saved templates", () => {
+    mockUseLocalSearchParams.mockReturnValue({ id: "leg-day-prep" });
+    renderDetail();
+
+    fireEvent.press(screen.getByTestId("session-template-remove"));
+
+    expect(screen.getByTestId("remove-template-modal")).toBeTruthy();
+    expect(screen.getByText("Remove this template?")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "“Leg Day Prep” will be permanently removed from your saved templates.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("cancels remove without deleting the template", () => {
+    mockUseLocalSearchParams.mockReturnValue({ id: "leg-day-prep" });
+    renderDetail();
+
+    fireEvent.press(screen.getByTestId("session-template-remove"));
+    fireEvent.press(screen.getByTestId("remove-template-cancel"));
+
+    expect(screen.queryByText("Remove this template?")).toBeNull();
+    expect(useSessionTemplateStore.getState().removedIds).toEqual([]);
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it("removes a saved template and navigates back on confirm", async () => {
+    mockUseLocalSearchParams.mockReturnValue({ id: "leg-day-prep" });
+    renderDetail();
+
+    fireEvent.press(screen.getByTestId("session-template-remove"));
+    fireEvent.press(screen.getByTestId("remove-template-confirm"));
+    await flushPromises();
+
+    expect(useSessionTemplateStore.getState().removedIds).toContain(
+      "leg-day-prep",
+    );
+    expect(
+      useSessionTemplateStore.getState().getTemplate("leg-day-prep"),
+    ).toBeUndefined();
+    expect(router.back).toHaveBeenCalled();
+  });
+
+  it("unsaves an edited system template back to the original", async () => {
+    const base = getSessionTemplateById("glutes-legs-full-warmup")!;
+    useSessionTemplateStore.setState({
+      overrides: {
+        "glutes-legs-full-warmup": {
+          ...base,
+          source: "saved",
+          title: "My Warmup",
+        },
+      },
+    });
+
+    renderDetail();
+    fireEvent.press(screen.getByTestId("session-template-remove"));
+    fireEvent.press(screen.getByTestId("remove-template-confirm"));
+    await flushPromises();
+
+    const restored = useSessionTemplateStore
+      .getState()
+      .getTemplate("glutes-legs-full-warmup");
+    expect(restored?.source).toBe("system");
+    expect(restored?.title).toBe(base.title);
+    expect(screen.getByText("SYSTEM TEMPLATE")).toBeTruthy();
+    expect(router.back).not.toHaveBeenCalled();
   });
 
   it("shows missing state for unknown ids", () => {
