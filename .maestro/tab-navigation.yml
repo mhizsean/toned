@@ -7,7 +7,7 @@ appId: com.mzsean.Toned
     timeout: 30000
 
 # Home
-- assertVisible: "SESSIONS"
+- assertVisible: "GET STARTED"
 
 # Plan
 - tapOn:
