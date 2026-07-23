@@ -38,22 +38,22 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: jest.fn(),
 }));
 
-jest.mock("../../components/ExercisePicker", () => {
+jest.mock("../../components/TemplateExercisePicker", () => {
   const React = require("react");
   const { Pressable, Text } = require("react-native");
-  return function MockExercisePicker({
+  return function MockTemplateExercisePicker({
     visible,
-    onSelect,
+    onAddSelected,
   }: {
     visible: boolean;
-    onSelect: (name: string) => void;
+    onAddSelected: (names: string[]) => void;
   }) {
     if (!visible) return null;
     return React.createElement(
       Pressable,
       {
         testID: "mock-exercise-picker",
-        onPress: () => onSelect("Push-Up"),
+        onPress: () => onAddSelected(["Push-Up"]),
       },
       React.createElement(Text, null, "Pick Push-Up"),
     );

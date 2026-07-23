@@ -16,7 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { useWorkoutStore } from "../store/workoutStore";
-import ExercisePicker from "../components/ExercisePicker";
+import TemplateExercisePicker from "../components/TemplateExercisePicker";
 import { confirmDestructive } from "../utils/alerts";
 import {
   SessionTemplateExercise,
@@ -109,10 +109,16 @@ export default function EditSessionTemplateScreen() {
     setSelectedIndex(null);
   };
 
-  const addExercise = (name: string) => {
+  const addExercises = (names: string[]) => {
     setExercises((current) => {
-      if (current.some((exercise) => exercise.name === name)) return current;
-      return [...current, { name, sets: 3, reps: 10 }];
+      const existing = new Set(current.map((exercise) => exercise.name));
+      const next = [...current];
+      for (const name of names) {
+        if (existing.has(name)) continue;
+        next.push({ name, sets: 3, reps: 10 });
+        existing.add(name);
+      }
+      return next;
     });
   };
 
@@ -310,10 +316,10 @@ export default function EditSessionTemplateScreen() {
         </TouchableOpacity>
       </View>
 
-      <ExercisePicker
+      <TemplateExercisePicker
         visible={showPicker}
         onClose={() => setShowPicker(false)}
-        onSelect={addExercise}
+        onAddSelected={addExercises}
         addedExercises={exercises.map((exercise) => exercise.name)}
         exercisePool={
           libraryExercises.length > 0 ? libraryExercises : undefined
