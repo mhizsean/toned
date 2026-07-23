@@ -9,21 +9,21 @@ const PLACEHOLDERS = [
     title: "Pre-Workout",
     subtitle: "5-min mobility",
     emoji: "🧘",
-    accent: "#1E3A5F",
+    accent: "#2A221C",
   },
   {
     id: "cardio",
     title: "Cardio",
     subtitle: "20-min steady state",
     emoji: "🏃",
-    accent: "#3D2A1F",
+    accent: "#3A241C",
   },
   {
     id: "post-workout",
     title: "Post-Workout",
     subtitle: "Cool-down stretch",
     emoji: "💆",
-    accent: "#2A1F3D",
+    accent: "#241C18",
   },
 ] as const;
 
@@ -78,7 +78,7 @@ function createStyles(colors: ColorScheme) {
       padding: 14,
       justifyContent: "flex-end",
       borderWidth: 1,
-      borderColor: "rgba(255,255,255,0.08)",
+      borderColor: "rgba(193,101,63,0.28)",
     },
     emoji: {
       fontSize: 28,
@@ -93,7 +93,7 @@ function createStyles(colors: ColorScheme) {
     subtitle: {
       fontFamily: fonts.body,
       fontSize: 12,
-      color: "rgba(248,248,245,0.65)",
+      color: "rgba(245,217,168,0.55)",
     },
   });
 }
