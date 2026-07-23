@@ -9,7 +9,6 @@ import {
 import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
 import { formatDate, SESSION_DATE_FORMAT } from "../constants/storage";
 import { useWorkoutStore } from "../store/workoutStore";
-import { calculatePRs } from "../utils/prCalculations";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useTheme } from "../context/ThemeContext";
@@ -23,6 +22,8 @@ import WeekProgressCard from "../components/WeekProgressCard";
 import GetStartedTimeline, {
   GetStartedStepId,
 } from "../components/GetStartedTimeline";
+import HomeQuoteCard from "../components/HomeQuoteCard";
+import QuickStartSessions from "../components/QuickStartSessions";
 import ExerciseTag, { ExerciseTagRow } from "../components/ExerciseTag";
 import { pluralize } from "../utils/text";
 import { isDoneForToday, isSameCalendarDay } from "../utils/todayWorkout";
@@ -35,6 +36,10 @@ import { formatDuration } from "../utils/formatDuration";
 import { getCurrentStreak } from "../utils/streak";
 import { buildWeekProgress, formatStreakChip } from "../utils/homeWeek";
 import { isDayConfigured } from "../data/exerciseTypes";
+import {
+  selectHomeQuote,
+  shouldShowHomeQuoteCard,
+} from "../utils/homeQuote";
 
 export default function HomeScreen() {
   const today = useToday();
@@ -59,7 +64,7 @@ export default function HomeScreen() {
   const todayPlan = weeklySchedule[today];
   const hasTodayPlan = Boolean(todayPlan);
   const showEmptyOnboarding = !hasTodayPlan && !activeSession;
-  const totalPRs = Object.keys(calculatePRs(sessions)).length;
+  const showQuoteCard = shouldShowHomeQuoteCard(sessions);
   const doneForToday = isDoneForToday(
     todayPlan,
     sessions,
@@ -69,7 +74,17 @@ export default function HomeScreen() {
   const weekProgress = useMemo(() => buildWeekProgress(sessions), [sessions]);
   const streakDays = useMemo(() => getCurrentStreak(sessions), [sessions]);
   const streakChip = formatStreakChip(streakDays);
-  const weekCount = weekProgress.completedCount;
+
+  const homeQuote = useMemo(
+    () =>
+      selectHomeQuote({
+        sessions,
+        activeSession,
+        todayPlan,
+        finishedForTodayDate,
+      }),
+    [sessions, activeSession, todayPlan, finishedForTodayDate],
+  );
 
   const doneSummary = useMemo(() => {
     const todaySessions = sessions.filter((session) =>
@@ -170,26 +185,14 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        <View style={s.statsRow}>
-          <View style={s.statBox}>
-            <Text style={[s.statNum, sessions.length === 0 && s.statNumMuted]}>
-              {sessions.length}
-            </Text>
-            <Text style={s.statLabel}>SESSIONS</Text>
-          </View>
-          <View style={s.statBox}>
-            <Text style={[s.statNum, weekCount === 0 && s.statNumMuted]}>
-              {weekCount}
-            </Text>
-            <Text style={s.statLabel}>THIS WEEK</Text>
-          </View>
-          <View style={s.statBox}>
-            <Text style={[s.statNum, totalPRs === 0 && s.statNumMuted]}>
-              {totalPRs}
-            </Text>
-            <Text style={s.statLabel}>PRs</Text>
-          </View>
-        </View>
+        {showQuoteCard ? (
+          <HomeQuoteCard
+            title={homeQuote.title}
+            subtitle={homeQuote.subtitle}
+          />
+        ) : null}
+
+        <QuickStartSessions />
 
         {!showEmptyOnboarding ? (
           <WeekProgressCard
@@ -369,35 +372,6 @@ function createStyles(colors: ColorScheme) {
       fontSize: 12,
       color: colors.amber,
       letterSpacing: 0.5,
-    },
-    statsRow: {
-      flexDirection: "row",
-      gap: 8,
-      marginBottom: spacing.sectionGap,
-    },
-    statBox: {
-      flex: 1,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radius.md,
-      padding: 12,
-      alignItems: "center",
-    },
-    statNum: {
-      fontFamily: fonts.monoBold,
-      fontSize: 26,
-      color: colors.amber,
-    },
-    statNumMuted: {
-      color: colors.muted,
-    },
-    statLabel: {
-      fontFamily: fonts.body,
-      fontSize: 9,
-      color: colors.subtext,
-      letterSpacing: 1,
-      marginTop: 4,
     },
     recentWrap: {
       marginTop: 0,

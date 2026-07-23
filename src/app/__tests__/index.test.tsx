@@ -113,7 +113,7 @@ describe("HomeScreen", () => {
     jest.restoreAllMocks();
   });
 
-  it("renders the dashboard greeting, streak, stats, and week tracker", () => {
+  it("renders the greeting, streak, and week tracker without home stats", () => {
     setTodayPlan();
     renderHome();
 
@@ -121,10 +121,40 @@ describe("HomeScreen", () => {
     expect(screen.getByText("Hi 👋🏾")).toBeTruthy();
     expect(screen.getByTestId("home-streak-chip")).toBeTruthy();
     expect(screen.getByTestId("week-progress-card")).toBeTruthy();
-    expect(screen.getByText("SESSIONS")).toBeTruthy();
-    expect(screen.getAllByText("THIS WEEK").length).toBeGreaterThan(0);
-    expect(screen.getByText("PRs")).toBeTruthy();
+    expect(screen.queryByText("SESSIONS")).toBeNull();
+    expect(screen.queryByText("PRs")).toBeNull();
+    expect(screen.queryByTestId("home-quote-card")).toBeNull();
+    expect(screen.getByTestId("quick-start-sessions")).toBeTruthy();
     expect(screen.queryByLabelText("How to use")).toBeNull();
+  });
+
+  it("shows quote for returning users and quick start for everyone", () => {
+    setTodayPlan();
+    useWorkoutStore.setState({
+      sessions: [
+        {
+          id: "1",
+          date: TODAY_ISO,
+          exercises: [{ name: "Push-Up", sets: [{ weight: 0, reps: 12 }] }],
+        },
+      ],
+    });
+
+    renderHome();
+
+    expect(screen.getByTestId("home-quote-card")).toBeTruthy();
+    expect(screen.getByTestId("quick-start-sessions")).toBeTruthy();
+    expect(screen.getByText("QUICK START SESSIONS")).toBeTruthy();
+    expect(screen.getByTestId("quick-start-pre-workout")).toBeTruthy();
+    expect(screen.getByText("Pre-Workout")).toBeTruthy();
+  });
+
+  it("shows quick start for new users without a top quote", () => {
+    renderHome();
+
+    expect(screen.queryByTestId("home-quote-card")).toBeNull();
+    expect(screen.getByTestId("quick-start-sessions")).toBeTruthy();
+    expect(screen.getByText("Pre-Workout")).toBeTruthy();
   });
 
   it("shows the empty today plan card when no day is scheduled", () => {
