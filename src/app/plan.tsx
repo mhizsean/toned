@@ -5,7 +5,7 @@ import {
   TouchableOpacity,
   ScrollView,
 } from "react-native";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import { ColorScheme, fonts } from "../constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { isDayConfigured } from "../data/exerciseTypes";
@@ -46,8 +46,16 @@ export default function PlanScreen() {
   const [libraryTag, setLibraryTag] = useState<ExerciseTagId | null>(null);
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
-  const { libraryExercises, weeklySchedule, sessions, finishedForTodayDate, removeFromLibrary } =
-    useWorkoutStore();
+  const scrollRef = useRef<ScrollView>(null);
+  const dayOffsetsRef = useRef<Record<string, number>>({});
+  const hasAnchoredTodayRef = useRef(false);
+  const {
+    libraryExercises,
+    weeklySchedule,
+    sessions,
+    finishedForTodayDate,
+    removeFromLibrary,
+  } = useWorkoutStore();
 
   const weekRef = useMemo(
     () => shiftWeek(new Date(), weekOffset),
@@ -92,6 +100,23 @@ export default function PlanScreen() {
 
   const hasFilteredResults = Object.keys(libByCategory).length > 0;
 
+  const scrollToDayKey = useCallback((dayKey: string) => {
+    const y = dayOffsetsRef.current[dayKey];
+    if (y == null) return;
+    scrollRef.current?.scrollTo({
+      y: Math.max(0, y - 8),
+      animated: true,
+    });
+  }, []);
+
+  const selectTab = (next: "schedule" | "library") => {
+    setTab(next);
+    if (next === "schedule") {
+      setWeekOffset(0);
+      hasAnchoredTodayRef.current = false;
+    }
+  };
+
   useEffect(() => {
     if (tabParam === "library") {
       setTab("library");
@@ -104,6 +129,25 @@ export default function PlanScreen() {
     }
   }, [libraryTag, availableTags]);
 
+  useEffect(() => {
+    if (tab !== "schedule") {
+      hasAnchoredTodayRef.current = false;
+      return;
+    }
+    if (weekOffset !== 0 || hasAnchoredTodayRef.current) return;
+
+    const today = weekStrip.days.find((day) => day.isToday);
+    if (!today) return;
+
+    const timer = setTimeout(() => {
+      if (dayOffsetsRef.current[today.dayKey] == null) return;
+      scrollToDayKey(today.dayKey);
+      hasAnchoredTodayRef.current = true;
+    }, 60);
+
+    return () => clearTimeout(timer);
+  }, [tab, weekOffset, weekStrip.days, scrollToDayKey]);
+
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.header}>
@@ -114,7 +158,7 @@ export default function PlanScreen() {
         {(["schedule", "library"] as const).map((t) => (
           <TouchableOpacity
             key={t}
-            onPress={() => setTab(t)}
+            onPress={() => selectTab(t)}
             style={[styles.tab, tab === t && styles.tabActive]}
           >
             <Text style={[styles.tabLabel, tab === t && styles.tabLabelActive]}>
@@ -125,7 +169,9 @@ export default function PlanScreen() {
       </View>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[styles.scroll, { paddingBottom: tabBarInset }]}
+        testID="plan-scroll"
       >
         {tab === "schedule" && (
           <View>
@@ -133,14 +179,15 @@ export default function PlanScreen() {
               label={weekStrip.label}
               days={weekStrip.days}
               legend={weekStrip.legend}
-              onPrevWeek={() => setWeekOffset((value) => value - 1)}
-              onNextWeek={() => setWeekOffset((value) => value + 1)}
-              onPressDay={(day) =>
-                router.push({
-                  pathname: "/day-setup",
-                  params: { day: day.day },
-                })
-              }
+              onPrevWeek={() => {
+                hasAnchoredTodayRef.current = true;
+                setWeekOffset((value) => value - 1);
+              }}
+              onNextWeek={() => {
+                hasAnchoredTodayRef.current = true;
+                setWeekOffset((value) => value + 1);
+              }}
+              onPressDay={(day) => scrollToDayKey(day.dayKey)}
             />
 
             {weekStrip.days.map((day) => {
@@ -152,21 +199,28 @@ export default function PlanScreen() {
                   : null;
 
               return (
-                <ScheduleDayCard
+                <View
                   key={day.dayKey}
-                  day={day.day}
-                  dayLabel={formatScheduleDayLabel(day.dayKey)}
-                  status={day.status}
-                  isToday={day.isToday}
-                  schedule={isDayConfigured(schedule) ? schedule : undefined}
-                  doneSummary={doneSummary || null}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/day-setup",
-                      params: { day: day.day },
-                    })
-                  }
-                />
+                  onLayout={(event) => {
+                    dayOffsetsRef.current[day.dayKey] =
+                      event.nativeEvent.layout.y;
+                  }}
+                >
+                  <ScheduleDayCard
+                    day={day.day}
+                    dayLabel={formatScheduleDayLabel(day.dayKey)}
+                    status={day.status}
+                    isToday={day.isToday}
+                    schedule={isDayConfigured(schedule) ? schedule : undefined}
+                    doneSummary={doneSummary || null}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/day-setup",
+                        params: { day: day.day },
+                      })
+                    }
+                  />
+                </View>
               );
             })}
           </View>

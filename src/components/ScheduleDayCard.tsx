@@ -210,10 +210,10 @@ function createStyles(colors: ColorScheme, isDark: boolean) {
       marginBottom: spacing.itemGap,
     },
     cardDone: {
-      backgroundColor: colors.doneSurface,
-      borderColor: colors.doneBorder,
+      backgroundColor: isDark ? "#0A1A12" : colors.doneSurface,
+      borderWidth: 0,
       borderLeftWidth: 3,
-      borderLeftColor: colors.success,
+      borderLeftColor: "#10B981",
     },
     cardToday: {
       backgroundColor: isDark ? "#1A1A24" : colors.surface,
@@ -321,7 +321,7 @@ function createStyles(colors: ColorScheme, isDark: boolean) {
       paddingVertical: 4,
       borderWidth: 1,
       borderColor: colors.border,
-      backgroundColor: colors.pillBackground,
+      backgroundColor: "transparent",
     },
     typeBadgeText: {
       fontFamily: fonts.body,

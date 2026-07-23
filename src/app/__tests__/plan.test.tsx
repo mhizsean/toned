@@ -138,14 +138,30 @@ describe("PlanScreen", () => {
     }
   });
 
-  it("opens day setup from a week navigator day", () => {
+  it("scrolls within schedule when a week navigator day is pressed", () => {
     renderPlan();
 
     fireEvent.press(screen.getByTestId("schedule-week-day-Fri"));
-    expect(router.push).toHaveBeenCalledWith({
-      pathname: "/day-setup",
-      params: { day: "Fri" },
-    });
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("resets to the current week when returning to schedule", () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 6, 15, 12, 0, 0));
+
+    try {
+      renderPlan();
+      expect(screen.getByText("WEEK 29 · JUL 2026")).toBeTruthy();
+
+      fireEvent.press(screen.getByTestId("schedule-week-prev"));
+      expect(screen.getByText("WEEK 28 · JUL 2026")).toBeTruthy();
+
+      fireEvent.press(screen.getByText("LIBRARY"));
+      fireEvent.press(screen.getByText("SCHEDULE"));
+      expect(screen.getByText("WEEK 29 · JUL 2026")).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("highlights today and shows configured schedule details", () => {
