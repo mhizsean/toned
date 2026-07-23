@@ -13,6 +13,15 @@ import { useWorkoutStore } from "../../store/workoutStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+jest.mock("@expo/vector-icons", () => {
+  const React = require("react");
+  const { Text } = require("react-native");
+  return {
+    Ionicons: ({ name }: { name: string }) =>
+      React.createElement(Text, null, name),
+  };
+});
+
 jest.mock("expo-router", () => {
   const React = require("react");
   return {
@@ -103,8 +112,39 @@ describe("PlanScreen", () => {
 
     expect(screen.getByText("YOUR PLAN")).toBeTruthy();
     expect(screen.getByText("SCHEDULE")).toBeTruthy();
+    expect(screen.getByTestId("schedule-week-navigator")).toBeTruthy();
+    expect(screen.getByTestId("schedule-week-label")).toBeTruthy();
     expect(screen.getByText("Mon")).toBeTruthy();
     expect(screen.getByText("Sun")).toBeTruthy();
+  });
+
+  it("navigates weeks from the week navigator", () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 6, 15, 12, 0, 0));
+
+    try {
+      renderPlan();
+      expect(screen.getByText("WEEK 29 · JUL 2026")).toBeTruthy();
+
+      fireEvent.press(screen.getByTestId("schedule-week-prev"));
+      expect(screen.getByText("WEEK 28 · JUL 2026")).toBeTruthy();
+
+      fireEvent.press(screen.getByTestId("schedule-week-next"));
+      fireEvent.press(screen.getByTestId("schedule-week-next"));
+      expect(screen.getByText("WEEK 30 · JUL 2026")).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("opens day setup from a week navigator day", () => {
+    renderPlan();
+
+    fireEvent.press(screen.getByTestId("schedule-week-day-Fri"));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: "/day-setup",
+      params: { day: "Fri" },
+    });
   });
 
   it("highlights today and shows configured schedule details", () => {

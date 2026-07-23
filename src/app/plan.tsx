@@ -22,9 +22,11 @@ import { useToday } from "../hooks/useToday";
 import { useWorkoutStore } from "../store/workoutStore";
 import AddExerciseSheet from "../components/AddExerciseSheet";
 import RemoveButton from "../components/RemoveButton";
+import ScheduleWeekNavigator from "../components/ScheduleWeekNavigator";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTheme } from "../context/ThemeContext";
 import { useTabBarInset } from "../hooks/useTabBarInset";
+import { buildPlanWeekStrip, shiftWeek } from "../utils/planWeek";
 
 export default function PlanScreen() {
   const { colors } = useTheme();
@@ -35,9 +37,20 @@ export default function PlanScreen() {
   const [expandedCat, setExpandedCat] = useState<string | null>(null);
   const [libraryTag, setLibraryTag] = useState<ExerciseTagId | null>(null);
   const [showAddSheet, setShowAddSheet] = useState(false);
-  const { libraryExercises, weeklySchedule, removeFromLibrary } = useWorkoutStore();
+  const [weekOffset, setWeekOffset] = useState(0);
+  const { libraryExercises, weeklySchedule, sessions, removeFromLibrary } =
+    useWorkoutStore();
   const today = useToday();
   const typeBadge = getTypeBadge(colors);
+
+  const weekRef = useMemo(
+    () => shiftWeek(new Date(), weekOffset),
+    [weekOffset],
+  );
+  const weekStrip = useMemo(
+    () => buildPlanWeekStrip(sessions, weeklySchedule, weekRef),
+    [sessions, weeklySchedule, weekRef],
+  );
 
   const availableTags = useMemo(
     () => getActiveLibraryTags(libraryExercises),
@@ -71,10 +84,9 @@ export default function PlanScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.header}>
-        <Text style={styles.wordmark}>TONED</Text>
-        <Text style={styles.sub}>YOUR PLAN</Text>
+        <Text style={styles.title}>YOUR PLAN</Text>
       </View>
-      {/* tabs */}
+
       <View style={styles.tabs}>
         {(["schedule", "library"] as const).map((t) => (
           <TouchableOpacity
@@ -94,6 +106,20 @@ export default function PlanScreen() {
       >
         {tab === "schedule" && (
           <View>
+            <ScheduleWeekNavigator
+              label={weekStrip.label}
+              days={weekStrip.days}
+              legend={weekStrip.legend}
+              onPrevWeek={() => setWeekOffset((value) => value - 1)}
+              onNextWeek={() => setWeekOffset((value) => value + 1)}
+              onPressDay={(day) =>
+                router.push({
+                  pathname: "/day-setup",
+                  params: { day: day.day },
+                })
+              }
+            />
+
             {DAYS.map((day) => {
               const schedule = weeklySchedule[day];
               const isToday = day === today;
@@ -286,7 +312,10 @@ export default function PlanScreen() {
                                           </View>
                                         )}
                                         {tags.map((tag) => (
-                                          <View key={tag} style={styles.libExTag}>
+                                          <View
+                                            key={tag}
+                                            style={styles.libExTag}
+                                          >
                                             <Text style={styles.libExTagText}>
                                               {getExerciseTagLabel(tag)}
                                             </Text>
@@ -336,47 +365,44 @@ function createStyles(colors: ColorScheme) {
     },
     header: {
       paddingHorizontal: 20,
-      paddingTop: 16,
-      paddingBottom: 8,
+      paddingTop: 0,
+      paddingBottom: 12,
     },
-    wordmark: {
+    title: {
       fontFamily: fonts.display,
-      fontSize: 38,
-      color: colors.amber,
-      letterSpacing: 4,
-      lineHeight: 40,
-    },
-    sub: {
-      fontFamily: fonts.mono,
-      fontSize: 10,
-      color: colors.muted,
-      letterSpacing: 3,
-      marginTop: 2,
+      fontSize: 28,
+      color: colors.text,
+      letterSpacing: 2,
+      lineHeight: 36,
+      includeFontPadding: false,
     },
     tabs: {
       flexDirection: "row",
-      borderBottomWidth: 1,
-      borderColor: colors.border,
       marginHorizontal: 20,
+      marginBottom: 8,
+      padding: 4,
+      borderRadius: 999,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
     },
     tab: {
       flex: 1,
-      paddingVertical: 12,
+      paddingVertical: 10,
       alignItems: "center",
-      borderBottomWidth: 2,
-      borderColor: "transparent",
+      borderRadius: 999,
     },
     tabActive: {
-      borderColor: colors.amber,
+      backgroundColor: colors.elevated,
     },
     tabLabel: {
-      fontFamily: fonts.display,
-      fontSize: 14,
+      fontFamily: fonts.bodySemi,
+      fontSize: 12,
       color: colors.muted,
-      letterSpacing: 1,
+      letterSpacing: 1.2,
     },
     tabLabelActive: {
-      color: colors.amber,
+      color: colors.text,
     },
     scroll: {
       padding: 20,
