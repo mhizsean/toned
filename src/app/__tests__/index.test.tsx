@@ -157,6 +157,16 @@ describe("HomeScreen", () => {
     expect(screen.getByText("Pre-Workout")).toBeTruthy();
   });
 
+  it("opens sessions on the matching filter from quick start", () => {
+    renderHome();
+    fireEvent.press(screen.getByTestId("quick-start-cardio"));
+
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: "/sessions",
+      params: { tab: "cardio" },
+    });
+  });
+
   it("shows the empty today plan card when no day is scheduled", () => {
     renderHome();
 

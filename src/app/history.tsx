@@ -10,7 +10,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useWorkoutStore } from "../store/workoutStore";
 import { useEffect, useMemo, useState } from "react";
 import { useTheme } from "../context/ThemeContext";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import DeleteIconButton from "../components/DeleteIconButton";
 import ExerciseTag, { ExerciseTagRow } from "../components/ExerciseTag";
 import { formatSet } from "../utils/formatWorkout";
@@ -42,6 +42,13 @@ export default function HistoryScreen() {
   if (sessions.length === 0) {
     return (
       <SafeAreaView style={s.safe} edges={["top"]}>
+        <View style={s.header}>
+          <TouchableOpacity onPress={() => router.back()} testID="history-back">
+            <Text style={s.back}>← BACK</Text>
+          </TouchableOpacity>
+          <Text style={s.title}>HISTORY</Text>
+          <Text style={s.sub}>YOUR PAST WORKOUTS</Text>
+        </View>
         <View style={s.empty}>
           <Text style={s.emptyTitle}>NO HISTORY</Text>
           <Text style={s.emptySub}>Complete a session to see it here</Text>
@@ -53,6 +60,9 @@ export default function HistoryScreen() {
   return (
     <SafeAreaView style={s.safe} edges={["top"]}>
       <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} testID="history-back">
+          <Text style={s.back}>← BACK</Text>
+        </TouchableOpacity>
         <Text style={s.title}>HISTORY</Text>
         <Text style={s.sub}>
           {pluralize(dayGroups.length, "day").toUpperCase()} LOGGED
@@ -188,6 +198,13 @@ function createStyles(colors: ColorScheme) {
     header: {
       padding: 20,
       paddingBottom: 8,
+    },
+    back: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: 13,
+      color: colors.subtext,
+      letterSpacing: 1,
+      marginBottom: 10,
     },
     title: {
       fontFamily: fonts.display,

@@ -43,6 +43,23 @@ export default function SettingsScreen() {
             </View>
           </View>
 
+          <Text style={s.sectionLabel}>ACTIVITY</Text>
+          <View style={s.card}>
+            <TouchableOpacity
+              style={s.infoRow}
+              onPress={() => router.push("/history")}
+              testID="settings-history"
+            >
+              <View style={s.rowLeft}>
+                <Text style={s.rowTitle}>History</Text>
+                <Text style={s.rowSub}>
+                  Past workouts and session activity
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+            </TouchableOpacity>
+          </View>
+
           <Text style={s.sectionLabel}>ABOUT</Text>
           <View style={s.card}>
             <TouchableOpacity

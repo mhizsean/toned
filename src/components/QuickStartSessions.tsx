@@ -1,9 +1,25 @@
-import { View, Text, StyleSheet, ScrollView } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+} from "react-native";
 import { useMemo } from "react";
 import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
+import { router } from "expo-router";
+import {
+  SessionTemplateCategory,
+} from "../data/sessionTemplates";
 
-const PLACEHOLDERS = [
+const PLACEHOLDERS: {
+  id: SessionTemplateCategory;
+  title: string;
+  subtitle: string;
+  emoji: string;
+  accent: string;
+}[] = [
   {
     id: "pre-workout",
     title: "Pre-Workout",
@@ -25,11 +41,18 @@ const PLACEHOLDERS = [
     emoji: "💆",
     accent: "#241C18",
   },
-] as const;
+];
 
 export default function QuickStartSessions() {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
+
+  const openSessions = (category: SessionTemplateCategory) => {
+    router.push({
+      pathname: "/sessions",
+      params: { tab: category },
+    });
+  };
 
   return (
     <View style={s.wrap} testID="quick-start-sessions">
@@ -40,15 +63,17 @@ export default function QuickStartSessions() {
         contentContainerStyle={s.row}
       >
         {PLACEHOLDERS.map((card) => (
-          <View
+          <TouchableOpacity
             key={card.id}
             style={[s.card, { backgroundColor: card.accent }]}
+            onPress={() => openSessions(card.id)}
+            activeOpacity={0.85}
             testID={`quick-start-${card.id}`}
           >
             <Text style={s.emoji}>{card.emoji}</Text>
             <Text style={s.title}>{card.title}</Text>
             <Text style={s.subtitle}>{card.subtitle}</Text>
-          </View>
+          </TouchableOpacity>
         ))}
       </ScrollView>
     </View>

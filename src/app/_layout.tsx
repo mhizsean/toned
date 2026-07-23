@@ -195,13 +195,20 @@ function AppLayout() {
           }}
         />
         <Tabs.Screen
+          name="sessions"
+          options={{
+            title: "SESSIONS",
+            tabBarButtonTestID: "tab-sessions",
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="flash-outline" size={size} color={color} />
+            ),
+          }}
+        />
+        <Tabs.Screen
           name="history"
           options={{
+            href: null,
             title: "HISTORY",
-            tabBarButtonTestID: "tab-history",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="time-outline" size={size} color={color} />
-            ),
           }}
         />
         <Tabs.Screen

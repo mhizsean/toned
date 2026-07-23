@@ -15,21 +15,24 @@ appId: com.mzsean.Toned
 - assertVisible: "YOUR PLAN"
 - assertVisible: "SCHEDULE"
 
-# History
+# Sessions
 - tapOn:
-    id: "tab-history"
-- assertVisible: "NO HISTORY"
+    id: "tab-sessions"
+- assertVisible: "SESSIONS"
+- assertVisible: "Full Body Activation"
 
 # PRs
 - tapOn:
     id: "tab-prs"
 - assertVisible: "NO PRs YET"
 
-# Settings
+# Settings → History
 - tapOn:
     id: "tab-settings"
 - assertVisible: "SETTINGS"
 - assertVisible: "Display Mode"
+- tapOn: "History"
+- assertVisible: "NO HISTORY"
 
 # Back to Home
 - tapOn:

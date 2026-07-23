@@ -24,6 +24,10 @@ const TEST_SAFE_AREA = {
 
 jest.mock("expo-router", () => ({
   useLocalSearchParams: jest.fn(),
+  router: {
+    back: jest.fn(),
+    push: jest.fn(),
+  },
 }));
 
 jest.mock("../../utils/alerts", () => ({

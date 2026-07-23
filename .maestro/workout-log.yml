@@ -55,10 +55,11 @@ appId: com.mzsean.Toned
 - tapOn: "FINISH SESSION ✓"
 - tapOn: "Finish"
 
-# Verify history
+# Verify history via Settings
 - tapOn:
-    id: "tab-history"
-- assertVisible: "1 SESSIONS LOGGED"
+    id: "tab-settings"
+- tapOn: "History"
+- assertVisible: "1 DAY LOGGED"
 - assertVisible: "Hip Thrust (Barbell)"
 
 # Verify PR
