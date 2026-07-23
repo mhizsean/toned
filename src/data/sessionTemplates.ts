@@ -33,10 +33,10 @@ export const SESSION_TEMPLATE_FILTERS: {
   label: string;
 }[] = [
   { id: "all", label: "All" },
+  { id: "saved", label: "Saved" },
   { id: "pre-workout", label: "Pre-Workout" },
   { id: "cardio", label: "Cardio" },
   { id: "post-workout", label: "Post-Workout" },
-  { id: "saved", label: "Saved" },
 ];
 
 export const SESSION_TEMPLATES: SessionTemplate[] = [

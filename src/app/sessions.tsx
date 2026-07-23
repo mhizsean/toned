@@ -114,10 +114,31 @@ export default function SessionsScreen() {
             key={template.id}
             template={template}
             styles={s}
+            showSavedMark={filter !== "saved"}
             onPress={() => openTemplate(template.id)}
           />
         ))}
-        {templates.length === 0 ? (
+        {templates.length === 0 && filter === "saved" ? (
+          <View style={s.savedEmptyCard} testID="sessions-saved-empty">
+            <View style={s.savedEmptyIcon}>
+              <Ionicons name="search" size={22} color={COPPER} />
+            </View>
+            <Text style={s.savedEmptyTitle}>NO TEMPLATES FOUND</Text>
+            <Text style={s.savedEmptySub}>
+              You haven't saved any templates yet. Save one from a workout you
+              like, or browse system templates to get started.
+            </Text>
+            <TouchableOpacity
+              style={s.savedEmptyBtn}
+              onPress={() => setFilter("all")}
+              activeOpacity={0.9}
+              testID="sessions-browse-all"
+            >
+              <Text style={s.savedEmptyBtnText}>Browse All Templates</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+        {templates.length === 0 && filter !== "saved" ? (
           <View style={s.empty}>
             <Text style={s.emptyTitle}>NO SESSIONS</Text>
             <Text style={s.emptySub}>Nothing in this filter yet</Text>
@@ -131,10 +152,12 @@ export default function SessionsScreen() {
 function SessionRow({
   template,
   styles: s,
+  showSavedMark,
   onPress,
 }: {
   template: SessionTemplate;
   styles: ReturnType<typeof createStyles>;
+  showSavedMark: boolean;
   onPress: () => void;
 }) {
   const isSaved = template.source === "saved";
@@ -150,13 +173,17 @@ function SessionRow({
         <Text style={s.emoji}>{template.emoji}</Text>
       </View>
       <View style={s.copy}>
-        <Text style={s.cardTitle}>{template.title}</Text>
+        <View style={s.titleRow}>
+          <Text style={s.cardTitle} numberOfLines={2}>
+            {template.title}
+          </Text>
+          {showSavedMark && isSaved ? (
+            <View testID={`session-saved-mark-${template.id}`}>
+              <Ionicons name="bookmark" size={15} color={COPPER} />
+            </View>
+          ) : null}
+        </View>
         <Text style={s.cardMeta}>{formatSessionTemplateMeta(template)}</Text>
-      </View>
-      <View style={[s.badge, isSaved && s.badgeSaved]}>
-        <Text style={[s.badgeText, isSaved && s.badgeTextSaved]}>
-          {isSaved ? "YOUR SAVED" : "SYSTEM"}
-        </Text>
       </View>
     </TouchableOpacity>
   );
@@ -252,8 +279,15 @@ function createStyles(colors: ColorScheme) {
     },
     copy: {
       flex: 1,
+      minWidth: 0,
+    },
+    titleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
     },
     cardTitle: {
+      flexShrink: 1,
       fontFamily: fonts.bodySemi,
       fontSize: 15,
       color: colors.text,
@@ -263,24 +297,6 @@ function createStyles(colors: ColorScheme) {
       fontSize: 12,
       color: colors.subtext,
       marginTop: 3,
-    },
-    badge: {
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 999,
-      backgroundColor: "rgba(255,255,255,0.06)",
-    },
-    badgeSaved: {
-      backgroundColor: "rgba(193,101,63,0.16)",
-    },
-    badgeText: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 9,
-      letterSpacing: 0.8,
-      color: colors.muted,
-    },
-    badgeTextSaved: {
-      color: COPPER,
     },
     empty: {
       paddingVertical: 48,
@@ -297,6 +313,56 @@ function createStyles(colors: ColorScheme) {
       fontSize: 13,
       color: colors.muted,
       marginTop: 8,
+    },
+    savedEmptyCard: {
+      marginTop: 8,
+      backgroundColor: "#14110F",
+      borderRadius: 22,
+      borderWidth: 1.5,
+      borderColor: COPPER,
+      borderStyle: "dashed",
+      paddingHorizontal: 22,
+      paddingTop: 36,
+      paddingBottom: 24,
+      alignItems: "center",
+    },
+    savedEmptyIcon: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: "rgba(193,101,63,0.16)",
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 18,
+    },
+    savedEmptyTitle: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 16,
+      letterSpacing: 1.2,
+      color: colors.text,
+      textAlign: "center",
+      marginBottom: 10,
+    },
+    savedEmptySub: {
+      fontFamily: fonts.body,
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.subtext,
+      textAlign: "center",
+      marginBottom: 22,
+      paddingHorizontal: 4,
+    },
+    savedEmptyBtn: {
+      alignSelf: "stretch",
+      backgroundColor: colors.amber,
+      borderRadius: 999,
+      paddingVertical: 15,
+      alignItems: "center",
+    },
+    savedEmptyBtnText: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 15,
+      color: "#0A0A0A",
     },
   });
 }
