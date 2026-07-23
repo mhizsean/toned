@@ -7,13 +7,12 @@ import {
 } from "react-native";
 import { useEffect, useMemo, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { useTabBarInset } from "../hooks/useTabBarInset";
 import {
-  SESSION_TEMPLATES,
   SESSION_TEMPLATE_FILTERS,
   SessionTemplate,
   SessionTemplateFilter,
@@ -25,6 +24,7 @@ import {
   sessionTemplateSortLabel,
   sortSessionTemplates,
 } from "../data/sessionTemplates";
+import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 
 const COPPER = "#C1653F";
 
@@ -33,6 +33,8 @@ export default function SessionsScreen() {
   const tabBarInset = useTabBarInset();
   const s = useMemo(() => createStyles(colors), [colors]);
   const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const getTemplates = useSessionTemplateStore((state) => state.getTemplates);
+  const overrides = useSessionTemplateStore((state) => state.overrides);
   const [filter, setFilter] = useState<SessionTemplateFilter>(() =>
     parseSessionTemplateFilter(tab),
   );
@@ -45,13 +47,20 @@ export default function SessionsScreen() {
   const templates = useMemo(
     () =>
       sortSessionTemplates(
-        filterSessionTemplates(SESSION_TEMPLATES, filter),
+        filterSessionTemplates(getTemplates(), filter),
         sort,
       ),
-    [filter, sort],
+    [filter, sort, getTemplates, overrides],
   );
 
   const sortActive = sort !== "default";
+
+  const openTemplate = (id: string) => {
+    router.push({
+      pathname: "/session-template",
+      params: { id },
+    });
+  };
 
   return (
     <SafeAreaView style={s.safe} edges={["top"]}>
@@ -100,7 +109,12 @@ export default function SessionsScreen() {
         testID="sessions-list"
       >
         {templates.map((template) => (
-          <SessionRow key={template.id} template={template} styles={s} />
+          <SessionRow
+            key={template.id}
+            template={template}
+            styles={s}
+            onPress={() => openTemplate(template.id)}
+          />
         ))}
         {templates.length === 0 ? (
           <View style={s.empty}>
@@ -116,9 +130,11 @@ export default function SessionsScreen() {
 function SessionRow({
   template,
   styles: s,
+  onPress,
 }: {
   template: SessionTemplate;
   styles: ReturnType<typeof createStyles>;
+  onPress: () => void;
 }) {
   const isSaved = template.source === "saved";
 
@@ -126,6 +142,7 @@ function SessionRow({
     <TouchableOpacity
       style={s.card}
       activeOpacity={0.85}
+      onPress={onPress}
       testID={`session-template-${template.id}`}
     >
       <View style={s.iconBox}>

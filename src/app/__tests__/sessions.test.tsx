@@ -28,11 +28,17 @@ jest.mock("@expo/vector-icons", () => {
 
 jest.mock("expo-router", () => ({
   useLocalSearchParams: jest.fn(),
+  router: {
+    push: jest.fn(),
+  },
 }));
 
 const mockUseLocalSearchParams = useLocalSearchParams as jest.MockedFunction<
   typeof useLocalSearchParams
 >;
+const { router } = jest.requireMock("expo-router") as {
+  router: { push: jest.Mock };
+};
 
 function renderSessions() {
   return render(
@@ -80,6 +86,18 @@ describe("SessionsScreen", () => {
     expect(screen.queryByText("Full Body Activation")).toBeNull();
   });
 
+  it("opens a template detail from the list", () => {
+    renderSessions();
+    fireEvent.press(
+      screen.getByTestId("session-template-glutes-legs-full-warmup"),
+    );
+
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: "/session-template",
+      params: { id: "glutes-legs-full-warmup" },
+    });
+  });
+
   it("cycles sort modes from the sort button", () => {
     renderSessions();
 
@@ -106,6 +124,6 @@ describe("SessionsScreen", () => {
     fireEvent.press(screen.getByTestId("sessions-sort"));
     expect(
       screen.getAllByTestId(/session-template-/)[0],
-    ).toHaveProp("testID", "session-template-full-body-activation");
+    ).toHaveProp("testID", "session-template-glutes-legs-full-warmup");
   });
 });

@@ -15,6 +15,7 @@ import {
 } from "@expo-google-fonts/ibm-plex-mono";
 import { fonts } from "../constants/theme";
 import { useWorkoutStore } from "../store/workoutStore";
+import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { Ionicons } from "@expo/vector-icons";
 import { ThemeProvider, useTheme } from "../context/ThemeContext";
 import {
@@ -65,6 +66,9 @@ function AppLayout() {
     (state) => state.loadCustomExercises,
   );
   const loadSchedule = useWorkoutStore((state) => state.loadSchedule);
+  const loadTemplateOverrides = useSessionTemplateStore(
+    (state) => state.loadOverrides,
+  );
 
   useEffect(() => {
     if (!fontsLoaded) return;
@@ -75,6 +79,7 @@ function AppLayout() {
       loadCustomExercises();
       loadLibrary();
       loadSchedule();
+      await loadTemplateOverrides();
       await loadSessions();
       await loadActiveSession();
       await loadFinishedForToday();
@@ -223,6 +228,21 @@ function AppLayout() {
         />
         <Tabs.Screen
           name="session"
+          options={{
+            href: null,
+            tabBarStyle: { display: "none" },
+          }}
+        />
+
+        <Tabs.Screen
+          name="session-template"
+          options={{
+            href: null,
+            tabBarStyle: { display: "none" },
+          }}
+        />
+        <Tabs.Screen
+          name="edit-session-template"
           options={{
             href: null,
             tabBarStyle: { display: "none" },

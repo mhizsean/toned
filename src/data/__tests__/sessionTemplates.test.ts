@@ -23,7 +23,7 @@ describe("sessionTemplates", () => {
   });
 
   it("filters by category and saved source", () => {
-    expect(filterSessionTemplates(SESSION_TEMPLATES, "all")).toHaveLength(7);
+    expect(filterSessionTemplates(SESSION_TEMPLATES, "all")).toHaveLength(8);
     expect(
       filterSessionTemplates(SESSION_TEMPLATES, "pre-workout").every(
         (t) => t.category === "pre-workout",
@@ -41,7 +41,9 @@ describe("sessionTemplates", () => {
 
   it("formats duration and exercise count", () => {
     expect(
-      formatSessionTemplateMeta(SESSION_TEMPLATES[0]),
+      formatSessionTemplateMeta(
+        SESSION_TEMPLATES.find((t) => t.id === "full-body-activation")!,
+      ),
     ).toBe("10 min · 5 exercises");
     expect(
       formatSessionTemplateMeta(
@@ -58,7 +60,7 @@ describe("sessionTemplates", () => {
       sortSessionTemplates(SESSION_TEMPLATES, "duration-asc").map(
         (t) => t.durationMin,
       ),
-    ).toEqual([6, 7, 8, 10, 10, 12, 20]);
+    ).toEqual([6, 7, 8, 10, 10, 10, 12, 20]);
 
     expect(
       sortSessionTemplates(SESSION_TEMPLATES, "title-asc")[0]?.title,
