@@ -6,11 +6,13 @@ import {
   ScrollView,
 } from "react-native";
 import { useMemo, useState, useEffect, useRef, useCallback } from "react";
+import { Ionicons } from "@expo/vector-icons";
 import { ColorScheme, fonts } from "../constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { isDayConfigured } from "../data/exerciseTypes";
 import { useWorkoutStore } from "../store/workoutStore";
 import LibraryBrowse from "../components/LibraryBrowse";
+import SavedExercisesSheet from "../components/SavedExercisesSheet";
 import ScheduleWeekNavigator from "../components/ScheduleWeekNavigator";
 import ScheduleDayCard from "../components/ScheduleDayCard";
 import { router, useLocalSearchParams } from "expo-router";
@@ -27,6 +29,8 @@ import {
   getDayWorkoutSummary,
 } from "../utils/sessionHistory";
 
+const COPPER = "#C1653F";
+
 export default function PlanScreen() {
   const { colors } = useTheme();
   const tabBarInset = useTabBarInset();
@@ -34,6 +38,7 @@ export default function PlanScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [tab, setTab] = useState<"schedule" | "library">("schedule");
   const [weekOffset, setWeekOffset] = useState(0);
+  const [showSavedSheet, setShowSavedSheet] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const dayOffsetsRef = useRef<Record<string, number>>({});
   const hasAnchoredTodayRef = useRef(false);
@@ -41,7 +46,9 @@ export default function PlanScreen() {
     weeklySchedule,
     sessions,
     finishedForTodayDate,
+    libraryExercises,
   } = useWorkoutStore();
+  const savedCount = libraryExercises.length;
 
   const weekRef = useMemo(
     () => shiftWeek(new Date(), weekOffset),
@@ -117,6 +124,17 @@ export default function PlanScreen() {
         <Text style={styles.title}>
           {tab === "library" ? "YOUR LIBRARY" : "YOUR PLAN"}
         </Text>
+        {tab === "library" ? (
+          <TouchableOpacity
+            style={styles.savedPill}
+            onPress={() => setShowSavedSheet(true)}
+            activeOpacity={0.85}
+            testID="library-saved-pill"
+          >
+            <Ionicons name="bookmark" size={14} color="#FFFFFF" />
+            <Text style={styles.savedPillText}>Saved · {savedCount}</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       <View style={styles.tabs}>
@@ -194,6 +212,10 @@ export default function PlanScreen() {
         {tab === "library" && <LibraryBrowse />}
       </ScrollView>
 
+      <SavedExercisesSheet
+        visible={showSavedSheet}
+        onClose={() => setShowSavedSheet(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -208,14 +230,33 @@ function createStyles(colors: ColorScheme) {
       paddingHorizontal: 20,
       paddingTop: 0,
       paddingBottom: 12,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
     },
     title: {
+      flexShrink: 1,
       fontFamily: fonts.display,
       fontSize: 28,
       color: colors.text,
       letterSpacing: 2,
       lineHeight: 36,
       includeFontPadding: false,
+    },
+    savedPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: COPPER,
+      borderRadius: 999,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+    },
+    savedPillText: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 13,
+      color: "#FFFFFF",
     },
     tabs: {
       flexDirection: "row",

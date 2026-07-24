@@ -326,6 +326,8 @@ describe("PlanScreen", () => {
     expect(screen.getByText("YOUR LIBRARY")).toBeTruthy();
     expect(screen.getByTestId("library-browse")).toBeTruthy();
     expect(screen.getByTestId("library-search")).toBeTruthy();
+    expect(screen.getByTestId("library-saved-pill")).toBeTruthy();
+    expect(screen.getByText("Saved · 0")).toBeTruthy();
     expect(screen.getByText("Arnold Press")).toBeTruthy();
     expect(screen.getByText("Push-Up")).toBeTruthy();
     expect(screen.getByTestId("library-info-Arnold Press")).toBeTruthy();
@@ -347,8 +349,38 @@ describe("PlanScreen", () => {
     fireEvent.press(screen.getByTestId("library-bookmark-Push-Up"));
 
     expect(useWorkoutStore.getState().libraryExercises).toContain("Push-Up");
+    expect(screen.getByText("Saved · 1")).toBeTruthy();
 
     fireEvent.press(screen.getByTestId("library-bookmark-Push-Up"));
     expect(useWorkoutStore.getState().libraryExercises).not.toContain("Push-Up");
+    expect(screen.getByText("Saved · 0")).toBeTruthy();
+  });
+
+  it("opens the saved exercises sheet from the Saved pill", () => {
+    useWorkoutStore.setState({
+      libraryExercises: ["Push-Up", "Arnold Press"],
+    });
+    renderPlan();
+    fireEvent.press(screen.getByText("LIBRARY"));
+    fireEvent.press(screen.getByTestId("library-saved-pill"));
+
+    expect(screen.getByTestId("saved-exercises-sheet")).toBeTruthy();
+    expect(screen.getByText("YOUR SAVED")).toBeTruthy();
+    expect(screen.getByText("2 exercises saved")).toBeTruthy();
+    expect(screen.getByTestId("saved-row-Push-Up")).toBeTruthy();
+    expect(screen.getByTestId("saved-row-Arnold Press")).toBeTruthy();
+  });
+
+  it("unsaves an exercise from the saved sheet", () => {
+    useWorkoutStore.setState({
+      libraryExercises: ["Push-Up"],
+    });
+    renderPlan();
+    fireEvent.press(screen.getByText("LIBRARY"));
+    fireEvent.press(screen.getByTestId("library-saved-pill"));
+    fireEvent.press(screen.getByTestId("saved-bookmark-Push-Up"));
+
+    expect(useWorkoutStore.getState().libraryExercises).toEqual([]);
+    expect(screen.getByText("NO SAVED EXERCISES")).toBeTruthy();
   });
 });
