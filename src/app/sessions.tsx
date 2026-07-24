@@ -25,6 +25,7 @@ import {
   sortSessionTemplates,
 } from "../data/sessionTemplates";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
+import { pastelForId } from "../utils/pastelColors";
 
 const COPPER = "#C1653F";
 
@@ -169,7 +170,10 @@ function SessionRow({
       onPress={onPress}
       testID={`session-template-${template.id}`}
     >
-      <View style={s.iconBox}>
+      <View
+        style={[s.iconBox, { backgroundColor: pastelForId(template.id) }]}
+        testID={`session-icon-${template.id}`}
+      >
         <Text style={s.emoji}>{template.emoji}</Text>
       </View>
       <View style={s.copy}>
@@ -270,7 +274,6 @@ function createStyles(colors: ColorScheme) {
       width: 44,
       height: 44,
       borderRadius: radius.md,
-      backgroundColor: colors.background,
       alignItems: "center",
       justifyContent: "center",
     },

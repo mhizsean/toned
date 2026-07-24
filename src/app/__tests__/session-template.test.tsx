@@ -105,9 +105,36 @@ describe("SessionTemplateScreen", () => {
     expect(screen.getAllByText("3 × 12").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("starts a workout from the template", async () => {
+  it("opens the start confirmation modal", () => {
     renderDetail();
     fireEvent.press(screen.getByTestId("session-template-start"));
+
+    expect(screen.getByTestId("start-session-modal")).toBeTruthy();
+    expect(screen.getByText("Start this session?")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Glutes & Legs – Full Warmup · 5 exercises · ~10 min",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("Start Session")).toBeTruthy();
+    expect(screen.getByText("15")).toBeTruthy();
+    expect(screen.getByText("~10m")).toBeTruthy();
+  });
+
+  it("cancels start without beginning a workout", () => {
+    renderDetail();
+    fireEvent.press(screen.getByTestId("session-template-start"));
+    fireEvent.press(screen.getByTestId("start-session-cancel"));
+
+    expect(screen.queryByText("Start this session?")).toBeNull();
+    expect(useWorkoutStore.getState().activeSession).toBeNull();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("starts a workout from the template after confirming", async () => {
+    renderDetail();
+    fireEvent.press(screen.getByTestId("session-template-start"));
+    fireEvent.press(screen.getByTestId("start-session-confirm"));
     await flushPromises();
 
     expect(

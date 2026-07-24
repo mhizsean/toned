@@ -5,6 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   Pressable,
+  Platform,
 } from "react-native";
 import { useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
@@ -35,10 +36,18 @@ export default function RemoveTemplateModal({
       onRequestClose={onCancel}
       testID="remove-template-modal"
     >
-      <Pressable style={s.overlay} onPress={onCancel} testID="remove-template-overlay">
+      <Pressable
+        style={s.overlay}
+        onPress={onCancel}
+        testID="remove-template-overlay"
+      >
         <Pressable style={s.card} onPress={(e) => e.stopPropagation()}>
           <View style={s.iconWrap}>
-            <Ionicons name="trash-outline" size={22} color={colors.destructive} />
+            <Ionicons
+              name="trash-outline"
+              size={22}
+              color={colors.destructive}
+            />
           </View>
           <Text style={s.title}>Remove this template?</Text>
           <Text style={s.message}>
@@ -81,18 +90,32 @@ function createStyles(colors: ColorScheme) {
     card: {
       width: "100%",
       maxWidth: 340,
-      backgroundColor: "#1C1C1E",
+      backgroundColor: colors.surface,
       borderRadius: 22,
+      borderWidth: 1,
+      borderColor: colors.border,
       paddingHorizontal: 22,
       paddingTop: 26,
       paddingBottom: 18,
       alignItems: "center",
+      ...Platform.select({
+        ios: {
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 12 },
+          shadowOpacity: 0.18,
+          shadowRadius: 24,
+        },
+        android: {
+          elevation: 8,
+        },
+        default: {},
+      }),
     },
     iconWrap: {
       width: 48,
       height: 48,
       borderRadius: 24,
-      backgroundColor: "rgba(239,68,68,0.16)",
+      backgroundColor: "rgba(239,68,68,0.14)",
       alignItems: "center",
       justifyContent: "center",
       marginBottom: 16,
@@ -136,7 +159,7 @@ function createStyles(colors: ColorScheme) {
       borderRadius: radius.lg,
       paddingVertical: 14,
       alignItems: "center",
-      backgroundColor: "#E8574A",
+      backgroundColor: colors.destructive,
     },
     confirmText: {
       fontFamily: fonts.bodySemi,

@@ -74,6 +74,13 @@ describe("SessionsScreen", () => {
     expect(
       screen.queryByTestId("session-saved-mark-full-body-activation"),
     ).toBeNull();
+    expect(
+      screen.getByTestId("session-icon-full-body-activation").props.style,
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ backgroundColor: expect.any(String) }),
+      ]),
+    );
   });
 
   it("lands on the pre-workout filter from quick start params", () => {

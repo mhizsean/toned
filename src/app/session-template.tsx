@@ -16,6 +16,7 @@ import { useWorkoutStore } from "../store/workoutStore";
 import { WorkoutSet } from "../types";
 import { pluralize } from "../utils/text";
 import RemoveTemplateModal from "../components/RemoveTemplateModal";
+import StartSessionModal from "../components/StartSessionModal";
 import {
   formatSessionTemplateSetReps,
   getSessionTemplateById,
@@ -36,6 +37,7 @@ export default function SessionTemplateScreen() {
   }, [id, overrides, removedIds]);
   const { startSession } = useWorkoutStore();
   const [showRemoveModal, setShowRemoveModal] = useState(false);
+  const [showStartModal, setShowStartModal] = useState(false);
 
   if (!template) {
     return (
@@ -59,7 +61,8 @@ export default function SessionTemplateScreen() {
 
   const isSaved = template.source === "saved";
 
-  const handleStart = async () => {
+  const confirmStart = async () => {
+    setShowStartModal(false);
     const exercises = template.exercises.map((exercise) => ({
       name: exercise.name,
       sets: [] as WorkoutSet[],
@@ -159,7 +162,7 @@ export default function SessionTemplateScreen() {
       <View style={s.footer}>
         <TouchableOpacity
           style={s.startBtn}
-          onPress={() => void handleStart()}
+          onPress={() => setShowStartModal(true)}
           activeOpacity={0.9}
           testID="session-template-start"
         >
@@ -201,6 +204,12 @@ export default function SessionTemplateScreen() {
         </View>
       </View>
 
+      <StartSessionModal
+        visible={showStartModal}
+        template={template}
+        onCancel={() => setShowStartModal(false)}
+        onConfirm={() => void confirmStart()}
+      />
       <RemoveTemplateModal
         visible={showRemoveModal}
         templateTitle={template.title}
