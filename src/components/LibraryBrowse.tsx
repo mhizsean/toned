@@ -3,8 +3,8 @@ import {
   Text,
   StyleSheet,
   TextInput,
-  TouchableOpacity,
-  Alert,
+  Pressable,
+  ScrollView,
 } from "react-native";
 import { useMemo, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
@@ -15,11 +15,15 @@ import {
   getMergedCatalogue,
   groupExercisesAlphabetically,
 } from "../utils/exerciseCatalogue";
-import type { ExerciseInfo } from "../data/exerciseCatalogue";
+import ExerciseInfoSheet from "./ExerciseInfoSheet";
 
 const COPPER = "#C1653F";
 
-export default function LibraryBrowse() {
+type Props = {
+  contentPaddingBottom?: number;
+};
+
+export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
   const libraryExercises = useWorkoutStore((state) => state.libraryExercises);
@@ -27,9 +31,7 @@ export default function LibraryBrowse() {
   const removeFromLibrary = useWorkoutStore((state) => state.removeFromLibrary);
   const customExercises = useWorkoutStore((state) => state.customExercises);
   const [search, setSearch] = useState("");
-
-  // Re-read when customs change so newly added customs appear in browse.
-  void customExercises;
+  const [infoName, setInfoName] = useState<string | null>(null);
 
   const catalogue = useMemo(() => getMergedCatalogue(), [customExercises]);
   const groups = useMemo(
@@ -41,111 +43,139 @@ export default function LibraryBrowse() {
     [libraryExercises],
   );
 
-  const showInfo = (exercise: ExerciseInfo) => {
-    const muscles = exercise.muscles.length
-      ? `Muscles: ${exercise.muscles.join(", ")}`
-      : null;
-    const equipment = exercise.equipment
-      ? `Equipment: ${exercise.equipment}`
-      : null;
-    const tip = exercise.tips[0] ? `Tip: ${exercise.tips[0]}` : null;
-    const body = [muscles, equipment, tip].filter(Boolean).join("\n\n");
-    Alert.alert(exercise.name, body || exercise.category);
-  };
-
   const toggleSaved = (name: string) => {
-    if (savedSet.has(name)) removeFromLibrary(name);
-    else addToLibrary(name);
+    if (savedSet.has(name)) {
+      void removeFromLibrary(name);
+      return;
+    }
+    void addToLibrary(name);
   };
 
   return (
-    <View style={s.wrap} testID="library-browse">
-      <View style={s.searchBox}>
-        <Ionicons name="search" size={18} color={colors.muted} />
-        <TextInput
-          style={s.searchInput}
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search exercises..."
-          placeholderTextColor={colors.muted}
-          autoCorrect={false}
-          autoCapitalize="none"
-          clearButtonMode="while-editing"
-          testID="library-search"
-        />
+    <View style={s.root} testID="library-browse">
+      <View style={s.searchWrap}>
+        <View style={s.searchBox}>
+          <Ionicons
+            name="search"
+            size={18}
+            color={colors.muted}
+            pointerEvents="none"
+          />
+          <TextInput
+            style={s.searchInput}
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search exercises..."
+            placeholderTextColor={colors.muted}
+            autoCorrect={false}
+            autoCapitalize="none"
+            clearButtonMode="while-editing"
+            testID="library-search"
+          />
+        </View>
       </View>
 
-      {groups.length === 0 ? (
-        <View style={s.empty}>
-          <Text style={s.emptyTitle}>NO MATCHES</Text>
-          <Text style={s.emptySub}>Try a different search</Text>
-        </View>
-      ) : (
-        groups.map((group) => (
-          <View key={group.letter} style={s.section}>
-            <Text style={s.letter}>{group.letter}</Text>
-            <View style={s.sectionList}>
-              {group.exercises.map((exercise) => {
-                const saved = savedSet.has(exercise.name);
-                return (
-                  <View
-                    key={exercise.name}
-                    style={s.card}
-                    testID={`library-row-${exercise.name}`}
-                  >
-                    <View style={s.copy}>
-                      <Text style={s.name} numberOfLines={2}>
-                        {exercise.name}
-                      </Text>
-                      <Text style={s.category}>{exercise.category}</Text>
-                    </View>
-                    <View style={s.actions}>
-                      <TouchableOpacity
-                        style={s.iconBtn}
-                        onPress={() => showInfo(exercise)}
-                        hitSlop={8}
-                        accessibilityLabel={`About ${exercise.name}`}
-                        testID={`library-info-${exercise.name}`}
-                      >
-                        <Ionicons
-                          name="information-circle-outline"
-                          size={22}
-                          color={colors.muted}
-                        />
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={s.iconBtn}
-                        onPress={() => toggleSaved(exercise.name)}
-                        hitSlop={8}
-                        accessibilityLabel={
-                          saved
-                            ? `Remove ${exercise.name} from saved`
-                            : `Save ${exercise.name}`
-                        }
-                        testID={`library-bookmark-${exercise.name}`}
-                      >
-                        <Ionicons
-                          name={saved ? "bookmark" : "bookmark-outline"}
-                          size={20}
-                          color={saved ? COPPER : colors.muted}
-                        />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
+      <ScrollView
+        style={s.scroll}
+        contentContainerStyle={[
+          s.scrollContent,
+          { paddingBottom: contentPaddingBottom },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        testID="library-browse-scroll"
+      >
+        {groups.length === 0 ? (
+          <View style={s.empty}>
+            <Text style={s.emptyTitle}>NO MATCHES</Text>
+            <Text style={s.emptySub}>Try a different search</Text>
           </View>
-        ))
-      )}
+        ) : (
+          groups.map((group) => (
+            <View key={group.letter} style={s.section}>
+              <Text style={s.letter}>{group.letter}</Text>
+              <View style={s.sectionList}>
+                {group.exercises.map((exercise) => {
+                  const saved = savedSet.has(exercise.name);
+                  return (
+                    <View
+                      key={exercise.name}
+                      style={s.card}
+                      testID={`library-row-${exercise.name}`}
+                    >
+                      <View style={s.copy}>
+                        <Text style={s.name} numberOfLines={2}>
+                          {exercise.name}
+                        </Text>
+                        <Text style={s.category}>{exercise.category}</Text>
+                      </View>
+                      <View style={s.actions}>
+                        <Pressable
+                          style={({ pressed }) => [
+                            s.iconBtn,
+                            pressed && s.iconBtnPressed,
+                          ]}
+                          onPress={() => setInfoName(exercise.name)}
+                          hitSlop={12}
+                          accessibilityRole="button"
+                          accessibilityLabel={`About ${exercise.name}`}
+                          testID={`library-info-${exercise.name}`}
+                        >
+                          <Ionicons
+                            name="information-circle-outline"
+                            size={22}
+                            color={colors.muted}
+                            pointerEvents="none"
+                          />
+                        </Pressable>
+                        <Pressable
+                          style={({ pressed }) => [
+                            s.iconBtn,
+                            pressed && s.iconBtnPressed,
+                          ]}
+                          onPress={() => toggleSaved(exercise.name)}
+                          hitSlop={12}
+                          accessibilityRole="button"
+                          accessibilityLabel={
+                            saved
+                              ? `Remove ${exercise.name} from saved`
+                              : `Save ${exercise.name}`
+                          }
+                          testID={`library-bookmark-${exercise.name}`}
+                        >
+                          <Ionicons
+                            name={saved ? "bookmark" : "bookmark-outline"}
+                            size={20}
+                            color={saved ? COPPER : colors.muted}
+                            pointerEvents="none"
+                          />
+                        </Pressable>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          ))
+        )}
+      </ScrollView>
+
+      <ExerciseInfoSheet
+        exerciseName={infoName}
+        onClose={() => setInfoName(null)}
+      />
     </View>
   );
 }
 
 function createStyles(colors: ColorScheme) {
   return StyleSheet.create({
-    wrap: {
-      gap: 18,
+    root: {
+      flex: 1,
+    },
+    searchWrap: {
+      paddingHorizontal: spacing.screenPadding,
+      paddingBottom: 12,
     },
     searchBox: {
       flexDirection: "row",
@@ -164,6 +194,13 @@ function createStyles(colors: ColorScheme) {
       fontSize: 15,
       color: colors.text,
       padding: 0,
+    },
+    scroll: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingHorizontal: spacing.screenPadding,
+      gap: 18,
     },
     section: {
       gap: 10,
@@ -208,13 +245,17 @@ function createStyles(colors: ColorScheme) {
     actions: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 4,
+      gap: 2,
     },
     iconBtn: {
-      width: 36,
-      height: 36,
+      width: 40,
+      height: 40,
       alignItems: "center",
       justifyContent: "center",
+      borderRadius: 20,
+    },
+    iconBtnPressed: {
+      backgroundColor: colors.elevated,
     },
     empty: {
       alignItems: "center",

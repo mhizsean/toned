@@ -151,12 +151,14 @@ export default function PlanScreen() {
         ))}
       </View>
 
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={[styles.scroll, { paddingBottom: tabBarInset }]}
-        testID="plan-scroll"
-      >
-        {tab === "schedule" && (
+      {tab === "library" ? (
+        <LibraryBrowse contentPaddingBottom={tabBarInset} />
+      ) : (
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={[styles.scroll, { paddingBottom: tabBarInset }]}
+          testID="plan-scroll"
+        >
           <View>
             <ScheduleWeekNavigator
               label={weekStrip.label}
@@ -207,10 +209,8 @@ export default function PlanScreen() {
               );
             })}
           </View>
-        )}
-
-        {tab === "library" && <LibraryBrowse />}
-      </ScrollView>
+        </ScrollView>
+      )}
 
       <SavedExercisesSheet
         visible={showSavedSheet}

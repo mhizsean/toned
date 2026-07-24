@@ -404,7 +404,7 @@ removeFromLibrary: async (name) => {
   const canonical = toCanonicalName(name);
   const updated = libraryExercises.filter((ex) => ex !== canonical);
   set({ libraryExercises: updated });
-  AsyncStorage.setItem('toned_library', JSON.stringify(updated));
+  await AsyncStorage.setItem('toned_library', JSON.stringify(updated));
 },
 
 loadCustomExercises: async () => {
