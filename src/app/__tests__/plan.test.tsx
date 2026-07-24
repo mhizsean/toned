@@ -369,6 +369,7 @@ describe("PlanScreen", () => {
     expect(screen.getByText("2 exercises saved")).toBeTruthy();
     expect(screen.getByTestId("saved-row-Push-Up")).toBeTruthy();
     expect(screen.getByTestId("saved-row-Arnold Press")).toBeTruthy();
+    expect(screen.getByTestId("saved-add-custom")).toBeTruthy();
   });
 
   it("unsaves an exercise from the saved sheet", () => {
@@ -382,5 +383,15 @@ describe("PlanScreen", () => {
 
     expect(useWorkoutStore.getState().libraryExercises).toEqual([]);
     expect(screen.getByText("NO SAVED EXERCISES")).toBeTruthy();
+  });
+
+  it("opens add custom exercise from the saved sheet", async () => {
+    renderPlan();
+    fireEvent.press(screen.getByText("LIBRARY"));
+    fireEvent.press(screen.getByTestId("library-saved-pill"));
+    fireEvent.press(screen.getByTestId("saved-add-custom"));
+
+    expect(screen.getByText("ADD CUSTOM EXERCISE")).toBeTruthy();
+    expect(screen.getByText("SAVE TO LIBRARY")).toBeTruthy();
   });
 });
