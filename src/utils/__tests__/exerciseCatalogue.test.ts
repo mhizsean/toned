@@ -9,6 +9,7 @@ import {
   getLibraryExercisesForFocuses,
   getRepInputPlaceholder,
   groupCatalogueByCategory,
+  groupExercisesAlphabetically,
   isDuplicateExerciseName,
   isTimedExercise,
   normalizeExerciseNames,
@@ -251,5 +252,49 @@ describe("filterCategoriesBySearch", () => {
 
   it("omits categories with no matches", () => {
     expect(filterCategoriesBySearch(categories, "plank")).toEqual({});
+  });
+});
+
+describe("groupExercisesAlphabetically", () => {
+  const stub = (
+    name: string,
+    category: "Upper Body" | "Core & Posture" = "Upper Body",
+  ) => ({
+    name,
+    category,
+    equipment: "Bodyweight",
+    repLabel: "reps" as const,
+    muscles: [] as string[],
+    steps: [] as string[],
+    tips: [] as string[],
+    mistakes: [] as string[],
+  });
+
+  it("groups and sorts exercises by first letter", () => {
+    const groups = groupExercisesAlphabetically([
+      stub("Push-Up"),
+      stub("Ab Wheel", "Core & Posture"),
+      stub("Arnold Press"),
+      stub("Plank", "Core & Posture"),
+    ]);
+
+    expect(groups.map((group) => group.letter)).toEqual(["A", "P"]);
+    expect(groups[0].exercises.map((ex) => ex.name)).toEqual([
+      "Ab Wheel",
+      "Arnold Press",
+    ]);
+    expect(groups[1].exercises.map((ex) => ex.name)).toEqual([
+      "Plank",
+      "Push-Up",
+    ]);
+  });
+
+  it("filters by search", () => {
+    const groups = groupExercisesAlphabetically(
+      [stub("Push-Up"), stub("Arnold Press")],
+      "push",
+    );
+    expect(groups).toHaveLength(1);
+    expect(groups[0].exercises.map((ex) => ex.name)).toEqual(["Push-Up"]);
   });
 });

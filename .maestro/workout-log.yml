@@ -6,23 +6,17 @@ appId: com.mzsean.Toned
     visible: "TONED"
     timeout: 30000
 
-# Seed exercise library
+# Seed exercise library via bookmark
 - tapOn:
     id: "tab-plan"
 - tapOn: "LIBRARY"
-- scrollUntilVisible:
-    element: "+ ADD EXERCISES"
 - tapOn:
-    text: "+ ADD EXERCISES"
-    waitUntilVisible: true
-- tapOn:
-    text: "Search exercises..."
-    waitUntilVisible: true
+    id: "library-search"
 - inputText: "Hip Thrust"
 - scrollUntilVisible:
     element: "Hip Thrust (Barbell)"
-- tapOn: "Hip Thrust (Barbell)"
-- tapOn: "DONE"
+- tapOn:
+    id: "library-bookmark-Hip Thrust (Barbell)"
 
 # Start workout
 - tapOn:

@@ -52,30 +52,6 @@ jest.mock("../../constants/planning", () => {
   };
 });
 
-jest.mock("../../components/AddExerciseSheet", () => {
-  const React = require("react");
-  const { View, Text, Pressable } = require("react-native");
-  return function MockAddExerciseSheet({
-    visible,
-    onClose,
-  }: {
-    visible: boolean;
-    onClose: () => void;
-  }) {
-    if (!visible) return null;
-    return React.createElement(
-      View,
-      null,
-      React.createElement(Text, null, "AddExerciseSheet"),
-      React.createElement(
-        Pressable,
-        { onPress: onClose },
-        React.createElement(Text, null, "Close sheet"),
-      ),
-    );
-  };
-});
-
 const TEST_SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
@@ -343,74 +319,36 @@ describe("PlanScreen", () => {
     expect(screen.getByText("Recovery · Walk · Stretch")).toBeTruthy();
   });
 
-  it("shows empty library state on the library tab", () => {
+  it("shows the alphabetical library browse on the library tab", () => {
     renderPlan();
-
     fireEvent.press(screen.getByText("LIBRARY"));
 
-    expect(screen.getByText("NO EXERCISES YET")).toBeTruthy();
-    expect(screen.getByText("+ ADD EXERCISES")).toBeTruthy();
+    expect(screen.getByText("YOUR LIBRARY")).toBeTruthy();
+    expect(screen.getByTestId("library-browse")).toBeTruthy();
+    expect(screen.getByTestId("library-search")).toBeTruthy();
+    expect(screen.getByText("Arnold Press")).toBeTruthy();
+    expect(screen.getByText("Push-Up")).toBeTruthy();
+    expect(screen.getByTestId("library-info-Arnold Press")).toBeTruthy();
+    expect(screen.getByTestId("library-bookmark-Arnold Press")).toBeTruthy();
   });
 
-  it("lists library exercises grouped by category", () => {
-    useWorkoutStore.setState({
-      libraryExercises: ["Push-Up", "Jump Rope"],
-    });
-
+  it("filters the catalogue with search", () => {
     renderPlan();
     fireEvent.press(screen.getByText("LIBRARY"));
-
-    expect(screen.getByText("FILTER BY TAG")).toBeTruthy();
-    expect(screen.getByText("Upper Body")).toBeTruthy();
-    expect(screen.getByText("Full Body")).toBeTruthy();
-  });
-
-  it("filters library exercises by tag", () => {
-    useWorkoutStore.setState({
-      libraryExercises: ["Push-Up", "Jump Rope"],
-    });
-
-    renderPlan();
-    fireEvent.press(screen.getByText("LIBRARY"));
-    fireEvent.press(screen.getByText("Cardio"));
-
-    expect(screen.queryByText("Upper Body")).toBeNull();
-    expect(screen.getByText("Full Body")).toBeTruthy();
-  });
-
-  it("expands a library category to show exercises", () => {
-    useWorkoutStore.setState({
-      libraryExercises: ["Push-Up"],
-    });
-
-    renderPlan();
-    fireEvent.press(screen.getByText("LIBRARY"));
-    fireEvent.press(screen.getByText(/1 exercise/));
+    fireEvent.changeText(screen.getByTestId("library-search"), "push-up");
 
     expect(screen.getByText("Push-Up")).toBeTruthy();
-    expect(screen.getByText("▲")).toBeTruthy();
-    expect(screen.getAllByText("Home").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText("Arnold Press")).toBeNull();
   });
 
-  it("opens the add exercise sheet", () => {
-    renderPlan();
-
-    fireEvent.press(screen.getByText("LIBRARY"));
-    fireEvent.press(screen.getByText("+ ADD EXERCISES"));
-
-    expect(screen.getByText("AddExerciseSheet")).toBeTruthy();
-  });
-
-  it("removes an exercise from the library via the remove button", () => {
-    useWorkoutStore.setState({
-      libraryExercises: ["Push-Up"],
-    });
-
+  it("bookmarks an exercise into the saved library list", () => {
     renderPlan();
     fireEvent.press(screen.getByText("LIBRARY"));
-    fireEvent.press(screen.getByText(/1 exercise/));
-    fireEvent.press(screen.getByText("✕"));
+    fireEvent.press(screen.getByTestId("library-bookmark-Push-Up"));
 
-    expect(useWorkoutStore.getState().libraryExercises).toEqual([]);
+    expect(useWorkoutStore.getState().libraryExercises).toContain("Push-Up");
+
+    fireEvent.press(screen.getByTestId("library-bookmark-Push-Up"));
+    expect(useWorkoutStore.getState().libraryExercises).not.toContain("Push-Up");
   });
 });

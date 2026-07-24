@@ -263,6 +263,42 @@ export function filterCategoriesBySearch(
   );
 }
 
+export type AlphabetGroup = {
+  letter: string;
+  exercises: ExerciseInfo[];
+};
+
+/** Group exercises A–Z by first letter, optionally filtered by name search. */
+export function groupExercisesAlphabetically(
+  exercises: ExerciseInfo[],
+  search = "",
+): AlphabetGroup[] {
+  const query = search.trim().toLowerCase();
+  const filtered = query
+    ? exercises.filter((exercise) =>
+        exercise.name.toLowerCase().includes(query),
+      )
+    : exercises;
+
+  const sorted = [...filtered].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+  );
+
+  const groups = new Map<string, ExerciseInfo[]>();
+  for (const exercise of sorted) {
+    const first = exercise.name.trim().charAt(0).toUpperCase();
+    const letter = /^[A-Z]$/.test(first) ? first : "#";
+    const list = groups.get(letter);
+    if (list) list.push(exercise);
+    else groups.set(letter, [exercise]);
+  }
+
+  return Array.from(groups.entries()).map(([letter, items]) => ({
+    letter,
+    exercises: items,
+  }));
+}
+
 export function isTimedExercise(exercise: ExerciseInfo | undefined): boolean {
   return exercise?.repLabel === "seconds";
 }

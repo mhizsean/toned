@@ -9,17 +9,8 @@ import { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import { ColorScheme, fonts } from "../constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { isDayConfigured } from "../data/exerciseTypes";
-import {
-  ExerciseTagId,
-  filterLibraryByTag,
-  findExercise,
-  getActiveLibraryTags,
-  getCatalogueGrouped,
-  getExerciseTagLabel,
-} from "../utils/exerciseCatalogue";
 import { useWorkoutStore } from "../store/workoutStore";
-import AddExerciseSheet from "../components/AddExerciseSheet";
-import RemoveButton from "../components/RemoveButton";
+import LibraryBrowse from "../components/LibraryBrowse";
 import ScheduleWeekNavigator from "../components/ScheduleWeekNavigator";
 import ScheduleDayCard from "../components/ScheduleDayCard";
 import { router, useLocalSearchParams } from "expo-router";
@@ -42,19 +33,14 @@ export default function PlanScreen() {
   const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [tab, setTab] = useState<"schedule" | "library">("schedule");
-  const [expandedCat, setExpandedCat] = useState<string | null>(null);
-  const [libraryTag, setLibraryTag] = useState<ExerciseTagId | null>(null);
-  const [showAddSheet, setShowAddSheet] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
   const dayOffsetsRef = useRef<Record<string, number>>({});
   const hasAnchoredTodayRef = useRef(false);
   const {
-    libraryExercises,
     weeklySchedule,
     sessions,
     finishedForTodayDate,
-    removeFromLibrary,
   } = useWorkoutStore();
 
   const weekRef = useMemo(
@@ -83,23 +69,6 @@ export default function PlanScreen() {
     return map;
   }, [sessions]);
 
-  const availableTags = useMemo(
-    () => getActiveLibraryTags(libraryExercises),
-    [libraryExercises],
-  );
-
-  const filteredLibrary = useMemo(
-    () => filterLibraryByTag(libraryExercises, libraryTag),
-    [libraryExercises, libraryTag],
-  );
-
-  const libByCategory = useMemo(
-    () => getCatalogueGrouped({ names: filteredLibrary }),
-    [filteredLibrary],
-  );
-
-  const hasFilteredResults = Object.keys(libByCategory).length > 0;
-
   const scrollToDayKey = useCallback((dayKey: string) => {
     const y = dayOffsetsRef.current[dayKey];
     if (y == null) return;
@@ -124,12 +93,6 @@ export default function PlanScreen() {
   }, [tabParam]);
 
   useEffect(() => {
-    if (libraryTag && !availableTags.includes(libraryTag)) {
-      setLibraryTag(null);
-    }
-  }, [libraryTag, availableTags]);
-
-  useEffect(() => {
     if (tab !== "schedule") {
       hasAnchoredTodayRef.current = false;
       return;
@@ -151,7 +114,9 @@ export default function PlanScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.header}>
-        <Text style={styles.title}>YOUR PLAN</Text>
+        <Text style={styles.title}>
+          {tab === "library" ? "YOUR LIBRARY" : "YOUR PLAN"}
+        </Text>
       </View>
 
       <View style={styles.tabs}>
@@ -226,151 +191,9 @@ export default function PlanScreen() {
           </View>
         )}
 
-        {tab === "library" && (
-          <View style={styles.libWrap}>
-            {libraryExercises.length === 0 ? (
-              <View style={styles.libEmpty}>
-                <Text style={styles.libEmptyTitle}>NO EXERCISES YET</Text>
-                <Text style={styles.libEmptySub}>
-                  Build your own library to use when logging sessions
-                </Text>
-              </View>
-            ) : (
-              <>
-                {availableTags.length > 0 && (
-                  <View style={styles.tagFilterSection}>
-                    <Text style={styles.tagFilterLabel}>FILTER BY TAG</Text>
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.tagFilterRow}
-                    >
-                      <TouchableOpacity
-                        style={[
-                          styles.tagFilterPill,
-                          !libraryTag && styles.tagFilterPillActive,
-                        ]}
-                        onPress={() => setLibraryTag(null)}
-                      >
-                        <Text
-                          style={[
-                            styles.tagFilterPillText,
-                            !libraryTag && styles.tagFilterPillTextActive,
-                          ]}
-                        >
-                          All
-                        </Text>
-                      </TouchableOpacity>
-                      {availableTags.map((tag) => {
-                        const active = libraryTag === tag;
-                        return (
-                          <TouchableOpacity
-                            key={tag}
-                            style={[
-                              styles.tagFilterPill,
-                              active && styles.tagFilterPillActive,
-                            ]}
-                            onPress={() => setLibraryTag(active ? null : tag)}
-                          >
-                            <Text
-                              style={[
-                                styles.tagFilterPillText,
-                                active && styles.tagFilterPillTextActive,
-                              ]}
-                            >
-                              {getExerciseTagLabel(tag)}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </ScrollView>
-                  </View>
-                )}
-
-                {!hasFilteredResults ? (
-                  <View style={styles.libEmpty}>
-                    <Text style={styles.libEmptyTitle}>NO MATCHES</Text>
-                    <Text style={styles.libEmptySub}>
-                      No exercises in your library match this tag
-                    </Text>
-                  </View>
-                ) : (
-                  Object.entries(libByCategory).map(([cat, exs]) => {
-                    const open = expandedCat === cat;
-                    return (
-                      <View key={cat} style={styles.catCard}>
-                        <TouchableOpacity
-                          onPress={() => setExpandedCat(open ? null : cat)}
-                          style={styles.catHeader}
-                        >
-                          <Text style={styles.catTitle}>{cat}</Text>
-                          <Text style={styles.catCount}>
-                            {open
-                              ? "▲"
-                              : `${exs.length} exercise${exs.length !== 1 ? "s" : ""} ▼`}
-                          </Text>
-                        </TouchableOpacity>
-                        {open && (
-                          <View style={styles.catBody}>
-                            {exs.map((ex) => {
-                              const exercise = findExercise(ex);
-                              const tags = exercise?.tags ?? [];
-                              const isCustom = exercise?.isCustom;
-                              return (
-                                <View key={ex} style={styles.libExRow}>
-                                  <View style={styles.libExInfo}>
-                                    <Text style={styles.libExName}>{ex}</Text>
-                                    {(isCustom || tags.length > 0) && (
-                                      <View style={styles.libExTagRow}>
-                                        {isCustom && (
-                                          <View style={styles.libExTag}>
-                                            <Text style={styles.libExTagText}>
-                                              Custom
-                                            </Text>
-                                          </View>
-                                        )}
-                                        {tags.map((tag) => (
-                                          <View
-                                            key={tag}
-                                            style={styles.libExTag}
-                                          >
-                                            <Text style={styles.libExTagText}>
-                                              {getExerciseTagLabel(tag)}
-                                            </Text>
-                                          </View>
-                                        ))}
-                                      </View>
-                                    )}
-                                  </View>
-                                  <RemoveButton
-                                    onPress={() => removeFromLibrary(ex)}
-                                  />
-                                </View>
-                              );
-                            })}
-                          </View>
-                        )}
-                      </View>
-                    );
-                  })
-                )}
-              </>
-            )}
-
-            <TouchableOpacity
-              style={styles.addExercisesBtn}
-              onPress={() => setShowAddSheet(true)}
-            >
-              <Text style={styles.addExercisesBtnText}>+ ADD EXERCISES</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+        {tab === "library" && <LibraryBrowse />}
       </ScrollView>
 
-      <AddExerciseSheet
-        visible={showAddSheet}
-        onClose={() => setShowAddSheet(false)}
-      />
     </SafeAreaView>
   );
 }
@@ -520,142 +343,6 @@ function createStyles(colors: ColorScheme) {
       fontFamily: fonts.mono,
       fontSize: 12,
       color: colors.amber,
-    },
-    libWrap: {
-      gap: 10,
-      paddingHorizontal: 4,
-    },
-    tagFilterSection: {
-      marginBottom: 4,
-    },
-    tagFilterLabel: {
-      fontFamily: fonts.body,
-      fontSize: 10,
-      color: colors.muted,
-      letterSpacing: 2,
-      marginBottom: 8,
-    },
-    tagFilterRow: {
-      flexDirection: "row",
-      gap: 6,
-      paddingBottom: 4,
-    },
-    tagFilterPill: {
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 20,
-      paddingHorizontal: 12,
-      paddingVertical: 7,
-    },
-    tagFilterPillActive: {
-      backgroundColor: colors.amber + "22",
-      borderColor: colors.amber + "66",
-    },
-    tagFilterPillText: {
-      fontFamily: fonts.body,
-      fontSize: 12,
-      color: colors.muted,
-    },
-    tagFilterPillTextActive: {
-      color: colors.amber,
-    },
-    catCard: {
-      backgroundColor: colors.surface,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: colors.border,
-      overflow: "hidden",
-    },
-    catHeader: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      padding: 16,
-    },
-    catTitle: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 14,
-      color: colors.text,
-    },
-    catCount: {
-      fontFamily: fonts.body,
-      fontSize: 11,
-      color: colors.muted,
-    },
-    catBody: {
-      borderTopWidth: 1,
-      borderColor: colors.border,
-    },
-    libExRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      borderBottomWidth: 1,
-      borderColor: colors.border,
-      gap: 12,
-    },
-    libExInfo: {
-      flex: 1,
-      gap: 6,
-    },
-    libExName: {
-      fontFamily: fonts.body,
-      fontSize: 14,
-      color: colors.text,
-    },
-    libExTagRow: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 4,
-    },
-    libExTag: {
-      backgroundColor: colors.background,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 20,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-    },
-    libExTagText: {
-      fontFamily: fonts.body,
-      fontSize: 9,
-      color: colors.muted,
-    },
-    libEmpty: {
-      alignItems: "center",
-      paddingVertical: 40,
-      paddingHorizontal: 20,
-    },
-    libEmptyTitle: {
-      fontFamily: fonts.display,
-      fontSize: 24,
-      color: colors.border,
-      letterSpacing: 2,
-      marginBottom: 8,
-    },
-    libEmptySub: {
-      fontFamily: fonts.body,
-      fontSize: 13,
-      color: colors.muted,
-      textAlign: "center",
-      lineHeight: 20,
-    },
-    addExercisesBtn: {
-      borderWidth: 1,
-      borderColor: colors.amber + "66",
-      borderRadius: 8,
-      padding: 14,
-      alignItems: "center",
-      marginTop: 8,
-    },
-    addExercisesBtnText: {
-      fontFamily: fonts.display,
-      fontSize: 16,
-      color: colors.amber,
-      letterSpacing: 1,
     },
   });
 }

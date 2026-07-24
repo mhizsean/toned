@@ -11,21 +11,22 @@ appId: com.mzsean.Toned
 - assertVisible: "YOUR PLAN"
 
 - tapOn: "LIBRARY"
-- assertVisible: "NO EXERCISES YET"
+- assertVisible: "YOUR LIBRARY"
+- assertVisible:
+    id: "library-search"
 
-- scrollUntilVisible:
-    element: "+ ADD EXERCISES"
 - tapOn:
-    text: "+ ADD EXERCISES"
-    waitUntilVisible: true
-- tapOn:
-    text: "Search exercises..."
-    waitUntilVisible: true
-- inputText: "Hip Thrust"
-- scrollUntilVisible:
-    element: "Hip Thrust (Barbell)"
-- tapOn: "Hip Thrust (Barbell)"
-- tapOn: "DONE"
-
-- assertNotVisible: "NO EXERCISES YET"
+    id: "library-search"
+- inputText: "Arnold Press"
+- assertVisible: "Arnold Press"
 - assertVisible: "Upper Body"
+- tapOn:
+    id: "library-bookmark-Arnold Press"
+
+- tapOn:
+    id: "library-search"
+- eraseText
+- inputText: "Push-Up"
+- assertVisible: "Push-Up"
+- tapOn:
+    id: "library-bookmark-Push-Up"
