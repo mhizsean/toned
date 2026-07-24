@@ -71,14 +71,14 @@ export default function ScheduleDayCard({
       style={[
         s.card,
         isDone && s.cardDone,
-        showToday && s.cardToday,
+        showToday && !isUnplanned && s.cardToday,
         isUnplanned && s.cardUnplanned,
       ]}
       onPress={onPress}
       activeOpacity={0.8}
       testID={`schedule-day-card-${day}`}
     >
-      {showToday ? (
+      {showToday && !isUnplanned ? (
         <View style={s.insetHighlight} pointerEvents="none" />
       ) : null}
 
