@@ -4,7 +4,7 @@ export const TONED_ABOUT =
 export const HOW_TO_USE_STEPS = [
   {
     title: "Build your library",
-    body: "Open Plan → Library and add exercises you actually train. You can browse the built-in catalogue or add custom moves.",
+    body: "Open Plan → Library to browse the full catalogue. Bookmark the exercises you train, or open Saved to add custom moves.",
   },
   {
     title: "Set up your week",
