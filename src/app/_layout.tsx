@@ -264,6 +264,20 @@ function AppLayout() {
             tabBarStyle: { display: "none" },
           }}
         />
+        <Tabs.Screen
+          name="about"
+          options={{
+            href: null,
+            tabBarStyle: { display: "none" },
+          }}
+        />
+        <Tabs.Screen
+          name="privacy"
+          options={{
+            href: null,
+            tabBarStyle: { display: "none" },
+          }}
+        />
 
         <Tabs.Screen
           name="settings"
