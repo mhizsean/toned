@@ -15,12 +15,27 @@ import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { confirmDestructive } from "../../utils/alerts";
 
-jest.mock("expo-router", () => ({
-  router: {
-    navigate: jest.fn(),
-  },
-  useLocalSearchParams: jest.fn(),
-}));
+jest.mock("expo-router", () => {
+  const React = require("react");
+  return {
+    router: {
+      navigate: jest.fn(),
+    },
+    useLocalSearchParams: jest.fn(),
+    useFocusEffect: (callback: () => void) => {
+      React.useEffect(() => callback(), [callback]);
+    },
+  };
+});
+
+jest.mock("@expo/vector-icons", () => {
+  const React = require("react");
+  const { Text } = require("react-native");
+  return {
+    Ionicons: ({ name }: { name: string }) =>
+      React.createElement(Text, null, `icon:${name}`),
+  };
+});
 
 jest.mock("../../utils/alerts", () => ({
   confirmDestructive: jest.fn(),
@@ -66,6 +81,41 @@ jest.mock("../../hooks/useExerciseInfoSheet", () => ({
   }),
 }));
 
+jest.mock("../../components/TemplateExercisePicker", () => {
+  const React = require("react");
+  const { Pressable, Text } = require("react-native");
+  return function MockTemplateExercisePicker({
+    visible,
+    onClose,
+    onAddSelected,
+    exercisePool,
+  }: {
+    visible: boolean;
+    onClose: () => void;
+    onAddSelected: (names: string[]) => void;
+    exercisePool?: string[];
+  }) {
+    if (!visible) return null;
+    return React.createElement(
+      Pressable,
+      {
+        testID: "mock-exercise-picker",
+        onPress: () => {
+          onAddSelected(["Push-Up"]);
+          onClose();
+        },
+      },
+      React.createElement(
+        Text,
+        null,
+        exercisePool == null
+          ? "Using full catalogue"
+          : `Using library pool (${exercisePool.length})`,
+      ),
+    );
+  };
+});
+
 const mockUseLocalSearchParams = useLocalSearchParams as jest.MockedFunction<
   typeof useLocalSearchParams
 >;
@@ -95,6 +145,10 @@ function resetStore() {
   });
 }
 
+function enterSetup() {
+  fireEvent.press(screen.getByTestId("day-setup-setup"));
+}
+
 describe("DaySetupScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -112,7 +166,18 @@ describe("DaySetupScreen", () => {
     expect(screen.queryByText("WED")).toBeNull();
   });
 
-  it("renders an existing day in view mode", () => {
+  it("renders an empty day with setup CTA and no edit", () => {
+    renderDaySetup();
+
+    expect(screen.getByTestId("day-setup-empty")).toBeTruthy();
+    expect(screen.getByText("No plan set for this day")).toBeTruthy();
+    expect(screen.getByTestId("day-setup-setup")).toBeTruthy();
+    expect(screen.queryByTestId("day-setup-edit")).toBeNull();
+    expect(screen.queryByTestId("day-setup-save")).toBeNull();
+    expect(screen.queryByTestId("day-setup-add-exercise")).toBeNull();
+  });
+
+  it("renders an existing day in view mode with edit", () => {
     useWorkoutStore.setState({
       weeklySchedule: {
         Wed: {
@@ -126,9 +191,41 @@ describe("DaySetupScreen", () => {
     renderDaySetup();
 
     expect(screen.getByText("WED")).toBeTruthy();
-    expect(screen.getByText("EDIT")).toBeTruthy();
+    expect(screen.getByTestId("day-setup-edit")).toBeTruthy();
+    expect(screen.queryByTestId("day-setup-save")).toBeNull();
+    expect(screen.queryByTestId("day-setup-setup")).toBeNull();
     expect(screen.getByText("Push-Up")).toBeTruthy();
     expect(screen.getByText("💪 Upper Body")).toBeTruthy();
+  });
+
+  it("enters edit mode from set up this day with save disabled until changes", () => {
+    renderDaySetup();
+    enterSetup();
+
+    expect(screen.getByTestId("day-setup-save")).toBeTruthy();
+    expect(screen.getByTestId("day-setup-save")).toBeDisabled();
+    expect(screen.queryByTestId("day-setup-empty")).toBeNull();
+    expect(screen.queryByTestId("day-setup-edit")).toBeNull();
+    expect(screen.getByText("Select focus areas...")).toBeTruthy();
+  });
+
+  it("enters edit mode from an existing day", () => {
+    useWorkoutStore.setState({
+      weeklySchedule: {
+        Wed: {
+          type: "gym",
+          focuses: ["Upper Body"],
+          exercises: [{ name: "Push-Up" }],
+        },
+      },
+    });
+
+    renderDaySetup();
+    fireEvent.press(screen.getByTestId("day-setup-edit"));
+
+    expect(screen.getByTestId("day-setup-save")).toBeTruthy();
+    expect(screen.getByTestId("day-setup-save")).toBeDisabled();
+    expect(screen.getByTestId("day-setup-add-exercise")).toBeTruthy();
   });
 
   it("hydrates the form when schedule data arrives", () => {
@@ -175,23 +272,11 @@ describe("DaySetupScreen", () => {
     });
 
     renderDaySetup();
-    fireEvent.press(screen.getByText("EDIT"));
+    fireEvent.press(screen.getByTestId("day-setup-edit"));
     fireEvent.press(screen.getByText("✕"));
 
     await act(async () => {
-      fireEvent.press(screen.getByText("SAVE"));
-    });
-
-    expect(useWorkoutStore.getState().weeklySchedule.Wed).toBeUndefined();
-    expect(router.navigate).toHaveBeenCalledWith("/plan");
-    expect(Alert.alert).not.toHaveBeenCalled();
-  });
-
-  it("returns to plan without creating a schedule when saving a new day with no focus", async () => {
-    renderDaySetup();
-
-    await act(async () => {
-      fireEvent.press(screen.getByText("SAVE"));
+      fireEvent.press(screen.getByTestId("day-setup-save"));
     });
 
     expect(useWorkoutStore.getState().weeklySchedule.Wed).toBeUndefined();
@@ -201,11 +286,12 @@ describe("DaySetupScreen", () => {
 
   it("saves a configured gym day and returns to plan", async () => {
     renderDaySetup();
+    enterSetup();
 
     fireEvent.press(screen.getByText("Select focus areas..."));
     fireEvent.press(screen.getByText("💪 Upper Body"));
     await act(async () => {
-      fireEvent.press(screen.getByText("SAVE"));
+      fireEvent.press(screen.getByTestId("day-setup-save"));
     });
 
     expect(useWorkoutStore.getState().weeklySchedule.Wed).toEqual({
@@ -216,13 +302,15 @@ describe("DaySetupScreen", () => {
     expect(router.navigate).toHaveBeenCalledWith("/plan");
   });
 
-  it("shows rest day content when rest is selected", () => {
+  it("shows rest day content when rest is selected in edit mode", () => {
     renderDaySetup();
+    enterSetup();
 
-    fireEvent.press(screen.getByText("😴 Rest"));
+    fireEvent.press(screen.getByText("Rest"));
 
     expect(screen.getByText("REST DAY")).toBeTruthy();
     expect(screen.queryByText("FOCUS · SELECT ONE OR MORE")).toBeNull();
+    expect(screen.queryByTestId("day-setup-add-exercise")).toBeNull();
   });
 
   it("navigates back to plan when there are no unsaved changes", () => {
@@ -245,6 +333,7 @@ describe("DaySetupScreen", () => {
 
   it("prompts before leaving with unsaved changes", () => {
     renderDaySetup();
+    enterSetup();
 
     fireEvent.press(screen.getByText("Select focus areas..."));
     fireEvent.press(screen.getByText("💪 Upper Body"));
@@ -258,92 +347,92 @@ describe("DaySetupScreen", () => {
     );
   });
 
-  it("only shows add exercise when a focus is selected in edit mode", () => {
+  it("only shows add exercise footer when a focus is selected in edit mode", () => {
     renderDaySetup();
+    enterSetup();
 
     expect(screen.queryByText("EXERCISES")).toBeNull();
-    expect(screen.queryByText("+ ADD EXERCISE")).toBeNull();
+    expect(screen.queryByTestId("day-setup-add-exercise")).toBeNull();
 
     fireEvent.press(screen.getByText("Select focus areas..."));
     fireEvent.press(screen.getByText("💪 Upper Body"));
 
     expect(screen.getByText("EXERCISES")).toBeTruthy();
-    expect(screen.getByText("+ ADD EXERCISE")).toBeTruthy();
+    expect(screen.getByTestId("day-setup-add-exercise")).toBeTruthy();
   });
 
-  it("keeps the exercise picker open after adding an exercise", () => {
+  it("clears discarded edits when leaving day setup", () => {
+    const confirm = confirmDestructive as jest.MockedFunction<
+      typeof confirmDestructive
+    >;
+    confirm.mockImplementation(({ onConfirm }) => {
+      onConfirm();
+    });
+
+    renderDaySetup();
+    enterSetup();
+    fireEvent.press(screen.getByText("Select focus areas..."));
+    fireEvent.press(screen.getByText("💪 Upper Body"));
+    fireEvent.press(screen.getByText("DONE"));
+
+    expect(screen.getByText("EXERCISES")).toBeTruthy();
+    expect(screen.queryByTestId("day-setup-empty")).toBeNull();
+
+    fireEvent.press(screen.getByText("← BACK"));
+
+    expect(router.navigate).toHaveBeenCalledWith("/plan");
+    expect(screen.getByTestId("day-setup-empty")).toBeTruthy();
+    expect(screen.queryByText("EXERCISES")).toBeNull();
+    expect(screen.queryByTestId("day-setup-save")).toBeNull();
+  });
+
+  it("opens the template exercise picker and adds selected exercises", () => {
     useWorkoutStore.setState({
       libraryExercises: ["Push-Up", "Bench Press (Barbell)"],
     });
 
     renderDaySetup();
+    enterSetup();
 
     fireEvent.press(screen.getByText("Select focus areas..."));
     fireEvent.press(screen.getByText("💪 Upper Body"));
     fireEvent.press(screen.getByText("DONE"));
-    fireEvent.press(screen.getByText("+ ADD EXERCISE"));
-    fireEvent.press(screen.getByText("Push-Up"));
+    fireEvent.press(screen.getByTestId("day-setup-add-exercise"));
+    fireEvent.press(screen.getByTestId("mock-exercise-picker"));
 
     expect(screen.getByText("Push-Up")).toBeTruthy();
-    expect(screen.getByLabelText("Done adding exercises")).toBeTruthy();
-    expect(screen.getByText("Bench Press (Barbell)")).toBeTruthy();
+    expect(screen.queryByTestId("mock-exercise-picker")).toBeNull();
   });
 
-  it("shows a scroll hint when the exercise list is long", () => {
+  it("falls back to the full catalogue when the library is empty", () => {
     useWorkoutStore.setState({
-      libraryExercises: [
-        "Push-Up",
-        "Bench Press (Barbell)",
-        "Incline Bench Press (Barbell)",
-        "Cable Chest Fly",
-        "Chest Fly (Dumbbell)",
-        "Overhead Press (Barbell)",
-      ],
+      libraryExercises: [],
     });
 
     renderDaySetup();
+    enterSetup();
+
     fireEvent.press(screen.getByText("Select focus areas..."));
     fireEvent.press(screen.getByText("💪 Upper Body"));
     fireEvent.press(screen.getByText("DONE"));
-    fireEvent.press(screen.getByText("+ ADD EXERCISE"));
+    fireEvent.press(screen.getByTestId("day-setup-add-exercise"));
 
-    fireEvent.scroll(screen.getByTestId("exercise-picker-list"), {
-      nativeEvent: {
-        contentOffset: { y: 0 },
-        contentSize: { height: 480, width: 300 },
-        layoutMeasurement: { height: 280, width: 300 },
-      },
-    });
-
-    expect(screen.getByText("Scroll for more exercises ↓")).toBeTruthy();
+    expect(screen.getByText("Using full catalogue")).toBeTruthy();
   });
 
-  it("hides the scroll hint when the exercise list is scrolled to the end", () => {
+  it("uses the saved library pool when exercises exist", () => {
     useWorkoutStore.setState({
-      libraryExercises: [
-        "Push-Up",
-        "Bench Press (Barbell)",
-        "Incline Bench Press (Barbell)",
-        "Cable Chest Fly",
-        "Chest Fly (Dumbbell)",
-        "Overhead Press (Barbell)",
-      ],
+      libraryExercises: ["Push-Up", "Bench Press (Barbell)"],
     });
 
     renderDaySetup();
+    enterSetup();
+
     fireEvent.press(screen.getByText("Select focus areas..."));
     fireEvent.press(screen.getByText("💪 Upper Body"));
     fireEvent.press(screen.getByText("DONE"));
-    fireEvent.press(screen.getByText("+ ADD EXERCISE"));
+    fireEvent.press(screen.getByTestId("day-setup-add-exercise"));
 
-    fireEvent.scroll(screen.getByTestId("exercise-picker-list"), {
-      nativeEvent: {
-        contentOffset: { y: 200 },
-        contentSize: { height: 480, width: 300 },
-        layoutMeasurement: { height: 280, width: 300 },
-      },
-    });
-
-    expect(screen.queryByText("Scroll for more exercises ↓")).toBeNull();
+    expect(screen.getByText(/Using library pool/)).toBeTruthy();
   });
 });

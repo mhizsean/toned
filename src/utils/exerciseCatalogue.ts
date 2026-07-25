@@ -177,13 +177,15 @@ export function getLibraryExercisesForFocuses(
   if (focuses.length === 0) return [];
 
   const librarySet = new Set(libraryNames);
+  const includeAll = focuses.includes("Full Body");
+
   return libraryNames
     .map((name) => findExercise(name))
     .filter(
       (exercise): exercise is ExerciseInfo =>
         !!exercise &&
         librarySet.has(exercise.name) &&
-        focuses.includes(exercise.category),
+        (includeAll || focuses.includes(exercise.category)),
     );
 }
 

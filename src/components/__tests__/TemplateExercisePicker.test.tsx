@@ -49,6 +49,7 @@ function renderPicker(
                 "Push-Up",
               ]
             }
+            categoryFilters={props.categoryFilters}
           />
         </ThemeProvider>
       </SafeAreaProvider>,
@@ -109,5 +110,37 @@ describe("TemplateExercisePicker", () => {
 
     expect(screen.getByText("Glute Bridge (Bodyweight)")).toBeTruthy();
     expect(screen.queryByText("Push-Up")).toBeNull();
+  });
+
+  it("uses focus categories as chips instead of muscle filters", () => {
+    renderPicker({
+      categoryFilters: ["Upper Body", "Core & Posture"],
+      exercisePool: ["Push-Up", "Plank", "Hip Thrust (Smith Machine)"],
+    });
+
+    expect(screen.getByText("All")).toBeTruthy();
+    expect(screen.getByText("Upper Body")).toBeTruthy();
+    expect(screen.queryByText("Glutes")).toBeNull();
+    expect(screen.getByText("Push-Up")).toBeTruthy();
+    expect(screen.getByText("Plank")).toBeTruthy();
+    expect(screen.queryByText("Hip Thrust (Smith Machine)")).toBeNull();
+
+    fireEvent.press(screen.getByTestId("template-exercise-filter-upper body"));
+
+    expect(screen.getByText("Push-Up")).toBeTruthy();
+    expect(screen.queryByText("Plank")).toBeNull();
+  });
+
+  it("falls back to muscle filters when Full Body is selected", () => {
+    renderPicker({
+      categoryFilters: ["Full Body"],
+      exercisePool: ["Push-Up", "Hip Thrust (Smith Machine)"],
+    });
+
+    expect(screen.getByText("All")).toBeTruthy();
+    expect(screen.getByText("Glutes")).toBeTruthy();
+    expect(screen.queryByText("Full Body")).toBeNull();
+    expect(screen.getByText("Push-Up")).toBeTruthy();
+    expect(screen.getByText("Hip Thrust (Smith Machine)")).toBeTruthy();
   });
 });

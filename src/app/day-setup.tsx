@@ -5,12 +5,12 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
-  NativeSyntheticEvent,
-  NativeScrollEvent,
+  Platform,
 } from "react-native";
-import { useState, useEffect, useMemo, useRef } from "react";
-import { router, useLocalSearchParams } from "expo-router";
-import { fonts, ColorScheme } from "../constants/theme";
+import { useState, useEffect, useMemo, useCallback } from "react";
+import { router, useLocalSearchParams, useFocusEffect } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { DayType, PlannedScheduleExercise } from "../types";
 import {
@@ -28,6 +28,7 @@ import {
 import ExerciseInfoButton from "../components/ExerciseInfoButton";
 import RemoveButton from "../components/RemoveButton";
 import ExerciseInfoSheet from "../components/ExerciseInfoSheet";
+import TemplateExercisePicker from "../components/TemplateExercisePicker";
 import { useExerciseInfoSheet } from "../hooks/useExerciseInfoSheet";
 import { confirmDestructive } from "../utils/alerts";
 import {
@@ -35,16 +36,15 @@ import {
   getLibraryExercisesForFocuses,
 } from "../utils/exerciseCatalogue";
 
-const DAY_TYPES: { label: string; value: DayType }[] = [
-  { label: "🏋🏽 Gym", value: "gym" },
-  { label: "🏠 Home", value: "home" },
-  { label: "😴 Rest", value: "rest" },
+const DAY_TYPES: { emoji: string; label: string; value: DayType }[] = [
+  { emoji: "🏋️", label: "Gym", value: "gym" },
+  { emoji: "🏠", label: "Home", value: "home" },
+  { emoji: "😴", label: "Rest", value: "rest" },
 ];
 
 export default function DaySetupScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const bottomPadding = Math.max(insets.bottom, 12) + 20;
   const s = useMemo(() => createStyles(colors), [colors]);
   const { day } = useLocalSearchParams<{ day: string }>();
   const { libraryExercises, weeklySchedule, saveDaySchedule, scheduleLoaded } =
@@ -52,8 +52,9 @@ export default function DaySetupScreen() {
   const { exerciseName, openInfo, closeInfo } = useExerciseInfoSheet();
 
   const existing = weeklySchedule[day];
+  const hasPlan = Boolean(existing);
 
-  const [isEditing, setIsEditing] = useState(!existing);
+  const [isEditing, setIsEditing] = useState(false);
   const [type, setType] = useState<DayType>(existing?.type || "gym");
   const [focuses, setFocuses] = useState<ExerciseCategory[]>(
     getScheduleFocuses(existing),
@@ -64,25 +65,6 @@ export default function DaySetupScreen() {
   );
   const [showExPicker, setShowExPicker] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [exPickerScrollHint, setExPickerScrollHint] = useState({
-    canScroll: false,
-    atBottom: false,
-  });
-  const exPickerListHeightRef = useRef(0);
-  const exPickerContentHeightRef = useRef(0);
-  const exPickerScrollOffsetRef = useRef(0);
-
-  const syncExPickerScrollHint = () => {
-    const listHeight = exPickerListHeightRef.current;
-    const contentHeight = exPickerContentHeightRef.current;
-    const offsetY = exPickerScrollOffsetRef.current;
-
-    if (listHeight === 0 || contentHeight === 0) return;
-
-    const canScroll = contentHeight > listHeight + 1;
-    const atBottom = offsetY + listHeight >= contentHeight - 8;
-    setExPickerScrollHint({ canScroll, atBottom: !canScroll || atBottom });
-  };
 
   const [originalType, setOriginalType] = useState<DayType>(
     existing?.type || "gym",
@@ -94,19 +76,17 @@ export default function DaySetupScreen() {
     PlannedScheduleExercise[]
   >(existing?.exercises || []);
 
-  const filteredExercises = useMemo(
-    () => getLibraryExercisesForFocuses(libraryExercises, focuses),
-    [focuses, libraryExercises],
-  );
-  const addedExerciseNames = useMemo(
-    () => new Set(exercises.map((ex) => ex.name)),
-    [exercises],
-  );
+  const focusExercisePool = useMemo(() => {
+    if (libraryExercises.length === 0) return undefined;
+    return getLibraryExercisesForFocuses(libraryExercises, focuses).map(
+      (exercise) => exercise.name,
+    );
+  }, [focuses, libraryExercises]);
 
-  useEffect(() => {
-    if (!scheduleLoaded) return;
-    const e = weeklySchedule[day];
-    setIsEditing(!e);
+  const hydrateFromStore = useCallback(() => {
+    if (!useWorkoutStore.getState().scheduleLoaded) return;
+    const e = useWorkoutStore.getState().weeklySchedule[day];
+    setIsEditing(false);
     setType(e?.type || "gym");
     setFocuses(getScheduleFocuses(e));
     setExercises(e?.exercises || []);
@@ -115,7 +95,19 @@ export default function DaySetupScreen() {
     setOriginalExercises(e?.exercises || []);
     setShowFocusPicker(false);
     setShowExPicker(false);
-  }, [day, scheduleLoaded]);
+  }, [day]);
+
+  useFocusEffect(
+    useCallback(() => {
+      hydrateFromStore();
+    }, [hydrateFromStore]),
+  );
+
+  // Keep form in sync if schedule finishes loading after first focus.
+  useEffect(() => {
+    if (!scheduleLoaded) return;
+    hydrateFromStore();
+  }, [scheduleLoaded, hydrateFromStore]);
 
   const hasChanges =
     type !== originalType ||
@@ -123,38 +115,10 @@ export default function DaySetupScreen() {
       JSON.stringify([...originalFocuses].sort()) ||
     JSON.stringify(exercises) !== JSON.stringify(originalExercises);
 
+  const saveDisabled = isSaving || !hasChanges;
   const isRest = type === "rest";
-  const canAddExercises = isEditing && focuses.length > 0;
-
-  useEffect(() => {
-    if (!showExPicker) {
-      exPickerListHeightRef.current = 0;
-      exPickerContentHeightRef.current = 0;
-      exPickerScrollOffsetRef.current = 0;
-      setExPickerScrollHint({ canScroll: false, atBottom: false });
-    }
-  }, [showExPicker, filteredExercises]);
-
-  const handleExPickerScroll = (
-    event: NativeSyntheticEvent<NativeScrollEvent>,
-  ) => {
-    const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
-    exPickerListHeightRef.current = layoutMeasurement.height;
-    exPickerContentHeightRef.current = contentSize.height;
-    exPickerScrollOffsetRef.current = contentOffset.y;
-    syncExPickerScrollHint();
-  };
-
-  const handleExPickerContentSizeChange = (_w: number, contentHeight: number) => {
-    exPickerContentHeightRef.current = contentHeight;
-    exPickerScrollOffsetRef.current = 0;
-    syncExPickerScrollHint();
-  };
-
-  const handleExPickerLayout = (height: number) => {
-    exPickerListHeightRef.current = height;
-    syncExPickerScrollHint();
-  };
+  const showEmptyState = !hasPlan && !isEditing;
+  const showAddFooter = isEditing && !isRest && focuses.length > 0;
 
   const applyFocusChange = (nextFocuses: ExerciseCategory[]) => {
     setFocuses(nextFocuses);
@@ -162,17 +126,29 @@ export default function DaySetupScreen() {
     if (nextFocuses.length === 0) setShowExPicker(false);
   };
 
-  const addExercise = (name: string) => {
-    if (exercises.find((e) => e.name === name)) return;
-    setExercises((prev) => [...prev, { name }]);
+  const addExercises = (names: string[]) => {
+    setExercises((current) => {
+      const existingNames = new Set(current.map((exercise) => exercise.name));
+      const next = [...current];
+      for (const name of names) {
+        if (existingNames.has(name)) continue;
+        next.push({ name });
+        existingNames.add(name);
+      }
+      return next;
+    });
   };
 
   const removeExercise = (index: number) => {
     setExercises((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const enterEdit = () => {
+    setIsEditing(true);
+  };
+
   const handleSave = async () => {
-    if (isSaving || !scheduleLoaded) return;
+    if (saveDisabled || !scheduleLoaded) return;
 
     setIsSaving(true);
     try {
@@ -195,13 +171,15 @@ export default function DaySetupScreen() {
       setIsEditing(false);
       router.navigate("/plan");
     } catch {
-      Alert.alert(
-        "Save Failed",
-        "Could not save this day. Please try again.",
-      );
+      Alert.alert("Save Failed", "Could not save this day. Please try again.");
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const leaveToPlan = () => {
+    hydrateFromStore();
+    router.navigate("/plan");
   };
 
   const handleBack = () => {
@@ -211,10 +189,10 @@ export default function DaySetupScreen() {
         message: "You have unsaved changes. Are you sure you want to go back?",
         confirmLabel: "Discard",
         cancelLabel: "Stay",
-        onConfirm: () => router.navigate("/plan"),
+        onConfirm: leaveToPlan,
       });
     } else {
-      router.navigate("/plan");
+      leaveToPlan();
     }
   };
 
@@ -230,42 +208,49 @@ export default function DaySetupScreen() {
 
   return (
     <SafeAreaView style={s.safe} edges={["top"]}>
-        <View style={s.header}>
-          <TouchableOpacity onPress={handleBack}>
-            <Text style={s.back}>← BACK</Text>
-          </TouchableOpacity>
-          <Text style={s.title}>{day.toUpperCase()}</Text>
-
+      <View style={s.header}>
+        <TouchableOpacity
+          onPress={handleBack}
+          style={s.headerSide}
+          accessibilityLabel="Go back"
+        >
+          <Text style={s.back}>← BACK</Text>
+        </TouchableOpacity>
+        <Text style={s.title}>{day.toUpperCase()}</Text>
+        <View style={[s.headerSide, s.headerSideRight]}>
           {isEditing ? (
             <TouchableOpacity
-              onPress={handleSave}
-              disabled={isSaving || (!!existing && !hasChanges)}
+              style={[s.savePill, saveDisabled && s.savePillDisabled]}
+              onPress={() => void handleSave()}
+              disabled={saveDisabled}
+              testID="day-setup-save"
             >
               <Text
-                style={[
-                  s.save,
-                  (isSaving || (!!existing && !hasChanges)) && s.saveDisabled,
-                ]}
+                style={[s.savePillText, saveDisabled && s.savePillTextDisabled]}
               >
                 {isSaving ? "SAVING…" : "SAVE"}
               </Text>
             </TouchableOpacity>
-          ) : (
-            <TouchableOpacity onPress={() => setIsEditing(true)}>
+          ) : hasPlan ? (
+            <TouchableOpacity onPress={enterEdit} testID="day-setup-edit">
               <Text style={s.edit}>EDIT</Text>
             </TouchableOpacity>
-          )}
+          ) : null}
         </View>
+      </View>
 
-        <ScrollView
-          contentContainerStyle={[s.scroll, { paddingBottom: bottomPadding }]}
-        >
-          <Text style={s.sectionLabel}>DAY TYPE</Text>
-          <View style={s.typeRow}>
-            {DAY_TYPES.map((t) => (
+      <ScrollView
+        contentContainerStyle={s.scroll}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={s.sectionLabel}>DAY TYPE</Text>
+        <View style={s.typeRow}>
+          {DAY_TYPES.map((t) => {
+            const active = !showEmptyState && type === t.value;
+            return (
               <TouchableOpacity
                 key={t.value}
-                style={[s.typeBtn, type === t.value && s.typeBtnActive]}
+                style={[s.typeBtn, active && s.typeBtnActive]}
                 onPress={() => {
                   if (!isEditing) return;
                   setType(t.value);
@@ -273,221 +258,211 @@ export default function DaySetupScreen() {
                     setFocuses([]);
                     setExercises([]);
                     setShowExPicker(false);
+                    setShowFocusPicker(false);
                   }
                 }}
                 activeOpacity={isEditing ? 0.7 : 1}
+                disabled={!isEditing}
               >
+                <Text style={s.typeEmoji}>{t.emoji}</Text>
                 <Text
-                  style={[
-                    s.typeBtnText,
-                    type === t.value && s.typeBtnTextActive,
-                  ]}
+                  style={[s.typeBtnText, active && s.typeBtnTextActive]}
                 >
                   {t.label}
                 </Text>
               </TouchableOpacity>
-            ))}
+            );
+          })}
+        </View>
+
+        {showEmptyState ? (
+          <View style={s.emptyState} testID="day-setup-empty">
+            <View style={s.emptyIconWrap}>
+              <Ionicons
+                name="clipboard-outline"
+                size={28}
+                color={colors.amber}
+              />
+            </View>
+            <Text style={s.emptyTitle}>No plan set for this day</Text>
+            <Text style={s.emptySub}>Tap Set up to get started</Text>
+            <TouchableOpacity
+              style={s.setupBtn}
+              onPress={enterEdit}
+              activeOpacity={0.9}
+              testID="day-setup-setup"
+            >
+              <Text style={s.setupBtnText}>SET UP THIS DAY</Text>
+            </TouchableOpacity>
           </View>
+        ) : (
+          <>
+            {!isRest && (
+              <>
+                <Text style={s.sectionLabel}>FOCUS · SELECT ONE OR MORE</Text>
 
-          {!isRest && (
-            <>
-              <Text style={s.sectionLabel}>FOCUS · SELECT ONE OR MORE</Text>
-
-              {focuses.length > 0 && (
-                <View style={s.focusChipRow}>
-                  {focuses.map((f) => (
-                    <View key={f} style={s.focusChip}>
-                      <Text style={s.focusChipText}>
-                        {getCategoryDisplayLabel(f)}
-                      </Text>
-                      {isEditing && (
-                        <TouchableOpacity
-                          onPress={() =>
-                            applyFocusChange(toggleFocus(focuses, f))
-                          }
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        >
-                          <Text style={s.focusChipRemove}>✕</Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  ))}
-                </View>
-              )}
-
-              {isEditing && (
-                <TouchableOpacity
-                  style={s.focusBtn}
-                  onPress={() => setShowFocusPicker(!showFocusPicker)}
-                  activeOpacity={0.7}
-                >
-                  <Text
-                    style={[
-                      s.focusBtnText,
-                      focuses.length === 0 && s.placeholder,
-                    ]}
-                  >
-                    {focuses.length === 0
-                      ? "Select focus areas..."
-                      : "Add or change focus"}
-                  </Text>
-                  <Text style={s.chevron}>{showFocusPicker ? "▲" : "▼"}</Text>
-                </TouchableOpacity>
-              )}
-
-              {!isEditing && focuses.length === 0 && (
-                <Text style={s.focusEmpty}>No focus set</Text>
-              )}
-
-              {showFocusPicker && isEditing && (
-                <View style={s.focusDropdown}>
-                  {EXERCISE_CATEGORIES.map((cat) => {
-                    const selected = focuses.includes(cat);
-                    return (
-                      <TouchableOpacity
-                        key={cat}
-                        style={[s.focusOption, selected && s.focusOptionActive]}
-                        onPress={() =>
-                          applyFocusChange(toggleFocus(focuses, cat))
-                        }
-                      >
-                        <Text
-                          style={[
-                            s.focusOptionText,
-                            selected && s.focusOptionTextActive,
-                          ]}
-                        >
-                          {getCategoryDisplayLabel(cat)}
+                {focuses.length > 0 && (
+                  <View style={s.focusChipRow}>
+                    {focuses.map((f) => (
+                      <View key={f} style={s.focusChip}>
+                        <Text style={s.focusChipText}>
+                          {getCategoryDisplayLabel(f)}
                         </Text>
-                        {selected && <Text style={s.focusCheck}>✓</Text>}
-                      </TouchableOpacity>
-                    );
-                  })}
+                        {isEditing && (
+                          <TouchableOpacity
+                            onPress={() =>
+                              applyFocusChange(toggleFocus(focuses, f))
+                            }
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          >
+                            <Text style={s.focusChipRemove}>✕</Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    ))}
+                  </View>
+                )}
+
+                {isEditing && (
                   <TouchableOpacity
-                    style={s.focusDone}
-                    onPress={() => setShowFocusPicker(false)}
+                    style={s.focusBtn}
+                    onPress={() => setShowFocusPicker(!showFocusPicker)}
+                    activeOpacity={0.7}
                   >
-                    <Text style={s.focusDoneText}>DONE</Text>
+                    <Text
+                      style={[
+                        s.focusBtnText,
+                        focuses.length === 0 && s.placeholder,
+                      ]}
+                    >
+                      {focuses.length === 0
+                        ? "Select focus areas..."
+                        : "Add or change focus"}
+                    </Text>
+                    <Text style={s.chevron}>
+                      {showFocusPicker ? "▲" : "▼"}
+                    </Text>
                   </TouchableOpacity>
-                </View>
-              )}
+                )}
 
-              {focuses.length > 0 && (
-                <>
-                  <Text style={s.sectionLabel}>EXERCISES</Text>
+                {!isEditing && focuses.length === 0 && (
+                  <Text style={s.focusEmpty}>No focus set</Text>
+                )}
 
-                  {exercises.length === 0 && (
-                    <View style={s.exEmpty}>
-                      <Text style={s.exEmptyText}>No exercises added yet</Text>
-                    </View>
-                  )}
-                  {exercises.map((ex, i) => (
-                    <View key={ex.name} style={s.exCard}>
-                      <View style={s.exCardTop}>
-                        <Text style={s.exName}>{ex.name}</Text>
-                        <View style={s.exCardTopRight}>
-                          <ExerciseInfoButton onPress={() => openInfo(ex.name)} />
-                          {isEditing && (
-                            <RemoveButton onPress={() => removeExercise(i)} />
-                          )}
+                {showFocusPicker && isEditing && (
+                  <View style={s.focusDropdown}>
+                    {EXERCISE_CATEGORIES.map((cat) => {
+                      const selected = focuses.includes(cat);
+                      return (
+                        <TouchableOpacity
+                          key={cat}
+                          style={[
+                            s.focusOption,
+                            selected && s.focusOptionActive,
+                          ]}
+                          onPress={() =>
+                            applyFocusChange(toggleFocus(focuses, cat))
+                          }
+                        >
+                          <Text
+                            style={[
+                              s.focusOptionText,
+                              selected && s.focusOptionTextActive,
+                            ]}
+                          >
+                            {getCategoryDisplayLabel(cat)}
+                          </Text>
+                          {selected && <Text style={s.focusCheck}>✓</Text>}
+                        </TouchableOpacity>
+                      );
+                    })}
+                    <TouchableOpacity
+                      style={s.focusDone}
+                      onPress={() => setShowFocusPicker(false)}
+                    >
+                      <Text style={s.focusDoneText}>DONE</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+
+                {focuses.length > 0 && (
+                  <>
+                    <Text style={s.sectionLabel}>EXERCISES</Text>
+
+                    {exercises.length === 0 && (
+                      <View style={s.exEmpty}>
+                        <Text style={s.exEmptyText}>
+                          No exercises added yet
+                        </Text>
+                      </View>
+                    )}
+                    {exercises.map((ex, i) => (
+                      <View key={ex.name} style={s.exCard}>
+                        <View style={s.exCardTop}>
+                          <Text style={s.exName}>{ex.name}</Text>
+                          <View style={s.exCardTopRight}>
+                            <ExerciseInfoButton
+                              onPress={() => openInfo(ex.name)}
+                            />
+                            {isEditing && (
+                              <RemoveButton
+                                onPress={() => removeExercise(i)}
+                              />
+                            )}
+                          </View>
                         </View>
                       </View>
-                    </View>
-                  ))}
+                    ))}
+                  </>
+                )}
+              </>
+            )}
 
-                  {canAddExercises && (
-                    <TouchableOpacity
-                      style={s.addExBtn}
-                      onPress={() => setShowExPicker(!showExPicker)}
-                    >
-                      <Text style={s.addExBtnText}>+ ADD EXERCISE</Text>
-                      <Text style={s.chevron}>{showExPicker ? "▲" : "▼"}</Text>
-                    </TouchableOpacity>
-                  )}
+            {isRest && (
+              <View style={s.restCard}>
+                <Text style={s.restEmoji}>😴</Text>
+                <Text style={s.restTitle}>REST DAY</Text>
+                <Text style={s.restSub}>
+                  Recovery is part of the process. Walk, stretch, sleep well.
+                </Text>
+              </View>
+            )}
+          </>
+        )}
+      </ScrollView>
 
-                  {showExPicker && canAddExercises && (
-                    <View style={s.exPicker}>
-                      {filteredExercises.length === 0 ? (
-                        <Text style={s.exPickerEmpty}>
-                          {libraryExercises.length === 0
-                            ? "No exercises in your library yet. Add some in the Library tab first."
-                            : "No library exercises match your selected focus areas. Add relevant exercises in the Library tab."}
-                        </Text>
-                      ) : (
-                        <>
-                          <ScrollView
-                            testID="exercise-picker-list"
-                            style={s.exPickerList}
-                            nestedScrollEnabled
-                            keyboardShouldPersistTaps="handled"
-                            showsVerticalScrollIndicator
-                            scrollEventThrottle={16}
-                            onLayout={(event) => {
-                              handleExPickerLayout(event.nativeEvent.layout.height);
-                            }}
-                            onContentSizeChange={handleExPickerContentSizeChange}
-                            onScroll={handleExPickerScroll}
-                          >
-                            {filteredExercises.map((ex) => {
-                              const added = addedExerciseNames.has(ex.name);
-                              return (
-                                <TouchableOpacity
-                                  key={ex.name}
-                                  style={[
-                                    s.exPickerItem,
-                                    added && s.exPickerItemAdded,
-                                  ]}
-                                  onPress={() => !added && addExercise(ex.name)}
-                                >
-                                  <Text
-                                    style={[
-                                      s.exPickerItemText,
-                                      added && s.exPickerItemTextAdded,
-                                    ]}
-                                  >
-                                    {added ? "✓ " : ""}
-                                    {ex.name}
-                                  </Text>
-                                </TouchableOpacity>
-                              );
-                            })}
-                          </ScrollView>
-                          {exPickerScrollHint.canScroll &&
-                          !exPickerScrollHint.atBottom ? (
-                            <View style={s.exPickerScrollHint}>
-                              <Text style={s.exPickerScrollHintText}>
-                                Scroll for more exercises ↓
-                              </Text>
-                            </View>
-                          ) : null}
-                          <TouchableOpacity
-                            style={s.exPickerDone}
-                            onPress={() => setShowExPicker(false)}
-                            accessibilityLabel="Done adding exercises"
-                          >
-                            <Text style={s.exPickerDoneText}>DONE</Text>
-                          </TouchableOpacity>
-                        </>
-                      )}
-                    </View>
-                  )}
-                </>
-              )}
-            </>
-          )}
+      {showAddFooter ? (
+        <View
+          style={[
+            s.footer,
+            {
+              paddingBottom: Math.max(
+                insets.bottom,
+                Platform.OS === "ios" ? 8 : 16,
+              ),
+            },
+          ]}
+        >
+          <TouchableOpacity
+            style={s.addExBtn}
+            onPress={() => setShowExPicker(true)}
+            testID="day-setup-add-exercise"
+          >
+            <Text style={s.addExBtnText}>+ Add Exercise</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
-          {isRest && (
-            <View style={s.restCard}>
-              <Text style={s.restEmoji}>😴</Text>
-              <Text style={s.restTitle}>REST DAY</Text>
-              <Text style={s.restSub}>
-                Recovery is part of the process. Walk, stretch, sleep well.
-              </Text>
-            </View>
-          )}
-        </ScrollView>
+      <TemplateExercisePicker
+        visible={showExPicker}
+        onClose={() => setShowExPicker(false)}
+        onAddSelected={addExercises}
+        addedExercises={exercises.map((exercise) => exercise.name)}
+        exercisePool={focusExercisePool}
+        categoryFilters={focuses}
+      />
 
-        <ExerciseInfoSheet exerciseName={exerciseName} onClose={closeInfo} />
+      <ExerciseInfoSheet exerciseName={exerciseName} onClose={closeInfo} />
     </SafeAreaView>
   );
 }
@@ -513,8 +488,15 @@ function createStyles(colors: ColorScheme) {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
-      padding: 20,
+      paddingHorizontal: spacing.screenPadding,
+      paddingTop: 12,
       paddingBottom: 8,
+    },
+    headerSide: {
+      minWidth: 72,
+    },
+    headerSideRight: {
+      alignItems: "flex-end",
     },
     back: {
       fontFamily: fonts.display,
@@ -528,24 +510,41 @@ function createStyles(colors: ColorScheme) {
       color: colors.text,
       letterSpacing: 2,
     },
-    save: {
-      fontFamily: fonts.display,
-      fontSize: 16,
-      color: colors.amber,
-      letterSpacing: 1,
-    },
-    saveDisabled: {
-      color: colors.muted,
-      opacity: 0.4,
-    },
     edit: {
       fontFamily: fonts.display,
       fontSize: 16,
       color: colors.amber,
       letterSpacing: 1,
     },
+    savePill: {
+      backgroundColor: colors.amber,
+      borderRadius: radius.sm,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
+    savePillDisabled: {
+      opacity: 0.4,
+    },
+    savePillText: {
+      fontFamily: fonts.display,
+      fontSize: 14,
+      color: "#0A0A0A",
+      letterSpacing: 1,
+    },
+    savePillTextDisabled: {
+      color: "#0A0A0A",
+    },
+    footer: {
+      paddingHorizontal: spacing.screenPadding,
+      paddingTop: 12,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      backgroundColor: colors.background,
+    },
     scroll: {
-      padding: 20,
+      padding: spacing.screenPadding,
+      paddingBottom: 28,
+      flexGrow: 1,
     },
     sectionLabel: {
       fontFamily: fonts.body,
@@ -564,27 +563,77 @@ function createStyles(colors: ColorScheme) {
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 8,
-      padding: 10,
+      borderRadius: radius.md,
+      paddingVertical: 14,
+      paddingHorizontal: 8,
       alignItems: "center",
+      gap: 6,
     },
     typeBtnActive: {
       backgroundColor: colors.amber + "22",
-      borderColor: colors.amber + "66",
+      borderColor: colors.amber,
+    },
+    typeEmoji: {
+      fontSize: 22,
     },
     typeBtnText: {
       fontFamily: fonts.body,
-      fontSize: 12,
+      fontSize: 13,
       color: colors.muted,
     },
     typeBtnTextActive: {
       color: colors.amber,
+      fontFamily: fonts.bodyMedium,
+    },
+    emptyState: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: 24,
+      paddingTop: 48,
+      paddingBottom: 32,
+    },
+    emptyIconWrap: {
+      width: 56,
+      height: 56,
+      borderRadius: radius.md,
+      backgroundColor: colors.amberDim,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 16,
+    },
+    emptyTitle: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 17,
+      color: colors.text,
+      textAlign: "center",
+      marginBottom: 6,
+    },
+    emptySub: {
+      fontFamily: fonts.body,
+      fontSize: 14,
+      color: colors.muted,
+      textAlign: "center",
+      marginBottom: 24,
+    },
+    setupBtn: {
+      backgroundColor: colors.amber,
+      borderRadius: 999,
+      paddingVertical: 16,
+      paddingHorizontal: 36,
+      alignItems: "center",
+    },
+    setupBtnText: {
+      fontFamily: fonts.display,
+      fontSize: 16,
+      color: "#0A0A0A",
+      letterSpacing: 1,
     },
     focusBtn: {
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 8,
+      borderRadius: radius.md,
       padding: 14,
       flexDirection: "row",
       justifyContent: "space-between",
@@ -639,7 +688,7 @@ function createStyles(colors: ColorScheme) {
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 8,
+      borderRadius: radius.md,
       marginTop: 4,
       overflow: "hidden",
     },
@@ -679,10 +728,10 @@ function createStyles(colors: ColorScheme) {
       letterSpacing: 1,
     },
     exEmpty: {
-      padding: 16,
-      backgroundColor: colors.surface,
-      borderRadius: 10,
+      padding: 20,
+      borderRadius: radius.md,
       borderWidth: 1,
+      borderStyle: "dashed",
       borderColor: colors.border,
       alignItems: "center",
     },
@@ -695,7 +744,7 @@ function createStyles(colors: ColorScheme) {
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 10,
+      borderRadius: radius.md,
       padding: 14,
       marginBottom: 8,
     },
@@ -703,7 +752,6 @@ function createStyles(colors: ColorScheme) {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
-      marginBottom: 12,
     },
     exName: {
       fontFamily: fonts.bodyMedium,
@@ -712,88 +760,23 @@ function createStyles(colors: ColorScheme) {
       flex: 1,
     },
     addExBtn: {
-      borderWidth: 1,
-      borderColor: colors.amber + "66",
-      borderRadius: 8,
-      padding: 14,
-      flexDirection: "row",
+      borderWidth: 1.5,
+      borderStyle: "dashed",
+      borderColor: colors.amber,
+      borderRadius: radius.lg,
+      paddingVertical: 14,
       alignItems: "center",
-      justifyContent: "center",
-      gap: 8,
-      marginTop: 4,
     },
     addExBtnText: {
-      fontFamily: fonts.display,
-      fontSize: 16,
-      color: colors.amber,
-      letterSpacing: 1,
-    },
-    exPicker: {
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 10,
-      marginTop: 8,
-      overflow: "hidden",
-    },
-    exPickerList: {
-      maxHeight: 280,
-    },
-    exPickerEmpty: {
-      fontFamily: fonts.body,
-      fontSize: 13,
-      color: colors.muted,
-      padding: 16,
-      textAlign: "center",
-      lineHeight: 20,
-    },
-    exPickerItem: {
-      padding: 14,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
-    },
-    exPickerItemAdded: {
-      backgroundColor: colors.amber + "11",
-    },
-    exPickerItemText: {
-      fontFamily: fonts.body,
-      fontSize: 14,
-      color: colors.text,
-    },
-    exPickerItemTextAdded: {
-      color: colors.amber,
-    },
-    exPickerScrollHint: {
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
-      paddingVertical: 8,
-      alignItems: "center",
-      backgroundColor: colors.background,
-    },
-    exPickerScrollHintText: {
-      fontFamily: fonts.body,
-      fontSize: 11,
-      color: colors.muted,
-      letterSpacing: 0.5,
-    },
-    exPickerDone: {
-      padding: 14,
-      alignItems: "center",
-      backgroundColor: colors.amber + "11",
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
-    },
-    exPickerDoneText: {
-      fontFamily: fonts.display,
+      fontFamily: fonts.bodySemi,
       fontSize: 14,
       color: colors.amber,
-      letterSpacing: 1,
     },
     restCard: {
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 10,
+      borderRadius: radius.md,
       padding: 30,
       alignItems: "center",
       marginTop: 20,

@@ -11,6 +11,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { ColorScheme, fonts, radius, spacing } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import BottomSheet from "./BottomSheet";
+import { ExerciseCategory } from "../data/exerciseTypes";
 import { ExerciseInfo } from "../data/exerciseCatalogue";
 import {
   findExercise,
@@ -38,6 +39,11 @@ type Props = {
   addedExercises: string[];
   /** When set, only show these exercises (e.g. user's library). */
   exercisePool?: string[];
+  /**
+   * When set (and not Full Body), filter chips use these focus categories
+   * instead of muscle groups. Full Body / omitted → muscle filters + all.
+   */
+  categoryFilters?: ExerciseCategory[];
 };
 
 function matchesMuscleFilter(
@@ -77,18 +83,32 @@ function formatMuscles(muscles: string[]): string {
   return muscles.join(", ");
 }
 
+function resolveFocusCategoryFilters(
+  categoryFilters?: ExerciseCategory[],
+): ExerciseCategory[] | null {
+  if (!categoryFilters || categoryFilters.length === 0) return null;
+  if (categoryFilters.includes("Full Body")) return null;
+  return categoryFilters;
+}
+
 export default function TemplateExercisePicker({
   visible,
   onClose,
   onAddSelected,
   addedExercises,
   exercisePool,
+  categoryFilters,
 }: Props) {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<MuscleFilter>("All");
+  const [filter, setFilter] = useState<string>("All");
   const [selected, setSelected] = useState<string[]>([]);
+  const focusCategories = useMemo(
+    () => resolveFocusCategoryFilters(categoryFilters),
+    [categoryFilters],
+  );
+  const focusCategoriesKey = focusCategories?.join("|") ?? "";
 
   useEffect(() => {
     if (!visible) {
@@ -98,45 +118,64 @@ export default function TemplateExercisePicker({
     }
   }, [visible]);
 
+  useEffect(() => {
+    setFilter("All");
+  }, [focusCategoriesKey]);
+
   const addedSet = useMemo(
     () => new Set(addedExercises.map((name) => resolveExerciseName(name))),
     [addedExercises],
   );
 
-  const exercises = useMemo(() => {
-    const source =
-      exercisePool != null
-        ? exercisePool
-            .map((name) => findExercise(name))
-            .filter((exercise): exercise is ExerciseInfo => Boolean(exercise))
-        : getMergedCatalogue();
+  const sourceExercises = useMemo(() => {
+    if (exercisePool != null) {
+      return exercisePool
+        .map((name) => findExercise(name))
+        .filter((exercise): exercise is ExerciseInfo => Boolean(exercise));
+    }
+    return getMergedCatalogue();
+  }, [exercisePool]);
 
+  const exercises = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    return source
+    return sourceExercises
       .filter((exercise) => !addedSet.has(resolveExerciseName(exercise.name)))
-      .filter((exercise) => matchesMuscleFilter(exercise, filter))
+      .filter((exercise) => {
+        if (focusCategories) {
+          if (filter === "All") {
+            return focusCategories.includes(exercise.category);
+          }
+          return exercise.category === filter;
+        }
+        return matchesMuscleFilter(exercise, filter as MuscleFilter);
+      })
       .filter((exercise) => {
         if (!query) return true;
-        const haystack = `${exercise.name} ${exercise.muscles.join(" ")}`.toLowerCase();
+        const haystack =
+          `${exercise.name} ${exercise.muscles.join(" ")}`.toLowerCase();
         return haystack.includes(query);
       })
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [exercisePool, addedSet, filter, search]);
+  }, [sourceExercises, addedSet, filter, search, focusCategories]);
 
   const visibleFilters = useMemo(() => {
-    const source =
-      exercisePool != null
-        ? exercisePool
-            .map((name) => findExercise(name))
-            .filter((exercise): exercise is ExerciseInfo => Boolean(exercise))
-        : getMergedCatalogue();
+    if (focusCategories) {
+      return [
+        "All",
+        ...focusCategories.filter((category) =>
+          sourceExercises.some((exercise) => exercise.category === category),
+        ),
+      ];
+    }
 
     return MUSCLE_FILTERS.filter((item) => {
       if (item === "All") return true;
-      return source.some((exercise) => matchesMuscleFilter(exercise, item));
+      return sourceExercises.some((exercise) =>
+        matchesMuscleFilter(exercise, item),
+      );
     });
-  }, [exercisePool]);
+  }, [focusCategories, sourceExercises]);
 
   const toggle = (name: string) => {
     setSelected((current) =>

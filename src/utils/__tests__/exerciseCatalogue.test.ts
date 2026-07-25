@@ -160,6 +160,17 @@ describe("getLibraryExercisesForFocuses", () => {
     );
     expect(result.map((exercise) => exercise.name)).toEqual(["Nordic Curl"]);
   });
+
+  it("returns the full library when Full Body is selected", () => {
+    const result = getLibraryExercisesForFocuses(
+      ["Nordic Curl", "Push-Up"],
+      ["Full Body"],
+    );
+    expect(result.map((exercise) => exercise.name)).toEqual([
+      "Nordic Curl",
+      "Push-Up",
+    ]);
+  });
 });
 
 describe("isDuplicateExerciseName", () => {
