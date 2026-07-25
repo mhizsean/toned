@@ -12,7 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { fonts, ColorScheme } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { useTabBarInset } from "../hooks/useTabBarInset";
-import { HOW_TO_USE_STEPS, TONED_ABOUT } from "../content/howToUse";
+import { HOW_TO_USE_STEPS } from "../content/howToUse";
 
 export default function HowToUseScreen() {
   const { colors } = useTheme();
@@ -40,11 +40,6 @@ export default function HowToUseScreen() {
         contentContainerStyle={[s.scroll, { paddingBottom: tabBarInset }]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={s.sectionLabel}>ABOUT TONED</Text>
-        <View style={s.card}>
-          <Text style={s.body}>{TONED_ABOUT}</Text>
-        </View>
-
         <Text style={s.sectionLabel}>GETTING STARTED</Text>
         <View style={s.card}>
           {HOW_TO_USE_STEPS.map((step, index) => (
@@ -121,13 +116,6 @@ function createStyles(colors: ColorScheme) {
       borderColor: colors.border,
       borderRadius: 10,
       overflow: "hidden",
-    },
-    body: {
-      fontFamily: fonts.body,
-      fontSize: 14,
-      color: colors.text,
-      lineHeight: 22,
-      padding: 16,
     },
     step: {
       flexDirection: "row",

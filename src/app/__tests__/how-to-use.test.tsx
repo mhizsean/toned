@@ -37,12 +37,11 @@ function renderHowToUse() {
 }
 
 describe("HowToUseScreen", () => {
-  it("renders the about copy and getting started steps", () => {
+  it("renders getting started steps", () => {
     renderHowToUse();
 
     expect(screen.getByText("HOW TO USE")).toBeTruthy();
-    expect(screen.getByText("ABOUT TONED")).toBeTruthy();
-    expect(screen.getByText(/Toned is a workout app for planning your training week/)).toBeTruthy();
+    expect(screen.queryByText("ABOUT TONED")).toBeNull();
     expect(screen.getByText("Build your library")).toBeTruthy();
     expect(screen.getByText("Log another workout")).toBeTruthy();
     expect(screen.getByText("Review progress")).toBeTruthy();
