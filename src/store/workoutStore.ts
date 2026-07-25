@@ -80,6 +80,7 @@ type WorkoutStore = {
   loadFinishedForToday: () => void;
   deleteSessionsForDay: (dayKey: string) => Promise<void>;
   deleteSession: (id: string) => void;
+  resetAllData: () => Promise<void>;
   libraryExercises: string[];
   customExercises: CustomExercise[];
   addToLibrary: (name: string) => void;
@@ -92,6 +93,15 @@ type WorkoutStore = {
   saveDaySchedule: (day: string, schedule: DaySchedule) => Promise<void>;
   clearDaySchedule: (day: string) => Promise<void>;
 };
+
+const WORKOUT_DATA_KEYS = [
+  'toned_sessions',
+  ACTIVE_SESSION_KEY,
+  FINISHED_FOR_TODAY_KEY,
+  'toned_library',
+  CUSTOM_EXERCISES_KEY,
+  'toned_schedule',
+];
 
 async function persistActiveSession(session: Session | null) {
   try {
@@ -377,6 +387,25 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
   set({ sessions: updated });
   await AsyncStorage.setItem('toned_sessions', JSON.stringify(updated));
 },
+
+  resetAllData: async () => {
+    syncCustomExercises([]);
+    set({
+      sessions: [],
+      activeSession: null,
+      finishedForTodayDate: null,
+      libraryExercises: [],
+      customExercises: [],
+      weeklySchedule: {},
+      scheduleLoaded: true,
+    });
+    try {
+      await AsyncStorage.multiRemove(WORKOUT_DATA_KEYS);
+    } catch (e) {
+      console.error('Failed to reset workout data', e);
+      throw e;
+    }
+  },
 
 loadLibrary: async () => {
   try {

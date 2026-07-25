@@ -581,4 +581,58 @@ describe("workoutStore", () => {
       expect(useWorkoutStore.getState().weeklySchedule.Wed).toBeUndefined();
     });
   });
+
+  describe("resetAllData", () => {
+    it("clears workouts, library, schedule, and storage keys", async () => {
+      useWorkoutStore.setState({
+        sessions: [{ id: "1", date: "2026-06-01", exercises: [] }],
+        activeSession: {
+          id: "active",
+          date: "2026-06-17T10:00:00.000Z",
+          exercises: [],
+        },
+        finishedForTodayDate: "2026-06-17T10:00:00.000Z",
+        libraryExercises: ["Push-Up"],
+        customExercises: [
+          {
+            name: "Nordic Curl",
+            category: "Glutes & Legs",
+            equipment: "Bodyweight",
+            repLabel: "reps",
+          },
+        ],
+        weeklySchedule: {
+          Mon: {
+            type: "gym",
+            focuses: ["Upper Body"],
+            exercises: [{ name: "Push-Up" }],
+          },
+        },
+      });
+      await AsyncStorage.setItem("toned_sessions", "[]");
+      await AsyncStorage.setItem(ACTIVE_SESSION_KEY, "{}");
+      await AsyncStorage.setItem(FINISHED_FOR_TODAY_KEY, "x");
+      await AsyncStorage.setItem("toned_library", "[]");
+      await AsyncStorage.setItem(CUSTOM_EXERCISES_KEY, "[]");
+      await AsyncStorage.setItem("toned_schedule", "{}");
+      await AsyncStorage.setItem("toned_theme", "dark");
+
+      await useWorkoutStore.getState().resetAllData();
+
+      const state = useWorkoutStore.getState();
+      expect(state.sessions).toEqual([]);
+      expect(state.activeSession).toBeNull();
+      expect(state.finishedForTodayDate).toBeNull();
+      expect(state.libraryExercises).toEqual([]);
+      expect(state.customExercises).toEqual([]);
+      expect(state.weeklySchedule).toEqual({});
+      expect(await AsyncStorage.getItem("toned_sessions")).toBeNull();
+      expect(await AsyncStorage.getItem(ACTIVE_SESSION_KEY)).toBeNull();
+      expect(await AsyncStorage.getItem(FINISHED_FOR_TODAY_KEY)).toBeNull();
+      expect(await AsyncStorage.getItem("toned_library")).toBeNull();
+      expect(await AsyncStorage.getItem(CUSTOM_EXERCISES_KEY)).toBeNull();
+      expect(await AsyncStorage.getItem("toned_schedule")).toBeNull();
+      expect(await AsyncStorage.getItem("toned_theme")).toBe("dark");
+    });
+  });
 });

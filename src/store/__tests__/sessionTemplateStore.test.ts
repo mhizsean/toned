@@ -100,4 +100,28 @@ describe("sessionTemplateStore", () => {
       useSessionTemplateStore.getState().getTemplate("hiit-bike")?.source,
     ).toBe("saved");
   });
+
+  it("resets overrides and removed templates", async () => {
+    const base = getSessionTemplateById("glutes-legs-full-warmup")!;
+    await useSessionTemplateStore.getState().saveTemplate({
+      ...base,
+      title: "My Warmup",
+    });
+    await useSessionTemplateStore.getState().removeTemplate("leg-day-prep");
+
+    await useSessionTemplateStore.getState().resetAllTemplates();
+
+    expect(useSessionTemplateStore.getState().overrides).toEqual({});
+    expect(useSessionTemplateStore.getState().removedIds).toEqual([]);
+    expect(
+      await AsyncStorage.getItem("toned_session_template_overrides"),
+    ).toBeNull();
+    expect(
+      await AsyncStorage.getItem("toned_session_template_removed"),
+    ).toBeNull();
+    expect(
+      useSessionTemplateStore.getState().getTemplate("glutes-legs-full-warmup")
+        ?.source,
+    ).toBe("system");
+  });
 });

@@ -1,102 +1,306 @@
-import { View, Text, Switch, StyleSheet, ScrollView } from "react-native";
-import { useMemo } from "react";
+import {
+  View,
+  Text,
+  Switch,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Linking,
+  Alert,
+} from "react-native";
+import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../context/ThemeContext";
-import { fonts, ColorScheme } from "../constants/theme";
+import { fonts, ColorScheme, radius } from "../constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { TouchableOpacity, Linking } from "react-native";
 import { useTabBarInset } from "../hooks/useTabBarInset";
+import { PRIVACY_POLICY_URL, SUPPORT_FORM_URL } from "../constants/links";
+import { useWorkoutStore } from "../store/workoutStore";
+import { useSessionTemplateStore } from "../store/sessionTemplateStore";
+import { confirmDestructive } from "../utils/alerts";
+
+type IconName = ComponentProps<typeof Ionicons>["name"];
+
+function SettingsRow({
+  icon,
+  title,
+  subtitle,
+  onPress,
+  right,
+  testID,
+  colors,
+  s,
+  showDivider,
+  destructive,
+  iconColor,
+}: {
+  icon: IconName;
+  title: string;
+  subtitle: string;
+  onPress?: () => void;
+  right?: ReactNode;
+  testID?: string;
+  colors: ColorScheme;
+  s: ReturnType<typeof createStyles>;
+  showDivider?: boolean;
+  destructive?: boolean;
+  iconColor?: string;
+}) {
+  const content = (
+    <>
+      <View style={s.iconWrap}>
+        <Ionicons name={icon} size={18} color={iconColor ?? colors.subtext} />
+      </View>
+      <View style={s.rowLeft}>
+        <Text style={[s.rowTitle, destructive && { color: colors.destructive }]}>
+          {title}
+        </Text>
+        <Text style={s.rowSub}>{subtitle}</Text>
+      </View>
+      {right ?? (
+        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+      )}
+    </>
+  );
+
+  return (
+    <>
+      {showDivider ? <View style={s.divider} /> : null}
+      {onPress ? (
+        <TouchableOpacity
+          style={s.menuRow}
+          onPress={onPress}
+          testID={testID}
+          activeOpacity={0.7}
+        >
+          {content}
+        </TouchableOpacity>
+      ) : (
+        <View style={s.menuRow} testID={testID}>
+          {content}
+        </View>
+      )}
+    </>
+  );
+}
 
 export default function SettingsScreen() {
   const { colors, isDark, toggleTheme } = useTheme();
   const tabBarInset = useTabBarInset();
   const s = useMemo(() => createStyles(colors), [colors]);
   const appVersion = Constants.expoConfig?.version ?? "—";
+  const resetAllData = useWorkoutStore((state) => state.resetAllData);
+  const resetAllTemplates = useSessionTemplateStore(
+    (state) => state.resetAllTemplates,
+  );
+  const [resetting, setResetting] = useState(false);
+
+  const openPrivacy = () => {
+    const url = PRIVACY_POLICY_URL.trim();
+    if (url) {
+      Linking.openURL(url);
+      return;
+    }
+    router.push("/privacy");
+  };
+
+  const openSupport = () => {
+    const url = SUPPORT_FORM_URL.trim();
+    if (url) {
+      Linking.openURL(url);
+      return;
+    }
+    Alert.alert("Support", "Support form coming soon.");
+  };
+
+  const handleResetAllData = () => {
+    if (resetting) return;
+    confirmDestructive({
+      title: "Reset all data?",
+      message:
+        "This erases workouts, history, plans, saved exercises, and custom templates. Theme preference is kept. This cannot be undone.",
+      confirmLabel: "Reset",
+      onConfirm: () => {
+        void (async () => {
+          setResetting(true);
+          try {
+            await Promise.all([resetAllData(), resetAllTemplates()]);
+          } finally {
+            setResetting(false);
+          }
+        })();
+      },
+    });
+  };
 
   return (
     <SafeAreaView style={s.safe} edges={["top"]}>
-        <View style={s.header}>
-          <Text style={s.title}>SETTINGS</Text>
-          <Text style={s.sub}>SET PREFERENCE</Text>
+      <View style={s.header}>
+        <Text style={s.title}>SETTINGS</Text>
+        <Text style={s.sub}>SET PREFERENCE</Text>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={[s.scroll, { paddingBottom: tabBarInset }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[s.card, s.accountCard]} testID="settings-account">
+          <View style={s.accountTop}>
+            <View style={s.avatar}>
+              <Ionicons name="person" size={22} color={colors.blue} />
+            </View>
+            <View style={s.accountText}>
+              <Text style={s.accountTitle}>Not signed in</Text>
+              <Text style={s.accountSub}>Save and sync across devices</Text>
+            </View>
+          </View>
+          <View style={s.authActions}>
+            <TouchableOpacity
+              style={[s.authBtn, s.authBtnPrimary]}
+              onPress={() => {}}
+              testID="settings-sign-up"
+              activeOpacity={0.85}
+            >
+              <Ionicons name="person-add-outline" size={16} color="#111111" />
+              <Text style={s.authBtnPrimaryText}>Sign Up</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[s.authBtn, s.authBtnSecondary]}
+              onPress={() => {}}
+              testID="settings-log-in"
+              activeOpacity={0.85}
+            >
+              <Ionicons name="log-in-outline" size={16} color={colors.text} />
+              <Text style={s.authBtnSecondaryText}>Log In</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
-        <ScrollView
-          contentContainerStyle={[s.scroll, { paddingBottom: tabBarInset }]}
-        >
-          <Text style={s.sectionLabel}>APPEARANCE</Text>
-          <View style={s.card}>
-            <View style={s.row}>
-              <View style={s.rowLeft}>
-                <Text style={s.rowTitle}>Display Mode</Text>
-                <Text style={s.rowSub}>
-                  Switch between light and dark theme
-                </Text>
-              </View>
+        <Text style={s.sectionLabel}>DATA</Text>
+        <View style={s.card}>
+          <SettingsRow
+            icon="refresh-outline"
+            title="Reset All Data"
+            subtitle="Erase all workouts and plans"
+            colors={colors}
+            s={s}
+            destructive
+            iconColor={colors.destructive}
+            testID="settings-reset-data"
+            right={
+              <TouchableOpacity
+                style={s.resetBtn}
+                onPress={handleResetAllData}
+                disabled={resetting}
+                testID="settings-reset-data-btn"
+                activeOpacity={0.7}
+              >
+                <Text style={s.resetBtnText}>{resetting ? "…" : "Reset"}</Text>
+              </TouchableOpacity>
+            }
+          />
+          <SettingsRow
+            icon="time-outline"
+            title="History"
+            subtitle="Past workouts and session activity"
+            onPress={() => router.push("/history")}
+            testID="settings-history"
+            colors={colors}
+            s={s}
+            showDivider
+          />
+        </View>
+
+        <Text style={s.sectionLabel}>APPEARANCE</Text>
+        <View style={s.card}>
+          <SettingsRow
+            icon={isDark ? "moon" : "sunny"}
+            title="Display Mode"
+            subtitle={isDark ? "Dark mode active" : "Light mode active"}
+            colors={colors}
+            s={s}
+            right={
               <Switch
                 value={isDark}
                 onValueChange={toggleTheme}
                 trackColor={{ false: colors.border, true: colors.amber }}
                 thumbColor={colors.surface}
               />
-            </View>
-          </View>
+            }
+          />
+        </View>
 
-          <Text style={s.sectionLabel}>ACTIVITY</Text>
-          <View style={s.card}>
-            <TouchableOpacity
-              style={s.infoRow}
-              onPress={() => router.push("/history")}
-              testID="settings-history"
-            >
-              <View style={s.rowLeft}>
-                <Text style={s.rowTitle}>History</Text>
-                <Text style={s.rowSub}>
-                  Past workouts and session activity
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-            </TouchableOpacity>
-          </View>
+        <Text style={s.sectionLabel}>HELP</Text>
+        <View style={s.card}>
+          <SettingsRow
+            icon="book-outline"
+            title="How to Use"
+            subtitle="Quick guide to get started"
+            onPress={() => router.push("/how-to-use")}
+            testID="settings-how-to-use"
+            colors={colors}
+            s={s}
+          />
+          <SettingsRow
+            icon="chatbubble-ellipses-outline"
+            title="Support"
+            subtitle="Questions, bugs, or feedback"
+            onPress={openSupport}
+            testID="settings-support"
+            colors={colors}
+            s={s}
+            showDivider
+          />
+        </View>
 
-          <Text style={s.sectionLabel}>ABOUT</Text>
-          <View style={s.card}>
-            <TouchableOpacity
-              style={s.infoRow}
-              onPress={() => router.push("/how-to-use")}
-            >
-              <View style={s.rowLeft}>
-                <Text style={s.rowTitle}>How to use</Text>
-                <Text style={s.rowSub}>
-                  About Toned and getting started
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-            </TouchableOpacity>
-            <View style={s.divider} />
-            <View style={s.infoRow}>
-              <Text style={s.infoLabel}>App</Text>
-              <Text style={s.infoValue}>Toned</Text>
-            </View>
-            <View style={s.divider} />
-            <View style={s.infoRow}>
-              <Text style={s.infoLabel}>Version</Text>
-              <Text style={s.infoValue}>{appVersion}</Text>
-            </View>
-            <View style={s.divider} />
-
-            <TouchableOpacity
-              style={s.infoRow}
-              onPress={() => Linking.openURL("https://github.com/mhizsean")}
-            >
-              <Text style={s.infoLabel}>Built by</Text>
-              <Text style={[s.infoValue, { color: colors.amber }]}>
-                __mzsn ↗
-              </Text>
-            </TouchableOpacity>
+        <Text style={s.sectionLabel}>ABOUT</Text>
+        <View style={s.card}>
+          <SettingsRow
+            icon="information-circle-outline"
+            title="About Toned"
+            subtitle="What this app is and who it’s for"
+            onPress={() => router.push("/about")}
+            testID="settings-about"
+            colors={colors}
+            s={s}
+          />
+          <SettingsRow
+            icon="shield-outline"
+            title="Privacy Policy"
+            subtitle="How your data is handled"
+            onPress={openPrivacy}
+            testID="settings-privacy"
+            colors={colors}
+            s={s}
+            showDivider
+          />
+          <View style={s.divider} />
+          <View style={s.infoRow}>
+            <Text style={s.infoLabel}>Version</Text>
+            <Text style={s.infoValue}>{appVersion}</Text>
           </View>
-        </ScrollView>
+          <View style={s.divider} />
+          <TouchableOpacity
+            style={s.infoRow}
+            onPress={() => Linking.openURL("https://github.com/mhizsean")}
+            activeOpacity={0.7}
+            testID="settings-built-by"
+          >
+            <Text style={s.infoLabel}>Built by</Text>
+            <View style={s.linkValue}>
+              <Text style={[s.infoValue, { color: colors.amber }]}>__mzsn</Text>
+              <Ionicons
+                name="open-outline"
+                size={14}
+                color={colors.amber}
+                style={s.linkIcon}
+              />
+            </View>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -135,24 +339,95 @@ function createStyles(colors: ColorScheme) {
       color: colors.muted,
       letterSpacing: 2,
       marginBottom: 8,
-      marginTop: 16,
+      marginTop: 20,
     },
     card: {
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 10,
+      borderRadius: radius.md,
       overflow: "hidden",
     },
-    row: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
+    accountCard: {
       padding: 16,
+      gap: 16,
+    },
+    accountTop: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    avatar: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: colors.elevated,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    accountText: {
+      flex: 1,
+    },
+    accountTitle: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 16,
+      color: colors.text,
+    },
+    accountSub: {
+      fontFamily: fonts.body,
+      fontSize: 12,
+      color: colors.muted,
+      marginTop: 2,
+    },
+    authActions: {
+      flexDirection: "row",
+      gap: 10,
+    },
+    authBtn: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      paddingVertical: 12,
+      borderRadius: 10,
+    },
+    authBtnPrimary: {
+      backgroundColor: colors.amber,
+    },
+    authBtnPrimaryText: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 14,
+      color: "#111111",
+    },
+    authBtnSecondary: {
+      backgroundColor: colors.elevated,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    authBtnSecondaryText: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 14,
+      color: colors.text,
+    },
+    menuRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: 14,
+      paddingHorizontal: 14,
+      gap: 12,
+    },
+    iconWrap: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.elevated,
+      alignItems: "center",
+      justifyContent: "center",
     },
     rowLeft: {
       flex: 1,
-      marginRight: 12,
+      marginRight: 8,
     },
     rowTitle: {
       fontFamily: fonts.bodyMedium,
@@ -169,17 +444,37 @@ function createStyles(colors: ColorScheme) {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
-      padding: 16,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
     },
     infoLabel: {
       fontFamily: fonts.body,
       fontSize: 14,
-      color: colors.muted,
+      color: colors.text,
     },
     infoValue: {
       fontFamily: fonts.mono,
       fontSize: 13,
-      color: colors.text,
+      color: colors.muted,
+    },
+    linkValue: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    linkIcon: {
+      marginLeft: 4,
+    },
+    resetBtn: {
+      borderWidth: 1,
+      borderColor: colors.destructive,
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+    },
+    resetBtnText: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: 12,
+      color: colors.destructive,
     },
     divider: {
       height: 1,

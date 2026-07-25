@@ -16,6 +16,7 @@ type SessionTemplateStore = {
   loadOverrides: () => Promise<void>;
   saveTemplate: (template: SessionTemplate) => Promise<void>;
   removeTemplate: (id: string) => Promise<void>;
+  resetAllTemplates: () => Promise<void>;
   getTemplate: (id: string | undefined) => SessionTemplate | undefined;
   getTemplates: () => SessionTemplate[];
 };
@@ -80,6 +81,11 @@ export const useSessionTemplateStore = create<SessionTemplateStore>(
         AsyncStorage.setItem(OVERRIDES_KEY, JSON.stringify(rest)),
         AsyncStorage.setItem(REMOVED_KEY, JSON.stringify(removedIds)),
       ]);
+    },
+
+    resetAllTemplates: async () => {
+      set({ overrides: {}, removedIds: [], loaded: true });
+      await AsyncStorage.multiRemove([OVERRIDES_KEY, REMOVED_KEY]);
     },
 
     getTemplate: (id) => {
