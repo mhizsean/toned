@@ -11,7 +11,6 @@ import { useWorkoutStore } from "../store/workoutStore";
 import { useEffect, useMemo, useState } from "react";
 import { useTheme } from "../context/ThemeContext";
 import { router, useLocalSearchParams } from "expo-router";
-import DeleteIconButton from "../components/DeleteIconButton";
 import ExerciseTag, { ExerciseTagRow } from "../components/ExerciseTag";
 import { formatSet } from "../utils/formatWorkout";
 import { findExercise } from "../utils/exerciseCatalogue";
@@ -27,7 +26,7 @@ import { pluralize } from "../utils/text";
 import { formatDuration } from "../utils/formatDuration";
 
 export default function HistoryScreen() {
-  const { sessions, deleteSessionsForDay } = useWorkoutStore();
+  const { sessions } = useWorkoutStore();
   const { expand } = useLocalSearchParams<{ expand?: string }>();
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
   const { colors } = useTheme();
@@ -94,18 +93,7 @@ export default function HistoryScreen() {
                     </Text>
                   ) : null}
                 </View>
-                <View style={s.cardTopRight}>
-                  <Text style={s.chevron}>{isOpen ? "▲" : "▼"}</Text>
-                  <DeleteIconButton
-                    stopPropagation
-                    title="Delete workout day"
-                    message="Are you sure you want to delete this day's workout? This will reset your progress for that day and cannot be undone."
-                    onDelete={() => {
-                      deleteSessionsForDay(day.dayKey);
-                      if (expandedDay === day.dayKey) setExpandedDay(null);
-                    }}
-                  />
-                </View>
+                <Text style={s.chevron}>{isOpen ? "▲" : "▼"}</Text>
               </View>
 
               {!isOpen && (
@@ -241,11 +229,6 @@ function createStyles(colors: ColorScheme) {
     cardTopLeft: {
       flex: 1,
       paddingRight: 12,
-    },
-    cardTopRight: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
     },
     cardDate: {
       fontFamily: fonts.mono,
