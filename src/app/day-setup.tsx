@@ -6,8 +6,10 @@ import {
   ScrollView,
   Alert,
   Platform,
+  Modal,
+  Pressable,
 } from "react-native";
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { router, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
@@ -42,6 +44,14 @@ const DAY_TYPES: { emoji: string; label: string; value: DayType }[] = [
   { emoji: "😴", label: "Rest", value: "rest" },
 ];
 
+const FOCUS_DROPDOWN_MAX_HEIGHT = 260;
+
+type FocusDropdownLayout = {
+  x: number;
+  y: number;
+  width: number;
+};
+
 export default function DaySetupScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -50,16 +60,20 @@ export default function DaySetupScreen() {
   const { libraryExercises, weeklySchedule, saveDaySchedule, scheduleLoaded } =
     useWorkoutStore();
   const { exerciseName, openInfo, closeInfo } = useExerciseInfoSheet();
+  const focusBtnRef = useRef<View>(null);
 
   const existing = weeklySchedule[day];
   const hasPlan = Boolean(existing);
 
   const [isEditing, setIsEditing] = useState(false);
+  const [showSetupIntro, setShowSetupIntro] = useState(false);
   const [type, setType] = useState<DayType>(existing?.type || "gym");
   const [focuses, setFocuses] = useState<ExerciseCategory[]>(
     getScheduleFocuses(existing),
   );
   const [showFocusPicker, setShowFocusPicker] = useState(false);
+  const [focusDropdownLayout, setFocusDropdownLayout] =
+    useState<FocusDropdownLayout | null>(null);
   const [exercises, setExercises] = useState<PlannedScheduleExercise[]>(
     existing?.exercises || [],
   );
@@ -83,10 +97,16 @@ export default function DaySetupScreen() {
     );
   }, [focuses, libraryExercises]);
 
+  const closeFocusPicker = useCallback(() => {
+    setShowFocusPicker(false);
+    setFocusDropdownLayout(null);
+  }, []);
+
   const hydrateFromStore = useCallback(() => {
     if (!useWorkoutStore.getState().scheduleLoaded) return;
     const e = useWorkoutStore.getState().weeklySchedule[day];
     setIsEditing(false);
+    setShowSetupIntro(false);
     setType(e?.type || "gym");
     setFocuses(getScheduleFocuses(e));
     setExercises(e?.exercises || []);
@@ -94,6 +114,7 @@ export default function DaySetupScreen() {
     setOriginalFocuses(getScheduleFocuses(e));
     setOriginalExercises(e?.exercises || []);
     setShowFocusPicker(false);
+    setFocusDropdownLayout(null);
     setShowExPicker(false);
   }, [day]);
 
@@ -103,7 +124,6 @@ export default function DaySetupScreen() {
     }, [hydrateFromStore]),
   );
 
-  // Keep form in sync if schedule finishes loading after first focus.
   useEffect(() => {
     if (!scheduleLoaded) return;
     hydrateFromStore();
@@ -118,7 +138,8 @@ export default function DaySetupScreen() {
   const saveDisabled = isSaving || !hasChanges;
   const isRest = type === "rest";
   const showEmptyState = !hasPlan && !isEditing;
-  const showAddFooter = isEditing && !isRest && focuses.length > 0;
+  const showAddFooter = isEditing && !isRest;
+  const canAddExercises = focuses.length > 0;
 
   const applyFocusChange = (nextFocuses: ExerciseCategory[]) => {
     setFocuses(nextFocuses);
@@ -145,6 +166,64 @@ export default function DaySetupScreen() {
 
   const enterEdit = () => {
     setIsEditing(true);
+  };
+
+  const openSetupIntro = () => {
+    setShowSetupIntro(true);
+  };
+
+  const continueFromIntro = () => {
+    setShowSetupIntro(false);
+    setIsEditing(true);
+  };
+
+  const openFocusPicker = () => {
+    const openWithLayout = (layout: FocusDropdownLayout) => {
+      setFocusDropdownLayout(layout);
+      setShowFocusPicker(true);
+    };
+
+    const node = focusBtnRef.current as
+      | (View & {
+          measureInWindow?: (
+            callback: (
+              x: number,
+              y: number,
+              width: number,
+              height: number,
+            ) => void,
+          ) => void;
+        })
+      | null;
+
+    if (typeof node?.measureInWindow !== "function") {
+      openWithLayout({
+        x: spacing.screenPadding,
+        y: 200,
+        width: 350,
+      });
+      return;
+    }
+
+    let measured = false;
+    node.measureInWindow((x, y, width, height) => {
+      measured = true;
+      openWithLayout({
+        x: width > 0 ? x : spacing.screenPadding,
+        y: (height > 0 ? y + height : 196) + 4,
+        width: width > 0 ? width : 350,
+      });
+    });
+
+    queueMicrotask(() => {
+      if (!measured) {
+        openWithLayout({
+          x: spacing.screenPadding,
+          y: 200,
+          width: 350,
+        });
+      }
+    });
   };
 
   const handleSave = async () => {
@@ -258,7 +337,7 @@ export default function DaySetupScreen() {
                     setFocuses([]);
                     setExercises([]);
                     setShowExPicker(false);
-                    setShowFocusPicker(false);
+                    closeFocusPicker();
                   }
                 }}
                 activeOpacity={isEditing ? 0.7 : 1}
@@ -288,7 +367,7 @@ export default function DaySetupScreen() {
             <Text style={s.emptySub}>Tap Set up to get started</Text>
             <TouchableOpacity
               style={s.setupBtn}
-              onPress={enterEdit}
+              onPress={openSetupIntro}
               activeOpacity={0.9}
               testID="day-setup-setup"
             >
@@ -324,97 +403,68 @@ export default function DaySetupScreen() {
                 )}
 
                 {isEditing && (
-                  <TouchableOpacity
-                    style={s.focusBtn}
-                    onPress={() => setShowFocusPicker(!showFocusPicker)}
-                    activeOpacity={0.7}
-                  >
-                    <Text
-                      style={[
-                        s.focusBtnText,
-                        focuses.length === 0 && s.placeholder,
-                      ]}
+                  <View ref={focusBtnRef} collapsable={false}>
+                    <TouchableOpacity
+                      style={s.focusBtn}
+                      onPress={() => {
+                        if (showFocusPicker) {
+                          closeFocusPicker();
+                        } else {
+                          openFocusPicker();
+                        }
+                      }}
+                      activeOpacity={0.7}
+                      testID="day-setup-focus-trigger"
                     >
-                      {focuses.length === 0
-                        ? "Select focus areas..."
-                        : "Add or change focus"}
-                    </Text>
-                    <Text style={s.chevron}>
-                      {showFocusPicker ? "▲" : "▼"}
-                    </Text>
-                  </TouchableOpacity>
+                      <Text
+                        style={[
+                          s.focusBtnText,
+                          focuses.length === 0 && s.placeholder,
+                        ]}
+                      >
+                        {focuses.length === 0
+                          ? "Select focus areas..."
+                          : "Add or change focus"}
+                      </Text>
+                      <Text style={s.chevron}>
+                        {showFocusPicker ? "▲" : "▼"}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
                 )}
 
                 {!isEditing && focuses.length === 0 && (
                   <Text style={s.focusEmpty}>No focus set</Text>
                 )}
 
-                {showFocusPicker && isEditing && (
-                  <View style={s.focusDropdown}>
-                    {EXERCISE_CATEGORIES.map((cat) => {
-                      const selected = focuses.includes(cat);
-                      return (
-                        <TouchableOpacity
-                          key={cat}
-                          style={[
-                            s.focusOption,
-                            selected && s.focusOptionActive,
-                          ]}
-                          onPress={() =>
-                            applyFocusChange(toggleFocus(focuses, cat))
-                          }
-                        >
-                          <Text
-                            style={[
-                              s.focusOptionText,
-                              selected && s.focusOptionTextActive,
-                            ]}
-                          >
-                            {getCategoryDisplayLabel(cat)}
-                          </Text>
-                          {selected && <Text style={s.focusCheck}>✓</Text>}
-                        </TouchableOpacity>
-                      );
-                    })}
-                    <TouchableOpacity
-                      style={s.focusDone}
-                      onPress={() => setShowFocusPicker(false)}
-                    >
-                      <Text style={s.focusDoneText}>DONE</Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
+                <View style={s.exercisesBlock}>
+                  <Text style={s.sectionLabel}>EXERCISES</Text>
 
-                {focuses.length > 0 && (
-                  <>
-                    <Text style={s.sectionLabel}>EXERCISES</Text>
-
-                    {exercises.length === 0 && (
-                      <View style={s.exEmpty}>
-                        <Text style={s.exEmptyText}>
-                          No exercises added yet
-                        </Text>
-                      </View>
-                    )}
-                    {exercises.map((ex, i) => (
-                      <View key={ex.name} style={s.exCard}>
-                        <View style={s.exCardTop}>
-                          <Text style={s.exName}>{ex.name}</Text>
-                          <View style={s.exCardTopRight}>
-                            <ExerciseInfoButton
-                              onPress={() => openInfo(ex.name)}
-                            />
-                            {isEditing && (
-                              <RemoveButton
-                                onPress={() => removeExercise(i)}
-                              />
-                            )}
-                          </View>
+                  {exercises.length === 0 && (
+                    <View style={s.exEmpty}>
+                      <Text style={s.exEmptyText}>
+                        {focuses.length === 0
+                          ? "Select a focus to add exercises"
+                          : "No exercises added yet"}
+                      </Text>
+                    </View>
+                  )}
+                  {exercises.map((ex, i) => (
+                    <View key={ex.name} style={s.exCard}>
+                      <View style={s.exCardTop}>
+                        <Text style={s.exName}>{ex.name}</Text>
+                        <View style={s.exCardTopRight}>
+                          <ExerciseInfoButton
+                            onPress={() => openInfo(ex.name)}
+                          />
+                          {isEditing && (
+                            <RemoveButton onPress={() => removeExercise(i)} />
+                          )}
                         </View>
                       </View>
-                    ))}
-                  </>
-                )}
+                    </View>
+                  ))}
+                </View>
               </>
             )}
 
@@ -444,14 +494,136 @@ export default function DaySetupScreen() {
           ]}
         >
           <TouchableOpacity
-            style={s.addExBtn}
-            onPress={() => setShowExPicker(true)}
+            style={[s.addExBtn, !canAddExercises && s.addExBtnDisabled]}
+            onPress={() => {
+              if (!canAddExercises) return;
+              setShowExPicker(true);
+            }}
+            disabled={!canAddExercises}
             testID="day-setup-add-exercise"
+            accessibilityState={{ disabled: !canAddExercises }}
           >
-            <Text style={s.addExBtnText}>+ Add Exercise</Text>
+            <Text
+              style={[
+                s.addExBtnText,
+                !canAddExercises && s.addExBtnTextDisabled,
+              ]}
+            >
+              + Add Exercise
+            </Text>
           </TouchableOpacity>
         </View>
       ) : null}
+
+      <Modal
+        visible={showSetupIntro}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowSetupIntro(false)}
+        testID="day-setup-intro-modal"
+      >
+        <Pressable
+          style={s.introOverlay}
+          onPress={() => setShowSetupIntro(false)}
+          testID="day-setup-intro-overlay"
+        >
+          <Pressable style={s.introCard} onPress={(e) => e.stopPropagation()}>
+            <View style={s.introIconWrap}>
+              <Ionicons name="flame-outline" size={26} color={colors.amber} />
+            </View>
+            <Text style={s.introTitle}>Set up this day</Text>
+            <Text style={s.introBody}>
+              First select a focus for the day, then choose the exercises you
+              want to train.
+            </Text>
+            <View style={s.introActions}>
+              <TouchableOpacity
+                style={s.introCancelBtn}
+                onPress={() => setShowSetupIntro(false)}
+                testID="day-setup-intro-cancel"
+              >
+                <Text style={s.introCancelText}>Not now</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={s.introContinueBtn}
+                onPress={continueFromIntro}
+                testID="day-setup-intro-continue"
+              >
+                <Text style={s.introContinueText}>Continue</Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <Modal
+        visible={showFocusPicker && focusDropdownLayout != null}
+        transparent
+        animationType="fade"
+        onRequestClose={closeFocusPicker}
+        testID="day-setup-focus-modal"
+      >
+        <View style={s.focusOverlayRoot} pointerEvents="box-none">
+          <Pressable
+            style={s.focusBackdrop}
+            onPress={closeFocusPicker}
+            testID="day-setup-focus-backdrop"
+          />
+          {focusDropdownLayout ? (
+            <View
+              style={[
+                s.focusDropdown,
+                {
+                  top: focusDropdownLayout.y,
+                  left: focusDropdownLayout.x,
+                  width: focusDropdownLayout.width,
+                },
+              ]}
+              testID="day-setup-focus-dropdown"
+            >
+              <ScrollView
+                style={s.focusDropdownList}
+                contentContainerStyle={s.focusDropdownListContent}
+                nestedScrollEnabled
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator
+                bounces={false}
+                testID="day-setup-focus-list"
+              >
+                {EXERCISE_CATEGORIES.map((cat) => {
+                  const selected = focuses.includes(cat);
+                  return (
+                    <TouchableOpacity
+                      key={cat}
+                      style={[s.focusOption, selected && s.focusOptionActive]}
+                      onPress={() =>
+                        applyFocusChange(toggleFocus(focuses, cat))
+                      }
+                    >
+                      <Text
+                        style={[
+                          s.focusOptionText,
+                          selected && s.focusOptionTextActive,
+                        ]}
+                      >
+                        {getCategoryDisplayLabel(cat)}
+                      </Text>
+                      {selected ? <Text style={s.focusCheck}>✓</Text> : null}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+              <TouchableOpacity
+                style={s.focusDone}
+                onPress={closeFocusPicker}
+                testID="day-setup-focus-done"
+              >
+                <Text style={s.focusDoneText}>DONE</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+        </View>
+      </Modal>
 
       <TemplateExercisePicker
         visible={showExPicker}
@@ -684,13 +856,39 @@ function createStyles(colors: ColorScheme) {
       color: colors.muted,
       fontSize: 10,
     },
+    focusOverlayRoot: {
+      flex: 1,
+    },
+    focusBackdrop: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: "transparent",
+    },
     focusDropdown: {
+      position: "absolute",
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: radius.md,
-      marginTop: 4,
       overflow: "hidden",
+      maxHeight: FOCUS_DROPDOWN_MAX_HEIGHT,
+      ...Platform.select({
+        ios: {
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.2,
+          shadowRadius: 16,
+        },
+        android: {
+          elevation: 12,
+        },
+        default: {},
+      }),
+    },
+    focusDropdownList: {
+      maxHeight: FOCUS_DROPDOWN_MAX_HEIGHT - 52,
+    },
+    focusDropdownListContent: {
+      flexGrow: 0,
     },
     focusOption: {
       padding: 14,
@@ -720,12 +918,103 @@ function createStyles(colors: ColorScheme) {
       padding: 14,
       alignItems: "center",
       backgroundColor: colors.amber + "11",
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
     },
     focusDoneText: {
       fontFamily: fonts.display,
       fontSize: 14,
       color: colors.amber,
       letterSpacing: 1,
+    },
+    exercisesBlock: {
+      zIndex: 1,
+    },
+    introOverlay: {
+      flex: 1,
+      backgroundColor: colors.bgOverlay,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: spacing.screenPadding,
+    },
+    introCard: {
+      width: "100%",
+      maxWidth: 340,
+      backgroundColor: colors.surface,
+      borderRadius: 22,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 22,
+      paddingTop: 26,
+      paddingBottom: 18,
+      alignItems: "center",
+      ...Platform.select({
+        ios: {
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 12 },
+          shadowOpacity: 0.18,
+          shadowRadius: 24,
+        },
+        android: {
+          elevation: 8,
+        },
+        default: {},
+      }),
+    },
+    introIconWrap: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: colors.amberDim,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 16,
+    },
+    introTitle: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 18,
+      color: colors.text,
+      textAlign: "center",
+      marginBottom: 8,
+    },
+    introBody: {
+      fontFamily: fonts.body,
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.subtext,
+      textAlign: "center",
+      marginBottom: 22,
+    },
+    introActions: {
+      flexDirection: "row",
+      gap: 10,
+      width: "100%",
+    },
+    introCancelBtn: {
+      flex: 1,
+      borderRadius: radius.lg,
+      paddingVertical: 14,
+      alignItems: "center",
+      backgroundColor: colors.elevated,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    introCancelText: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 15,
+      color: colors.text,
+    },
+    introContinueBtn: {
+      flex: 1.15,
+      borderRadius: radius.lg,
+      paddingVertical: 14,
+      alignItems: "center",
+      backgroundColor: colors.amber,
+    },
+    introContinueText: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 15,
+      color: "#0A0A0A",
     },
     exEmpty: {
       padding: 20,
@@ -767,10 +1056,17 @@ function createStyles(colors: ColorScheme) {
       paddingVertical: 14,
       alignItems: "center",
     },
+    addExBtnDisabled: {
+      borderColor: colors.border,
+      opacity: 0.55,
+    },
     addExBtnText: {
       fontFamily: fonts.bodySemi,
       fontSize: 14,
       color: colors.amber,
+    },
+    addExBtnTextDisabled: {
+      color: colors.muted,
     },
     restCard: {
       backgroundColor: colors.surface,

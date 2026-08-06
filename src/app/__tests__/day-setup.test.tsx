@@ -147,6 +147,16 @@ function resetStore() {
 
 function enterSetup() {
   fireEvent.press(screen.getByTestId("day-setup-setup"));
+  fireEvent.press(screen.getByTestId("day-setup-intro-continue"));
+}
+
+async function selectFocus(label: string) {
+  fireEvent.press(screen.getByTestId("day-setup-focus-trigger"));
+  await act(async () => {
+    await Promise.resolve();
+  });
+  fireEvent.press(screen.getByText(label));
+  fireEvent.press(screen.getByTestId("day-setup-focus-done"));
 }
 
 describe("DaySetupScreen", () => {
@@ -196,6 +206,21 @@ describe("DaySetupScreen", () => {
     expect(screen.queryByTestId("day-setup-setup")).toBeNull();
     expect(screen.getByText("Push-Up")).toBeTruthy();
     expect(screen.getByText("💪 Upper Body")).toBeTruthy();
+  });
+
+  it("shows an intro modal before entering setup", () => {
+    renderDaySetup();
+
+    fireEvent.press(screen.getByTestId("day-setup-setup"));
+
+    expect(screen.getByTestId("day-setup-intro-modal")).toBeTruthy();
+    expect(screen.getByText("Set up this day")).toBeTruthy();
+    expect(screen.queryByTestId("day-setup-save")).toBeNull();
+
+    fireEvent.press(screen.getByTestId("day-setup-intro-continue"));
+
+    expect(screen.getByTestId("day-setup-save")).toBeTruthy();
+    expect(screen.getByTestId("day-setup-add-exercise")).toBeDisabled();
   });
 
   it("enters edit mode from set up this day with save disabled until changes", () => {
@@ -288,8 +313,7 @@ describe("DaySetupScreen", () => {
     renderDaySetup();
     enterSetup();
 
-    fireEvent.press(screen.getByText("Select focus areas..."));
-    fireEvent.press(screen.getByText("💪 Upper Body"));
+    await selectFocus("💪 Upper Body");
     await act(async () => {
       fireEvent.press(screen.getByTestId("day-setup-save"));
     });
@@ -331,12 +355,11 @@ describe("DaySetupScreen", () => {
     expect(confirmDestructive).not.toHaveBeenCalled();
   });
 
-  it("prompts before leaving with unsaved changes", () => {
+  it("prompts before leaving with unsaved changes", async () => {
     renderDaySetup();
     enterSetup();
 
-    fireEvent.press(screen.getByText("Select focus areas..."));
-    fireEvent.press(screen.getByText("💪 Upper Body"));
+    await selectFocus("💪 Upper Body");
     fireEvent.press(screen.getByText("← BACK"));
 
     expect(confirmDestructive).toHaveBeenCalledWith(
@@ -347,21 +370,34 @@ describe("DaySetupScreen", () => {
     );
   });
 
-  it("only shows add exercise footer when a focus is selected in edit mode", () => {
+  it("shows add exercise disabled until a focus is selected", async () => {
     renderDaySetup();
     enterSetup();
 
-    expect(screen.queryByText("EXERCISES")).toBeNull();
-    expect(screen.queryByTestId("day-setup-add-exercise")).toBeNull();
+    expect(screen.getByText("Select a focus to add exercises")).toBeTruthy();
+    expect(screen.getByTestId("day-setup-add-exercise")).toBeDisabled();
 
-    fireEvent.press(screen.getByText("Select focus areas..."));
-    fireEvent.press(screen.getByText("💪 Upper Body"));
+    await selectFocus("💪 Upper Body");
 
-    expect(screen.getByText("EXERCISES")).toBeTruthy();
-    expect(screen.getByTestId("day-setup-add-exercise")).toBeTruthy();
+    expect(screen.getByText("No exercises added yet")).toBeTruthy();
+    expect(screen.getByTestId("day-setup-add-exercise")).not.toBeDisabled();
   });
 
-  it("clears discarded edits when leaving day setup", () => {
+  it("keeps focus options scrollable inside the dropdown", async () => {
+    renderDaySetup();
+    enterSetup();
+
+    fireEvent.press(screen.getByTestId("day-setup-focus-trigger"));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(screen.getByTestId("day-setup-focus-dropdown")).toBeTruthy();
+    expect(screen.getByTestId("day-setup-focus-list")).toBeTruthy();
+    expect(screen.getByTestId("day-setup-focus-done")).toBeTruthy();
+  });
+
+  it("clears discarded edits when leaving day setup", async () => {
     const confirm = confirmDestructive as jest.MockedFunction<
       typeof confirmDestructive
     >;
@@ -371,9 +407,7 @@ describe("DaySetupScreen", () => {
 
     renderDaySetup();
     enterSetup();
-    fireEvent.press(screen.getByText("Select focus areas..."));
-    fireEvent.press(screen.getByText("💪 Upper Body"));
-    fireEvent.press(screen.getByText("DONE"));
+    await selectFocus("💪 Upper Body");
 
     expect(screen.getByText("EXERCISES")).toBeTruthy();
     expect(screen.queryByTestId("day-setup-empty")).toBeNull();
@@ -386,7 +420,7 @@ describe("DaySetupScreen", () => {
     expect(screen.queryByTestId("day-setup-save")).toBeNull();
   });
 
-  it("opens the template exercise picker and adds selected exercises", () => {
+  it("opens the template exercise picker and adds selected exercises", async () => {
     useWorkoutStore.setState({
       libraryExercises: ["Push-Up", "Bench Press (Barbell)"],
     });
@@ -394,9 +428,7 @@ describe("DaySetupScreen", () => {
     renderDaySetup();
     enterSetup();
 
-    fireEvent.press(screen.getByText("Select focus areas..."));
-    fireEvent.press(screen.getByText("💪 Upper Body"));
-    fireEvent.press(screen.getByText("DONE"));
+    await selectFocus("💪 Upper Body");
     fireEvent.press(screen.getByTestId("day-setup-add-exercise"));
     fireEvent.press(screen.getByTestId("mock-exercise-picker"));
 
@@ -404,7 +436,7 @@ describe("DaySetupScreen", () => {
     expect(screen.queryByTestId("mock-exercise-picker")).toBeNull();
   });
 
-  it("falls back to the full catalogue when the library is empty", () => {
+  it("falls back to the full catalogue when the library is empty", async () => {
     useWorkoutStore.setState({
       libraryExercises: [],
     });
@@ -412,15 +444,13 @@ describe("DaySetupScreen", () => {
     renderDaySetup();
     enterSetup();
 
-    fireEvent.press(screen.getByText("Select focus areas..."));
-    fireEvent.press(screen.getByText("💪 Upper Body"));
-    fireEvent.press(screen.getByText("DONE"));
+    await selectFocus("💪 Upper Body");
     fireEvent.press(screen.getByTestId("day-setup-add-exercise"));
 
     expect(screen.getByText("Using full catalogue")).toBeTruthy();
   });
 
-  it("uses the saved library pool when exercises exist", () => {
+  it("uses the saved library pool when exercises exist", async () => {
     useWorkoutStore.setState({
       libraryExercises: ["Push-Up", "Bench Press (Barbell)"],
     });
@@ -428,9 +458,7 @@ describe("DaySetupScreen", () => {
     renderDaySetup();
     enterSetup();
 
-    fireEvent.press(screen.getByText("Select focus areas..."));
-    fireEvent.press(screen.getByText("💪 Upper Body"));
-    fireEvent.press(screen.getByText("DONE"));
+    await selectFocus("💪 Upper Body");
     fireEvent.press(screen.getByTestId("day-setup-add-exercise"));
 
     expect(screen.getByText(/Using library pool/)).toBeTruthy();
