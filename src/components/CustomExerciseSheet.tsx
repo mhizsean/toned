@@ -17,6 +17,7 @@ import {
   RepLabel,
 } from "../data/exerciseTypes";
 import BottomSheet from "./BottomSheet";
+import PrimaryButton from "./PrimaryButton";
 import { useWorkoutStore } from "../store/workoutStore";
 import { isDuplicateExerciseName, normalizeCustomExerciseName } from "../utils/exerciseCatalogue";
 
@@ -175,15 +176,12 @@ export default function CustomExerciseSheet({
         </ScrollView>
 
         <View style={s.footer}>
-          <TouchableOpacity
-            style={[s.saveBtn, isSaving && s.saveBtnDisabled]}
+          <PrimaryButton
+            label={isSaving ? "SAVING…" : "SAVE TO LIBRARY"}
             onPress={handleSave}
             disabled={isSaving}
-          >
-            <Text style={s.saveBtnText}>
-              {isSaving ? "SAVING…" : "SAVE TO LIBRARY"}
-            </Text>
-          </TouchableOpacity>
+            style={{ marginBottom: 10 }}
+          />
 
           <TouchableOpacity style={s.cancelBtn} onPress={handleClose}>
             <Text style={s.cancelBtnText}>CANCEL</Text>
@@ -295,22 +293,6 @@ function createStyles(colors: ColorScheme) {
       paddingTop: 12,
       borderTopWidth: 1,
       borderTopColor: colors.border,
-    },
-    saveBtn: {
-      backgroundColor: colors.amber,
-      borderRadius: 8,
-      padding: 16,
-      alignItems: "center",
-      marginBottom: 10,
-    },
-    saveBtnDisabled: {
-      opacity: 0.6,
-    },
-    saveBtnText: {
-      fontFamily: fonts.display,
-      fontSize: 18,
-      color: colors.background,
-      letterSpacing: 1,
     },
     cancelBtn: {
       alignItems: "center",

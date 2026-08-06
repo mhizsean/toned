@@ -25,6 +25,7 @@ import { useMemo } from "react";
 import ExerciseInfoButton from "../components/ExerciseInfoButton";
 import RemoveButton from "../components/RemoveButton";
 import ExerciseInfoSheet from "../components/ExerciseInfoSheet";
+import PrimaryButton from "../components/PrimaryButton";
 import { useExerciseInfoSheet } from "../hooks/useExerciseInfoSheet";
 import { pluralize } from "../utils/text";
 import { getTopReps, getTopWeight } from "../utils/formatWorkout";
@@ -571,28 +572,13 @@ export default function SessionScreen() {
                       <View style={s.removeSpacer} />
                     </View>
 
-                    <TouchableOpacity
-                      style={[
-                        s.logWorkoutBtn,
-                        !canLogSet &&
-                          ex.sets.length === 0 &&
-                          s.logWorkoutBtnDisabled,
-                      ]}
+                    <PrimaryButton
+                      label="LOG WORKOUT"
                       onPress={() => handleLogWorkout(exIdx)}
                       disabled={!canLogSet && ex.sets.length === 0}
                       testID={`log-workout-${exIdx}`}
-                    >
-                      <Text
-                        style={[
-                          s.logWorkoutBtnText,
-                          !canLogSet &&
-                            ex.sets.length === 0 &&
-                            s.logWorkoutBtnTextDisabled,
-                        ]}
-                      >
-                        LOG WORKOUT
-                      </Text>
-                    </TouchableOpacity>
+                      style={{ marginTop: 8 }}
+                    />
                   </View>
                 )}
               </View>
@@ -609,9 +595,10 @@ export default function SessionScreen() {
               </TouchableOpacity>
 
               {activeSession.exercises.length > 0 && (
-                <TouchableOpacity style={s.finishBtn} onPress={handleFinish}>
-                  <Text style={s.finishBtnText}>FINISH SESSION ✓</Text>
-                </TouchableOpacity>
+                <PrimaryButton
+                  label="FINISH SESSION ✓"
+                  onPress={handleFinish}
+                />
               )}
             </>
           )}
@@ -927,25 +914,6 @@ function createStyles(colors: ColorScheme) {
     removeSpacer: {
       width: 14,
     },
-    logWorkoutBtn: {
-      backgroundColor: colors.amber,
-      borderRadius: 8,
-      paddingVertical: 14,
-      alignItems: "center",
-      marginTop: 8,
-    },
-    logWorkoutBtnDisabled: {
-      opacity: 0.4,
-    },
-    logWorkoutBtnText: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 12,
-      color: colors.background,
-      letterSpacing: 1.5,
-    },
-    logWorkoutBtnTextDisabled: {
-      color: colors.muted,
-    },
     addExBtn: {
       borderWidth: 1,
       borderColor: colors.amber + "66",
@@ -960,18 +928,6 @@ function createStyles(colors: ColorScheme) {
       fontSize: 16,
       color: colors.amber,
       letterSpacing: 1,
-    },
-    finishBtn: {
-      backgroundColor: colors.amber,
-      borderRadius: 8,
-      padding: 16,
-      alignItems: "center",
-    },
-    finishBtnText: {
-      fontFamily: fonts.display,
-      fontSize: 20,
-      color: colors.background,
-      letterSpacing: 2,
     },
   });
 }

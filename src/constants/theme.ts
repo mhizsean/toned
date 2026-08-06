@@ -9,6 +9,7 @@ export const darkColors = {
   muted: "rgba(255,255,255,0.35)",
   subtext: "rgba(255,255,255,0.50)",
   amber: "#F59E0B",
+  amberBright: "#FBBF24",
   amberDim: "rgba(245,158,11,0.22)",
   amberGlow: "rgba(245,158,11,0.28)",
   activeBanner: "rgba(245,158,11,0.12)",
@@ -35,6 +36,7 @@ export const lightColors = {
   muted: "rgba(0,0,0,0.35)",
   subtext: "rgba(0,0,0,0.50)",
   amber: "#D97706",
+  amberBright: "#FBBF24",
   amberDim: "rgba(217,119,6,0.22)",
   amberGlow: "rgba(217,119,6,0.28)",
   activeBanner: "rgba(217,119,6,0.12)",
@@ -49,6 +51,14 @@ export const lightColors = {
   doneBorder: "rgba(16,185,129,0.35)",
   bgOverlay: "#00000066",
 };
+
+/** Primary CTA fill: top → bottom (dark theme) */
+export const amberGradientDark = ["#FBBF24", "#F59E0B"] as const;
+/** Primary CTA fill: top → bottom (light theme) */
+export const amberGradientLight = ["#FE9A00", "#D97706"] as const;
+
+export const primaryButtonLabelDark = "#08080E";
+export const primaryButtonLabelLight = "#FFFFFF";
 
 export const fonts = {
   display: "BebasNeue_400Regular",

@@ -4,8 +4,6 @@ import {
   Text,
   Image,
   StyleSheet,
-  TouchableOpacity,
-  Platform,
 } from "react-native";
 import Constants from "expo-constants";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -13,6 +11,7 @@ import { fonts } from "../constants/theme";
 import { useWorkoutStore } from "../store/workoutStore";
 import { formatStreakDisplay, getCurrentStreak } from "../utils/streak";
 import { getWelcomeCta, hasWorkoutSetup, WelcomeRoute } from "../utils/welcome";
+import PrimaryButton from "./PrimaryButton";
 
 type Props = {
   onContinue: (route: WelcomeRoute) => void;
@@ -54,16 +53,13 @@ export default function WelcomeScreen({ onContinue }: Props) {
         </View>
 
         <View style={styles.footer}>
-          <TouchableOpacity
-            style={styles.cta}
-            activeOpacity={0.85}
+          <PrimaryButton
+            label={cta.label}
             onPress={() => onContinue(cta.route)}
             testID={
               cta.route === "/plan" ? "welcome-enter-plan" : "welcome-get-toned"
             }
-          >
-            <Text style={styles.ctaLabel}>{cta.label}</Text>
-          </TouchableOpacity>
+          />
 
           <Text style={styles.meta}>
             v{appVersion} · Account creation optional
@@ -143,32 +139,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 20,
     paddingBottom: 8,
-  },
-  cta: {
-    alignSelf: "stretch",
-    backgroundColor: "#F59E0B",
-    borderRadius: 16,
-    paddingVertical: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    ...Platform.select({
-      ios: {
-        shadowColor: "#F59E0B",
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.45,
-        shadowRadius: 18,
-      },
-      android: {
-        elevation: 8,
-      },
-      default: {},
-    }),
-  },
-  ctaLabel: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 15,
-    letterSpacing: 1.6,
-    color: "#0A0A0A",
   },
   meta: {
     fontFamily: fonts.body,

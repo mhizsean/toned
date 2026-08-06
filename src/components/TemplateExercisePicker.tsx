@@ -11,6 +11,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { ColorScheme, fonts, radius, spacing } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import BottomSheet from "./BottomSheet";
+import PrimaryButton from "./PrimaryButton";
 import { ExerciseCategory } from "../data/exerciseTypes";
 import { ExerciseInfo } from "../data/exerciseCatalogue";
 import {
@@ -280,16 +281,13 @@ export default function TemplateExercisePicker({
           }}
         />
 
-        <TouchableOpacity
-          style={[s.addBtn, selected.length === 0 && s.addBtnDisabled]}
+        <PrimaryButton
+          label={`Add Selected (${selected.length})`}
           onPress={handleAdd}
           disabled={selected.length === 0}
           testID="template-exercise-picker-add"
-        >
-          <Text style={s.addBtnText}>
-            {`Add Selected (${selected.length})`}
-          </Text>
-        </TouchableOpacity>
+          style={{ marginTop: 4 }}
+        />
       </View>
     </BottomSheet>
   );
@@ -429,21 +427,6 @@ function createStyles(colors: ColorScheme) {
       color: colors.muted,
       textAlign: "center",
       lineHeight: 20,
-    },
-    addBtn: {
-      backgroundColor: colors.amber,
-      borderRadius: radius.lg,
-      paddingVertical: 16,
-      alignItems: "center",
-      marginTop: 4,
-    },
-    addBtnDisabled: {
-      opacity: 0.45,
-    },
-    addBtnText: {
-      fontFamily: fonts.bodySemi,
-      fontSize: 15,
-      color: "#0A0A0A",
     },
   });
 }

@@ -4,7 +4,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Platform,
 } from "react-native";
 import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
 import { formatDate, SESSION_DATE_FORMAT } from "../constants/storage";
@@ -24,6 +23,7 @@ import GetStartedTimeline, {
 } from "../components/GetStartedTimeline";
 import HomeQuoteCard from "../components/HomeQuoteCard";
 import QuickStartSessions from "../components/QuickStartSessions";
+import PrimaryButton from "../components/PrimaryButton";
 import ExerciseTag, { ExerciseTagRow } from "../components/ExerciseTag";
 import { pluralize } from "../utils/text";
 import { isDoneForToday, isSameCalendarDay } from "../utils/todayWorkout";
@@ -210,15 +210,15 @@ export default function HomeScreen() {
                 {`${pluralize(activeSession.exercises.length, "exercise")} logged`}
               </Text>
             </View>
-            <TouchableOpacity
-              style={s.resumeBtn}
+            <PrimaryButton
+              label="RESUME →"
               onPress={() => {
                 resumeSessionTimer();
                 router.replace("/session");
               }}
-            >
-              <Text style={s.resumeBtnText}>RESUME →</Text>
-            </TouchableOpacity>
+              fullWidth={false}
+              compact
+            />
           </View>
         ) : !hasTodayPlan ? (
           <>
@@ -441,27 +441,6 @@ function createStyles(colors: ColorScheme) {
       fontSize: 12,
       color: colors.subtext,
       marginTop: 3,
-    },
-    resumeBtn: {
-      backgroundColor: colors.amber,
-      borderRadius: radius.sm,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      ...Platform.select({
-        ios: {
-          shadowColor: colors.amber,
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.3,
-          shadowRadius: 8,
-        },
-        default: {},
-      }),
-    },
-    resumeBtnText: {
-      fontFamily: fonts.bodySemi,
-      fontSize: 12,
-      color: "#0A0A0A",
-      letterSpacing: 1,
     },
   });
 }

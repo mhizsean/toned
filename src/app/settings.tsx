@@ -20,6 +20,9 @@ import { PRIVACY_POLICY_URL, SUPPORT_FORM_URL } from "../constants/links";
 import { useWorkoutStore } from "../store/workoutStore";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { confirmDestructive } from "../utils/alerts";
+import PrimaryButton, {
+  getPrimaryButtonLabelStyle,
+} from "../components/PrimaryButton";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -157,15 +160,24 @@ export default function SettingsScreen() {
             </View>
           </View>
           <View style={s.authActions}>
-            <TouchableOpacity
-              style={[s.authBtn, s.authBtnPrimary]}
+            <PrimaryButton
               onPress={() => {}}
               testID="settings-sign-up"
-              activeOpacity={0.85}
+              fullWidth={false}
+              style={{ flex: 1 }}
+              contentStyle={{
+                flexDirection: "row",
+                gap: 8,
+                paddingVertical: 12,
+              }}
             >
-              <Ionicons name="person-add-outline" size={16} color="#111111" />
-              <Text style={s.authBtnPrimaryText}>Sign Up</Text>
-            </TouchableOpacity>
+              <Ionicons
+                name="person-add-outline"
+                size={16}
+                color={isDark ? "#08080E" : "#FFFFFF"}
+              />
+              <Text style={getPrimaryButtonLabelStyle(isDark)}>Sign Up</Text>
+            </PrimaryButton>
             <TouchableOpacity
               style={[s.authBtn, s.authBtnSecondary]}
               onPress={() => {}}
@@ -391,14 +403,6 @@ function createStyles(colors: ColorScheme) {
       gap: 8,
       paddingVertical: 12,
       borderRadius: 10,
-    },
-    authBtnPrimary: {
-      backgroundColor: colors.amber,
-    },
-    authBtnPrimaryText: {
-      fontFamily: fonts.bodySemi,
-      fontSize: 14,
-      color: "#111111",
     },
     authBtnSecondary: {
       backgroundColor: colors.elevated,

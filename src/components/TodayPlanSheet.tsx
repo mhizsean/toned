@@ -12,6 +12,7 @@ import { fonts, ColorScheme } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { PlannedScheduleExercise } from "../types";
 import BottomSheet from "./BottomSheet";
+import PrimaryButton from "./PrimaryButton";
 
 const SHEET_MAX_HEIGHT_RATIO = 0.85;
 const BOTTOM_SHEET_CHROME = 60;
@@ -91,9 +92,10 @@ export default function TodayPlanSheet({
         style={s.footer}
         onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
       >
-        <TouchableOpacity style={s.primaryBtn} onPress={onStartWithPlan}>
-          <Text style={s.primaryBtnText}>START WITH TODAY'S PLAN</Text>
-        </TouchableOpacity>
+        <PrimaryButton
+          label="START WITH TODAY'S PLAN"
+          onPress={onStartWithPlan}
+        />
 
         <TouchableOpacity style={s.secondaryBtn} onPress={onStartBlank}>
           <Text style={s.secondaryBtnText}>START BLANK SESSION</Text>
@@ -162,18 +164,6 @@ function createStyles(colors: ColorScheme) {
     footer: {
       paddingTop: 12,
       gap: 10,
-    },
-    primaryBtn: {
-      backgroundColor: colors.amber,
-      borderRadius: 8,
-      padding: 16,
-      alignItems: "center",
-    },
-    primaryBtnText: {
-      fontFamily: fonts.display,
-      fontSize: 18,
-      color: colors.background,
-      letterSpacing: 1,
     },
     secondaryBtn: {
       borderWidth: 1,

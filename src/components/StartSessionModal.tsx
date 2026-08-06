@@ -12,6 +12,7 @@ import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { SessionTemplate } from "../data/sessionTemplates";
 import { pluralize } from "../utils/text";
+import PrimaryButton from "./PrimaryButton";
 
 type Props = {
   visible: boolean;
@@ -83,14 +84,13 @@ export default function StartSessionModal({
             >
               <Text style={s.cancelText}>Cancel</Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={s.confirmBtn}
+            <PrimaryButton
+              label="Start Session"
               onPress={onConfirm}
-              activeOpacity={0.9}
               testID="start-session-confirm"
-            >
-              <Text style={s.confirmText}>Start Session</Text>
-            </TouchableOpacity>
+              fullWidth={false}
+              style={{ flex: 1.15 }}
+            />
           </View>
         </Pressable>
       </Pressable>
@@ -206,18 +206,6 @@ function createStyles(colors: ColorScheme) {
       fontFamily: fonts.bodySemi,
       fontSize: 15,
       color: colors.text,
-    },
-    confirmBtn: {
-      flex: 1.15,
-      borderRadius: radius.lg,
-      paddingVertical: 14,
-      alignItems: "center",
-      backgroundColor: colors.amber,
-    },
-    confirmText: {
-      fontFamily: fonts.bodySemi,
-      fontSize: 15,
-      color: "#0A0A0A",
     },
   });
 }

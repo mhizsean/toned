@@ -17,6 +17,7 @@ import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { useWorkoutStore } from "../store/workoutStore";
 import TemplateExercisePicker from "../components/TemplateExercisePicker";
+import PrimaryButton from "../components/PrimaryButton";
 import { confirmDestructive } from "../utils/alerts";
 import {
   SessionTemplateExercise,
@@ -307,13 +308,13 @@ export default function EditSessionTemplateScreen() {
         >
           <Text style={s.cancelText}>Cancel</Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={s.saveBtn}
+        <PrimaryButton
+          label="Save"
           onPress={() => void handleSave()}
           testID="edit-template-save"
-        >
-          <Text style={s.saveText}>Save</Text>
-        </TouchableOpacity>
+          fullWidth={false}
+          style={{ flex: 1 }}
+        />
       </View>
 
       <TemplateExercisePicker
@@ -364,13 +365,13 @@ export default function EditSessionTemplateScreen() {
               >
                 <Text style={s.cancelText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={s.saveBtn}
+              <PrimaryButton
+                label="Done"
                 onPress={applySetsEditor}
                 testID="edit-template-sets-apply"
-              >
-                <Text style={s.saveText}>Done</Text>
-              </TouchableOpacity>
+                fullWidth={false}
+                style={{ flex: 1 }}
+              />
             </View>
           </View>
         </View>
@@ -544,18 +545,6 @@ function createStyles(colors: ColorScheme) {
       fontFamily: fonts.bodySemi,
       fontSize: 15,
       color: colors.text,
-    },
-    saveBtn: {
-      flex: 1,
-      borderRadius: radius.lg,
-      paddingVertical: 14,
-      alignItems: "center",
-      backgroundColor: colors.amber,
-    },
-    saveText: {
-      fontFamily: fonts.bodySemi,
-      fontSize: 15,
-      color: "#0A0A0A",
     },
     missing: {
       flex: 1,

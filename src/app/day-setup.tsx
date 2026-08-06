@@ -31,6 +31,7 @@ import ExerciseInfoButton from "../components/ExerciseInfoButton";
 import RemoveButton from "../components/RemoveButton";
 import ExerciseInfoSheet from "../components/ExerciseInfoSheet";
 import TemplateExercisePicker from "../components/TemplateExercisePicker";
+import PrimaryButton from "../components/PrimaryButton";
 import { useExerciseInfoSheet } from "../hooks/useExerciseInfoSheet";
 import { confirmDestructive } from "../utils/alerts";
 import {
@@ -298,18 +299,14 @@ export default function DaySetupScreen() {
         <Text style={s.title}>{day.toUpperCase()}</Text>
         <View style={[s.headerSide, s.headerSideRight]}>
           {isEditing ? (
-            <TouchableOpacity
-              style={[s.savePill, saveDisabled && s.savePillDisabled]}
+            <PrimaryButton
+              label={isSaving ? "SAVING…" : "SAVE"}
               onPress={() => void handleSave()}
               disabled={saveDisabled}
               testID="day-setup-save"
-            >
-              <Text
-                style={[s.savePillText, saveDisabled && s.savePillTextDisabled]}
-              >
-                {isSaving ? "SAVING…" : "SAVE"}
-              </Text>
-            </TouchableOpacity>
+              compact
+              fullWidth={false}
+            />
           ) : hasPlan ? (
             <TouchableOpacity onPress={enterEdit} testID="day-setup-edit">
               <Text style={s.edit}>EDIT</Text>
@@ -365,14 +362,12 @@ export default function DaySetupScreen() {
             </View>
             <Text style={s.emptyTitle}>No plan set for this day</Text>
             <Text style={s.emptySub}>Tap Set up to get started</Text>
-            <TouchableOpacity
-              style={s.setupBtn}
+            <PrimaryButton
+              label="SET UP THIS DAY"
               onPress={openSetupIntro}
-              activeOpacity={0.9}
               testID="day-setup-setup"
-            >
-              <Text style={s.setupBtnText}>SET UP THIS DAY</Text>
-            </TouchableOpacity>
+              style={{ marginTop: 4 }}
+            />
           </View>
         ) : (
           <>
@@ -544,13 +539,13 @@ export default function DaySetupScreen() {
               >
                 <Text style={s.introCancelText}>Not now</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={s.introContinueBtn}
+              <PrimaryButton
+                label="Continue"
                 onPress={continueFromIntro}
                 testID="day-setup-intro-continue"
-              >
-                <Text style={s.introContinueText}>Continue</Text>
-              </TouchableOpacity>
+                fullWidth={false}
+                style={{ flex: 1.15 }}
+              />
             </View>
           </Pressable>
         </Pressable>
@@ -688,24 +683,6 @@ function createStyles(colors: ColorScheme) {
       color: colors.amber,
       letterSpacing: 1,
     },
-    savePill: {
-      backgroundColor: colors.amber,
-      borderRadius: radius.sm,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-    },
-    savePillDisabled: {
-      opacity: 0.4,
-    },
-    savePillText: {
-      fontFamily: fonts.display,
-      fontSize: 14,
-      color: "#0A0A0A",
-      letterSpacing: 1,
-    },
-    savePillTextDisabled: {
-      color: "#0A0A0A",
-    },
     footer: {
       paddingHorizontal: spacing.screenPadding,
       paddingTop: 12,
@@ -787,19 +764,6 @@ function createStyles(colors: ColorScheme) {
       color: colors.muted,
       textAlign: "center",
       marginBottom: 24,
-    },
-    setupBtn: {
-      backgroundColor: colors.amber,
-      borderRadius: 999,
-      paddingVertical: 16,
-      paddingHorizontal: 36,
-      alignItems: "center",
-    },
-    setupBtnText: {
-      fontFamily: fonts.display,
-      fontSize: 16,
-      color: "#0A0A0A",
-      letterSpacing: 1,
     },
     focusBtn: {
       backgroundColor: colors.surface,
@@ -1003,18 +967,6 @@ function createStyles(colors: ColorScheme) {
       fontFamily: fonts.bodySemi,
       fontSize: 15,
       color: colors.text,
-    },
-    introContinueBtn: {
-      flex: 1.15,
-      borderRadius: radius.lg,
-      paddingVertical: 14,
-      alignItems: "center",
-      backgroundColor: colors.amber,
-    },
-    introContinueText: {
-      fontFamily: fonts.bodySemi,
-      fontSize: 15,
-      color: "#0A0A0A",
     },
     exEmpty: {
       padding: 20,

@@ -11,6 +11,7 @@ import {
 import { fonts, ColorScheme } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import BottomSheet from "./BottomSheet";
+import PrimaryButton from "./PrimaryButton";
 import {
   PRESET_WEIGHTS,
   findPresetWeight,
@@ -124,9 +125,11 @@ export default function WeightPickerSheet({
         resetKey={resetKey}
       />
 
-      <TouchableOpacity style={s.confirmBtn} onPress={handleConfirm}>
-        <Text style={s.confirmBtnText}>CONFIRM</Text>
-      </TouchableOpacity>
+      <PrimaryButton
+        label="CONFIRM"
+        onPress={handleConfirm}
+        style={{ marginTop: 20 }}
+      />
     </BottomSheet>
   );
 }
@@ -146,19 +149,6 @@ function createStyles(colors: ColorScheme) {
       color: colors.amber,
       textAlign: "center",
       marginBottom: 16,
-    },
-    confirmBtn: {
-      backgroundColor: colors.amber,
-      borderRadius: 8,
-      padding: 14,
-      alignItems: "center",
-      marginTop: 20,
-    },
-    confirmBtnText: {
-      fontFamily: fonts.display,
-      fontSize: 18,
-      color: colors.background,
-      letterSpacing: 1,
     },
   });
 }

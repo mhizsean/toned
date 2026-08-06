@@ -11,6 +11,7 @@ import {
 import { fonts, ColorScheme } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import BottomSheet from "./BottomSheet";
+import PrimaryButton from "./PrimaryButton";
 import {
   durationToParts,
   durationToSeconds,
@@ -140,16 +141,14 @@ export default function DurationPickerSheet({
         />
       </View>
 
-      <TouchableOpacity
-        style={[s.confirmBtn, !canConfirm && s.confirmBtnDisabled]}
+      <PrimaryButton
+        label="CONFIRM"
         disabled={!canConfirm}
         onPress={() => {
           onConfirm(totalSeconds);
           onClose();
         }}
-      >
-        <Text style={s.confirmBtnText}>CONFIRM</Text>
-      </TouchableOpacity>
+      />
     </BottomSheet>
   );
 }
@@ -182,21 +181,6 @@ function createStyles(colors: ColorScheme) {
       fontSize: 28,
       color: colors.text,
       marginTop: 24,
-    },
-    confirmBtn: {
-      backgroundColor: colors.amber,
-      borderRadius: 8,
-      padding: 14,
-      alignItems: "center",
-    },
-    confirmBtnDisabled: {
-      opacity: 0.4,
-    },
-    confirmBtnText: {
-      fontFamily: fonts.display,
-      fontSize: 18,
-      color: colors.background,
-      letterSpacing: 1,
     },
   });
 }

@@ -26,6 +26,7 @@ import {
 } from "../data/sessionTemplates";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { pastelForId } from "../utils/pastelColors";
+import PrimaryButton from "../components/PrimaryButton";
 
 const COPPER = "#C1653F";
 
@@ -129,14 +130,11 @@ export default function SessionsScreen() {
               You haven't saved any templates yet. Save one from a workout you
               like, or browse system templates to get started.
             </Text>
-            <TouchableOpacity
-              style={s.savedEmptyBtn}
+            <PrimaryButton
+              label="Browse All Templates"
               onPress={() => setFilter("all")}
-              activeOpacity={0.9}
               testID="sessions-browse-all"
-            >
-              <Text style={s.savedEmptyBtnText}>Browse All Templates</Text>
-            </TouchableOpacity>
+            />
           </View>
         ) : null}
         {templates.length === 0 && filter !== "saved" ? (
@@ -354,18 +352,6 @@ function createStyles(colors: ColorScheme) {
       textAlign: "center",
       marginBottom: 22,
       paddingHorizontal: 4,
-    },
-    savedEmptyBtn: {
-      alignSelf: "stretch",
-      backgroundColor: colors.amber,
-      borderRadius: 999,
-      paddingVertical: 15,
-      alignItems: "center",
-    },
-    savedEmptyBtnText: {
-      fontFamily: fonts.bodySemi,
-      fontSize: 15,
-      color: "#0A0A0A",
     },
   });
 }

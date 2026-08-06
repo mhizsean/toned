@@ -17,6 +17,7 @@ import { WorkoutSet } from "../types";
 import { pluralize } from "../utils/text";
 import RemoveTemplateModal from "../components/RemoveTemplateModal";
 import StartSessionModal from "../components/StartSessionModal";
+import PrimaryButton from "../components/PrimaryButton";
 import {
   formatSessionTemplateSetReps,
   getSessionTemplateById,
@@ -160,14 +161,11 @@ export default function SessionTemplateScreen() {
       </ScrollView>
 
       <View style={s.footer}>
-        <TouchableOpacity
-          style={s.startBtn}
+        <PrimaryButton
+          label="Start"
           onPress={() => setShowStartModal(true)}
-          activeOpacity={0.9}
           testID="session-template-start"
-        >
-          <Text style={s.startBtnText}>Start</Text>
-        </TouchableOpacity>
+        />
         <View style={s.secondaryRow}>
           <TouchableOpacity
             style={s.secondaryBtn}
@@ -349,26 +347,6 @@ function createStyles(colors: ColorScheme) {
       // borderTopWidth: 1,
       // borderTopColor: colors.border,
       backgroundColor: colors.background,
-    },
-    startBtn: {
-      backgroundColor: colors.amber,
-      borderRadius: radius.lg,
-      paddingVertical: 16,
-      alignItems: "center",
-      ...Platform.select({
-        ios: {
-          shadowColor: colors.amber,
-          shadowOffset: { width: 0, height: 6 },
-          shadowOpacity: 0.28,
-          shadowRadius: 12,
-        },
-        default: {},
-      }),
-    },
-    startBtnText: {
-      fontFamily: fonts.bodySemi,
-      fontSize: 16,
-      color: "#0A0A0A",
     },
     secondaryRow: {
       flexDirection: "row",

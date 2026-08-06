@@ -14,6 +14,7 @@ import { DaySchedule } from "../types";
 import { getTypeBadge } from "../constants/planning";
 import { formatFocusesDisplay } from "../data/exerciseTypes";
 import { stripEmoji } from "../utils/text";
+import PrimaryButton from "./PrimaryButton";
 
 const PREVIEW_COUNT = 3;
 const PILL_GLOW_SIZE = 160;
@@ -188,17 +189,15 @@ export default function TodayPlanHeroCard({
           ) : null
         ) : (
           <>
-            <TouchableOpacity
-              style={[s.cta, !canStart && s.ctaDisabled]}
-              onPress={canStart && hasExercises ? onStartWithPlan : undefined}
+            <PrimaryButton
+              label="START WITH TODAY'S PLAN"
+              onPress={() => {
+                if (canStart && hasExercises) onStartWithPlan();
+              }}
               disabled={!canStart || !hasExercises}
-              activeOpacity={0.85}
               testID="start-with-today-plan"
-            >
-              <Text style={[s.ctaText, !canStart && s.ctaTextDisabled]}>
-                START WITH TODAY'S PLAN
-              </Text>
-            </TouchableOpacity>
+              style={{ marginTop: 18 }}
+            />
 
             {canStart ? (
               <TouchableOpacity onPress={onStartBlank} activeOpacity={0.75}>
@@ -342,39 +341,6 @@ function createStyles(colors: ColorScheme) {
       color: colors.subtext,
       lineHeight: 20,
       marginBottom: 8,
-    },
-    cta: {
-      marginTop: 18,
-      backgroundColor: colors.amber,
-      borderRadius: radius.lg,
-      paddingVertical: 16,
-      alignItems: "center",
-      ...Platform.select({
-        ios: {
-          shadowColor: colors.amber,
-          shadowOffset: { width: 0, height: 6 },
-          shadowOpacity: 0.35,
-          shadowRadius: 12,
-        },
-        android: {
-          elevation: 4,
-        },
-        default: {},
-      }),
-    },
-    ctaDisabled: {
-      backgroundColor: colors.elevated,
-      shadowOpacity: 0,
-      elevation: 0,
-    },
-    ctaText: {
-      fontFamily: fonts.bodySemi,
-      fontSize: 13,
-      letterSpacing: 1.2,
-      color: "#0A0A0A",
-    },
-    ctaTextDisabled: {
-      color: colors.muted,
     },
     blankLink: {
       marginTop: 14,
