@@ -1,12 +1,13 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react-native";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import SettingsScreen from "../settings";
 import { AUTH_ROUTES, PROFILE_ROUTES } from "../../constants/auth";
 import { useProfileStore } from "../../store/profileStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { EMPTY_PROFILE } from "../../types/profile";
 
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
@@ -39,6 +40,16 @@ function renderSettings() {
   );
 }
 
+const SIGNED_IN_PROFILE = {
+  ...EMPTY_PROFILE,
+  name: "Sean",
+  email: "www@example.com",
+  age: "28",
+  goals: ["build-muscle" as const],
+  frequency: "3-4x" as const,
+  experience: "intermediate" as const,
+};
+
 describe("SettingsScreen account card", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -46,6 +57,7 @@ describe("SettingsScreen account card", () => {
       profile: null,
       loaded: true,
       isSignedIn: false,
+      signOut: useProfileStore.getState().signOut,
     });
   });
 
@@ -57,28 +69,17 @@ describe("SettingsScreen account card", () => {
 
     fireEvent.press(screen.getByTestId("settings-log-in"));
     expect(router.push).toHaveBeenCalledWith(AUTH_ROUTES.login);
+    expect(screen.queryByTestId("settings-log-out")).toBeNull();
+    expect(screen.queryByTestId("settings-delete-account")).toBeNull();
   });
 
-  it("shows the signed-in profile card and opens profile", () => {
+  it("shows the signed-in profile card and opens profile view", () => {
     useProfileStore.setState({
       isSignedIn: true,
       loaded: true,
       profile: {
-        name: "Sean",
-        email: "www@example.com",
-        age: "28",
-        goals: ["build-muscle"],
-        frequency: "3-4x",
-        experience: "intermediate",
-        limitations: "",
-        height: "",
-        heightUnit: "cm",
-        weight: "",
-        weightUnit: "kg",
-        bodyGoal: "",
-        bodyGoalDate: "",
-        trainLocation: null,
-        favouriteExercises: [],
+        ...SIGNED_IN_PROFILE,
+        goals: [...SIGNED_IN_PROFILE.goals],
       },
     });
 
@@ -86,13 +87,79 @@ describe("SettingsScreen account card", () => {
 
     expect(screen.getByText("Sean")).toBeTruthy();
     expect(screen.getByText("www@example.com")).toBeTruthy();
-    expect(screen.getByText("Edit Profile →")).toBeTruthy();
+    expect(screen.getByText("Your Profile →")).toBeTruthy();
     expect(screen.getByText("S")).toBeTruthy();
     expect(screen.queryByTestId("settings-sign-up")).toBeNull();
     expect(screen.queryByTestId("settings-log-in")).toBeNull();
+    expect(screen.getByTestId("settings-log-out")).toBeTruthy();
+    expect(screen.getByTestId("settings-delete-account")).toBeTruthy();
 
     fireEvent.press(screen.getByTestId("settings-account"));
 
     expect(router.push).toHaveBeenCalledWith(PROFILE_ROUTES.profile);
+  });
+
+  it("logs out from the account section", async () => {
+    useProfileStore.setState({
+      isSignedIn: true,
+      loaded: true,
+      profile: {
+        ...SIGNED_IN_PROFILE,
+        goals: [...SIGNED_IN_PROFILE.goals],
+      },
+    });
+
+    renderSettings();
+    fireEvent.press(screen.getByTestId("settings-log-out"));
+
+    await waitFor(() => {
+      expect(useProfileStore.getState().isSignedIn).toBe(false);
+    });
+    expect(screen.getByTestId("settings-sign-up")).toBeTruthy();
+  });
+
+  it("deletes the account after typing DELETE", async () => {
+    useProfileStore.setState({
+      isSignedIn: true,
+      loaded: true,
+      profile: {
+        ...SIGNED_IN_PROFILE,
+        goals: [...SIGNED_IN_PROFILE.goals],
+      },
+    });
+
+    renderSettings();
+    fireEvent.press(screen.getByTestId("settings-delete-account"));
+    expect(screen.getByTestId("delete-account-modal")).toBeTruthy();
+
+    fireEvent.changeText(
+      screen.getByTestId("delete-account-confirm-input"),
+      "DELETE",
+    );
+    fireEvent.press(screen.getByTestId("delete-account-confirm"));
+
+    await waitFor(() => {
+      expect(useProfileStore.getState().isSignedIn).toBe(false);
+      expect(useProfileStore.getState().profile).toBeNull();
+    });
+  });
+
+  it("shows sync data and account actions near the bottom when signed in", () => {
+    useProfileStore.setState({
+      isSignedIn: true,
+      loaded: true,
+      profile: {
+        ...SIGNED_IN_PROFILE,
+        goals: [...SIGNED_IN_PROFILE.goals],
+      },
+    });
+
+    renderSettings();
+
+    expect(screen.getByTestId("settings-sync-data")).toBeTruthy();
+    expect(screen.getByText("Syncing to your account")).toBeTruthy();
+    expect(screen.getByTestId("settings-reset-data")).toBeTruthy();
+    expect(screen.getByTestId("settings-log-out")).toBeTruthy();
+    expect(screen.getByTestId("settings-delete-account")).toBeTruthy();
   });
 });

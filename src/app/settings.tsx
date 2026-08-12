@@ -8,7 +8,8 @@ import {
   Linking,
   Alert,
 } from "react-native";
-import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -27,6 +28,9 @@ import PrimaryButton, {
   getPrimaryButtonLabelStyle,
 } from "../components/PrimaryButton";
 import ProfileAvatar from "../components/ProfileAvatar";
+import DeleteAccountModal from "../components/DeleteAccountModal";
+
+export const SYNC_ENABLED_KEY = "toned_sync_enabled";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -45,7 +49,7 @@ function SettingsRow({
 }: {
   icon: IconName;
   title: string;
-  subtitle: string;
+  subtitle?: string;
   onPress?: () => void;
   right?: ReactNode;
   testID?: string;
@@ -55,19 +59,24 @@ function SettingsRow({
   destructive?: boolean;
   iconColor?: string;
 }) {
+  const accent = destructive ? colors.destructive : undefined;
   const content = (
     <>
-      <View style={s.iconWrap}>
-        <Ionicons name={icon} size={18} color={iconColor ?? colors.subtext} />
+      <View style={[s.iconWrap, destructive && s.iconWrapDestructive]}>
+        <Ionicons name={icon} size={18} color={iconColor ?? accent ?? colors.subtext} />
       </View>
       <View style={s.rowLeft}>
         <Text style={[s.rowTitle, destructive && { color: colors.destructive }]}>
           {title}
         </Text>
-        <Text style={s.rowSub}>{subtitle}</Text>
+        {subtitle ? <Text style={s.rowSub}>{subtitle}</Text> : null}
       </View>
       {right ?? (
-        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        <Ionicons
+          name="chevron-forward"
+          size={18}
+          color={accent ?? colors.muted}
+        />
       )}
     </>
   );
@@ -104,7 +113,23 @@ export default function SettingsScreen() {
   );
   const isSignedIn = useProfileStore((state) => state.isSignedIn);
   const profile = useProfileStore((state) => state.profile);
+  const signOut = useProfileStore((state) => state.signOut);
   const [resetting, setResetting] = useState(false);
+  const [showDeleteAccount, setShowDeleteAccount] = useState(false);
+  const [syncEnabled, setSyncEnabled] = useState(true);
+
+  useEffect(() => {
+    void AsyncStorage.getItem(SYNC_ENABLED_KEY).then((value) => {
+      if (value != null) {
+        setSyncEnabled(value === "true");
+      }
+    });
+  }, []);
+
+  const handleSyncToggle = (value: boolean) => {
+    setSyncEnabled(value);
+    void AsyncStorage.setItem(SYNC_ENABLED_KEY, String(value));
+  };
 
   const openPrivacy = () => {
     const url = PRIVACY_POLICY_URL.trim();
@@ -144,6 +169,17 @@ export default function SettingsScreen() {
     });
   };
 
+  const handleLogOut = () => {
+    void signOut();
+  };
+
+  const handleDeleteAccount = () => {
+    void (async () => {
+      await signOut();
+      setShowDeleteAccount(false);
+    })();
+  };
+
   return (
     <SafeAreaView style={s.safe} edges={["top"]}>
       <View style={s.header}>
@@ -162,7 +198,7 @@ export default function SettingsScreen() {
             testID="settings-account"
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Edit profile"
+            accessibilityLabel="View profile"
           >
             <ProfileAvatar
               name={profile.name}
@@ -177,7 +213,7 @@ export default function SettingsScreen() {
                 {profile.email}
               </Text>
             </View>
-            <Text style={s.editProfile}>Edit Profile →</Text>
+            <Text style={s.editProfile}>Your Profile →</Text>
           </TouchableOpacity>
         ) : (
           <View style={[s.card, s.accountCard]} testID="settings-account">
@@ -221,41 +257,6 @@ export default function SettingsScreen() {
             </View>
           </View>
         )}
-
-        <Text style={s.sectionLabel}>DATA</Text>
-        <View style={s.card}>
-          <SettingsRow
-            icon="refresh-outline"
-            title="Reset All Data"
-            subtitle="Erase all workouts and plans"
-            colors={colors}
-            s={s}
-            destructive
-            iconColor={colors.destructive}
-            testID="settings-reset-data"
-            right={
-              <TouchableOpacity
-                style={s.resetBtn}
-                onPress={handleResetAllData}
-                disabled={resetting}
-                testID="settings-reset-data-btn"
-                activeOpacity={0.7}
-              >
-                <Text style={s.resetBtnText}>{resetting ? "…" : "Reset"}</Text>
-              </TouchableOpacity>
-            }
-          />
-          <SettingsRow
-            icon="time-outline"
-            title="History"
-            subtitle="Past workouts and session activity"
-            onPress={() => router.push("/history")}
-            testID="settings-history"
-            colors={colors}
-            s={s}
-            showDivider
-          />
-        </View>
 
         <Text style={s.sectionLabel}>APPEARANCE</Text>
         <View style={s.card}>
@@ -344,7 +345,101 @@ export default function SettingsScreen() {
             </View>
           </TouchableOpacity>
         </View>
+
+        <Text style={s.sectionLabel}>DATA</Text>
+        <View style={s.card}>
+          <SettingsRow
+            icon="server-outline"
+            title="Sync Data"
+            subtitle={
+              isSignedIn
+                ? syncEnabled
+                  ? "Syncing to your account"
+                  : "Sync is paused"
+                : "Sign in to sync across devices"
+            }
+            colors={colors}
+            s={s}
+            iconColor={colors.amber}
+            testID="settings-sync-data"
+            right={
+              <Switch
+                value={isSignedIn ? syncEnabled : false}
+                onValueChange={handleSyncToggle}
+                disabled={!isSignedIn}
+                trackColor={{ false: colors.border, true: colors.amber }}
+                thumbColor={colors.surface}
+                testID="settings-sync-toggle"
+              />
+            }
+          />
+          <SettingsRow
+            icon="refresh-outline"
+            title="Reset All Data"
+            subtitle="Erase all workouts and plans"
+            colors={colors}
+            s={s}
+            showDivider
+            destructive
+            iconColor={colors.destructive}
+            testID="settings-reset-data"
+            right={
+              <TouchableOpacity
+                style={s.resetBtn}
+                onPress={handleResetAllData}
+                disabled={resetting}
+                testID="settings-reset-data-btn"
+                activeOpacity={0.7}
+              >
+                <Text style={s.resetBtnText}>{resetting ? "…" : "Reset"}</Text>
+              </TouchableOpacity>
+            }
+          />
+          <SettingsRow
+            icon="time-outline"
+            title="History"
+            subtitle="Past workouts and session activity"
+            onPress={() => router.push("/history")}
+            testID="settings-history"
+            colors={colors}
+            s={s}
+            showDivider
+          />
+        </View>
+
+        {isSignedIn ? (
+          <>
+            <Text style={s.sectionLabel}>ACCOUNT</Text>
+            <View style={s.card}>
+              <SettingsRow
+                icon="log-out-outline"
+                title="Log Out"
+                onPress={handleLogOut}
+                testID="settings-log-out"
+                colors={colors}
+                s={s}
+              />
+              <SettingsRow
+                icon="trash-outline"
+                title="Delete Account"
+                onPress={() => setShowDeleteAccount(true)}
+                testID="settings-delete-account"
+                colors={colors}
+                s={s}
+                showDivider
+                destructive
+                iconColor={colors.destructive}
+              />
+            </View>
+          </>
+        ) : null}
       </ScrollView>
+
+      <DeleteAccountModal
+        visible={showDeleteAccount}
+        onCancel={() => setShowDeleteAccount(false)}
+        onConfirm={handleDeleteAccount}
+      />
     </SafeAreaView>
   );
 }
@@ -472,6 +567,9 @@ function createStyles(colors: ColorScheme) {
       backgroundColor: colors.elevated,
       alignItems: "center",
       justifyContent: "center",
+    },
+    iconWrapDestructive: {
+      backgroundColor: "rgba(239,68,68,0.14)",
     },
     rowLeft: {
       flex: 1,

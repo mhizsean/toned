@@ -45,8 +45,10 @@ export function profilesEqual(a: UserProfile, b: UserProfile): boolean {
     a.name === b.name &&
     a.email === b.email &&
     a.age === b.age &&
+    a.gender === b.gender &&
     a.frequency === b.frequency &&
     a.experience === b.experience &&
+    a.sessionLength === b.sessionLength &&
     a.limitations === b.limitations &&
     a.height === b.height &&
     a.heightUnit === b.heightUnit &&

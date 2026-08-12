@@ -8,10 +8,11 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import { router } from "expo-router";
-import ProfileScreen from "../profile";
+import ProfileScreen from "../profile/edit";
 import { useProfileStore } from "../../store/profileStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { EMPTY_PROFILE } from "../../types/profile";
 
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
@@ -69,21 +70,17 @@ const TEST_SAFE_AREA = {
 };
 
 const SIGNED_IN_PROFILE = {
+  ...EMPTY_PROFILE,
   name: "Sean",
   email: "www@example.com",
   age: "28",
+  gender: "male" as const,
   goals: ["build-muscle" as const],
   frequency: "3-4x" as const,
   experience: "intermediate" as const,
-  limitations: "",
+  sessionLength: "45" as const,
   height: "175",
-  heightUnit: "cm" as const,
   weight: "70",
-  weightUnit: "kg" as const,
-  bodyGoal: "",
-  bodyGoalDate: "",
-  trainLocation: null,
-  favouriteExercises: [] as string[],
 };
 
 function renderProfile() {

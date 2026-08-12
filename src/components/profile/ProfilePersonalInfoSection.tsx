@@ -1,6 +1,11 @@
 import { useMemo } from "react";
 import { View, Text, StyleSheet } from "react-native";
+import AuthChoiceChips from "../auth/AuthChoiceChips";
 import AuthTextField from "../auth/AuthTextField";
+import {
+  GENDER_OPTIONS,
+  GenderId,
+} from "../../constants/onboarding";
 import { fonts, ColorScheme } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import { sanitizeAge } from "../../utils/onboarding";
@@ -9,18 +14,22 @@ type Props = {
   name: string;
   email: string;
   age: string;
+  gender: GenderId | null;
   onChangeName: (value: string) => void;
   onChangeEmail: (value: string) => void;
   onChangeAge: (value: string) => void;
+  onChangeGender: (id: GenderId) => void;
 };
 
 export default function ProfilePersonalInfoSection({
   name,
   email,
   age,
+  gender,
   onChangeName,
   onChangeEmail,
   onChangeAge,
+  onChangeGender,
 }: Props) {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
@@ -63,6 +72,15 @@ export default function ProfilePersonalInfoSection({
         keyboardType="number-pad"
         maxLength={3}
         testID="profile-age"
+      />
+
+      <AuthChoiceChips
+        label="GENDER (Optional)"
+        options={GENDER_OPTIONS}
+        selected={gender}
+        onSelect={onChangeGender}
+        testIDPrefix="profile-gender"
+        variant="filled"
       />
     </View>
   );

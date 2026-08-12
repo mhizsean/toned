@@ -1,5 +1,7 @@
 import {
   ExperienceLevelId,
+  GenderId,
+  SessionLengthId,
   TrainingGoalId,
   TrainLocationId,
   WorkoutFrequencyId,
@@ -12,9 +14,11 @@ export type UserProfile = {
   name: string;
   email: string;
   age: string;
+  gender: GenderId | null;
   goals: TrainingGoalId[];
   frequency: WorkoutFrequencyId | null;
   experience: ExperienceLevelId | null;
+  sessionLength: SessionLengthId | null;
   limitations: string;
   height: string;
   heightUnit: HeightUnit;
@@ -30,9 +34,11 @@ export const EMPTY_PROFILE: UserProfile = {
   name: "",
   email: "",
   age: "",
+  gender: null,
   goals: [],
   frequency: null,
   experience: null,
+  sessionLength: null,
   limitations: "",
   height: "",
   heightUnit: "cm",

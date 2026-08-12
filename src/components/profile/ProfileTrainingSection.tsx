@@ -5,6 +5,8 @@ import TrainingGoalGrid from "../auth/TrainingGoalGrid";
 import {
   EXPERIENCE_LEVELS,
   ExperienceLevelId,
+  SESSION_LENGTHS,
+  SessionLengthId,
   TrainingGoalId,
   WORKOUT_FREQUENCIES,
   WorkoutFrequencyId,
@@ -17,18 +19,22 @@ type Props = {
   goals: TrainingGoalId[];
   experience: ExperienceLevelId | null;
   frequency: WorkoutFrequencyId | null;
+  sessionLength: SessionLengthId | null;
   onChangeGoals: (goals: TrainingGoalId[]) => void;
   onChangeExperience: (id: ExperienceLevelId) => void;
   onChangeFrequency: (id: WorkoutFrequencyId) => void;
+  onChangeSessionLength: (id: SessionLengthId) => void;
 };
 
 export default function ProfileTrainingSection({
   goals,
   experience,
   frequency,
+  sessionLength,
   onChangeGoals,
   onChangeExperience,
   onChangeFrequency,
+  onChangeSessionLength,
 }: Props) {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
@@ -63,6 +69,15 @@ export default function ProfileTrainingSection({
         selected={frequency}
         onSelect={onChangeFrequency}
         testIDPrefix="profile-frequency"
+        variant="filled"
+      />
+
+      <AuthChoiceChips
+        label="SESSION LENGTH (Optional)"
+        options={SESSION_LENGTHS}
+        selected={sessionLength}
+        onSelect={onChangeSessionLength}
+        testIDPrefix="profile-session-length"
         variant="filled"
       />
     </View>

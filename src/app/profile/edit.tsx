@@ -11,19 +11,19 @@ import {
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import AuthPrimaryButton from "../components/auth/AuthPrimaryButton";
-import ProfilePhotoSection from "../components/profile/ProfilePhotoSection";
-import ProfilePersonalInfoSection from "../components/profile/ProfilePersonalInfoSection";
-import ProfileTrainingSection from "../components/profile/ProfileTrainingSection";
-import ProfileBodyMetricsSection from "../components/profile/ProfileBodyMetricsSection";
-import ProfileBodyGoalSection from "../components/profile/ProfileBodyGoalSection";
-import ProfilePrefsHealthSection from "../components/profile/ProfilePrefsHealthSection";
-import TemplateExercisePicker from "../components/TemplateExercisePicker";
-import { fonts, ColorScheme } from "../constants/theme";
-import { useTheme } from "../context/ThemeContext";
-import { useProfileStore } from "../store/profileStore";
-import { EMPTY_PROFILE, UserProfile } from "../types/profile";
-import { cloneProfile, profilesEqual } from "../utils/profile";
+import AuthPrimaryButton from "../../components/auth/AuthPrimaryButton";
+import ProfilePhotoSection from "../../components/profile/ProfilePhotoSection";
+import ProfilePersonalInfoSection from "../../components/profile/ProfilePersonalInfoSection";
+import ProfileTrainingSection from "../../components/profile/ProfileTrainingSection";
+import ProfileBodyMetricsSection from "../../components/profile/ProfileBodyMetricsSection";
+import ProfileBodyGoalSection from "../../components/profile/ProfileBodyGoalSection";
+import ProfilePrefsHealthSection from "../../components/profile/ProfilePrefsHealthSection";
+import TemplateExercisePicker from "../../components/TemplateExercisePicker";
+import { fonts, ColorScheme } from "../../constants/theme";
+import { useTheme } from "../../context/ThemeContext";
+import { useProfileStore } from "../../store/profileStore";
+import { EMPTY_PROFILE, UserProfile } from "../../types/profile";
+import { cloneProfile, profilesEqual } from "../../utils/profile";
 
 export default function ProfileScreen() {
   const { colors } = useTheme();
@@ -78,7 +78,7 @@ export default function ProfileScreen() {
   }
 
   return (
-    <SafeAreaView style={s.safe} edges={["top", "bottom"]} testID="profile-screen">
+    <SafeAreaView style={s.safe} edges={["top", "bottom"]} testID="profile-edit-screen">
       <KeyboardAvoidingView
         style={s.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -120,18 +120,24 @@ export default function ProfileScreen() {
             name={draft.name}
             email={draft.email}
             age={draft.age}
+            gender={draft.gender}
             onChangeName={(name) => patchDraft({ name })}
             onChangeEmail={(email) => patchDraft({ email })}
             onChangeAge={(age) => patchDraft({ age })}
+            onChangeGender={(gender) => patchDraft({ gender })}
           />
 
           <ProfileTrainingSection
             goals={draft.goals}
             experience={draft.experience}
             frequency={draft.frequency}
+            sessionLength={draft.sessionLength}
             onChangeGoals={(goals) => patchDraft({ goals })}
             onChangeExperience={(experience) => patchDraft({ experience })}
             onChangeFrequency={(frequency) => patchDraft({ frequency })}
+            onChangeSessionLength={(sessionLength) =>
+              patchDraft({ sessionLength })
+            }
           />
 
           <ProfileBodyMetricsSection

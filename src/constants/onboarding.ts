@@ -32,4 +32,22 @@ export const TRAIN_LOCATIONS = [
 
 export type TrainLocationId = (typeof TRAIN_LOCATIONS)[number]["id"];
 
+export const GENDER_OPTIONS = [
+  { id: "male", label: "Male" },
+  { id: "female", label: "Female" },
+  { id: "non-binary", label: "Non-binary" },
+  { id: "prefer-not", label: "Prefer not to say" },
+] as const;
+
+export type GenderId = (typeof GENDER_OPTIONS)[number]["id"];
+
+export const SESSION_LENGTHS = [
+  { id: "30", label: "30 min" },
+  { id: "45", label: "45 min" },
+  { id: "60", label: "60 min" },
+  { id: "90-plus", label: "90 min+" },
+] as const;
+
+export type SessionLengthId = (typeof SESSION_LENGTHS)[number]["id"];
+
 export const LIMITATIONS_MAX_LENGTH = 300;
