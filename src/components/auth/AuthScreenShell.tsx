@@ -22,6 +22,7 @@ type Progress = {
 type Props = {
   title: string;
   subtitle?: string;
+  accentText?: string;
   children?: ReactNode;
   cta?: ReactNode;
   footer?: ReactNode;
@@ -33,6 +34,7 @@ type Props = {
 export default function AuthScreenShell({
   title,
   subtitle,
+  accentText,
   children,
   cta,
   footer,
@@ -93,6 +95,7 @@ export default function AuthScreenShell({
         >
           <Text style={s.title}>{title}</Text>
           {subtitle ? <Text style={s.subtitle}>{subtitle}</Text> : null}
+          {accentText ? <Text style={s.accent}>{accentText}</Text> : null}
           {children ? <View style={s.body}>{children}</View> : null}
         </ScrollView>
 
@@ -178,6 +181,13 @@ function createStyles(colors: ColorScheme) {
       fontSize: 15,
       lineHeight: 22,
       color: colors.subtext,
+      textAlign: "center",
+    },
+    accent: {
+      marginTop: 6,
+      fontFamily: fonts.bodySemi,
+      fontSize: 16,
+      color: colors.amber,
       textAlign: "center",
     },
     body: {

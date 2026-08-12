@@ -48,6 +48,15 @@ describe("AuthScreenShell", () => {
     expect(screen.getByLabelText("Go back")).toBeTruthy();
   });
 
+  it("renders accent text under the subtitle", () => {
+    renderShell({
+      subtitle: "We sent a 6-digit code to",
+      accentText: "you@example.com",
+    });
+
+    expect(screen.getByText("you@example.com")).toBeTruthy();
+  });
+
   it("goes back when the back button is pressed", () => {
     renderShell();
 

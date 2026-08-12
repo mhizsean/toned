@@ -26,6 +26,7 @@ jest.mock("expo-router", () => ({
     replace: jest.fn(),
     push: jest.fn(),
   },
+  useLocalSearchParams: jest.fn(() => ({})),
 }));
 
 const TEST_SAFE_AREA = {
@@ -91,6 +92,7 @@ describe("auth screens", () => {
     expect(screen.getByText("CHECK YOUR EMAIL")).toBeTruthy();
     expect(screen.getByText("We sent a 6-digit code to")).toBeTruthy();
     expect(screen.getByText("VERIFY →")).toBeTruthy();
+    expect(screen.getByText("Demo: enter 123456 to continue")).toBeTruthy();
   });
 
   it("renders onboarding step 1 with progress", () => {
