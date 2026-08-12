@@ -80,4 +80,10 @@ describe("AuthTextField", () => {
 
     expect(screen.getByText("Passwords do not match")).toBeTruthy();
   });
+
+  it("marks a field as optional", () => {
+    renderField({ optional: true, label: "HOW OLD ARE YOU?" });
+
+    expect(screen.getByText("Optional")).toBeTruthy();
+  });
 });

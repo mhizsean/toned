@@ -21,6 +21,7 @@ type Props = {
   icon?: IconName;
   secureTextEntry?: boolean;
   error?: string;
+  optional?: boolean;
   testID?: string;
 } & Pick<
   TextInputProps,
@@ -33,6 +34,7 @@ type Props = {
   | "onSubmitEditing"
   | "editable"
   | "blurOnSubmit"
+  | "maxLength"
 >;
 
 const AuthTextField = forwardRef<TextInput, Props>(function AuthTextField(
@@ -44,6 +46,7 @@ const AuthTextField = forwardRef<TextInput, Props>(function AuthTextField(
     icon,
     secureTextEntry = false,
     error,
+    optional = false,
     testID,
     ...inputProps
   },
@@ -57,7 +60,10 @@ const AuthTextField = forwardRef<TextInput, Props>(function AuthTextField(
 
   return (
     <View testID={testID}>
-      <Text style={s.label}>{label}</Text>
+      <View style={s.labelRow}>
+        <Text style={s.label}>{label}</Text>
+        {optional ? <Text style={s.optional}>Optional</Text> : null}
+      </View>
       <View
         style={[
           s.field,
@@ -107,12 +113,22 @@ export default AuthTextField;
 
 function createStyles(colors: ColorScheme) {
   return StyleSheet.create({
+    labelRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 8,
+    },
     label: {
       fontFamily: fonts.bodyMedium,
       fontSize: 11,
       letterSpacing: 1.2,
       color: colors.muted,
-      marginBottom: 8,
+    },
+    optional: {
+      fontFamily: fonts.body,
+      fontSize: 11,
+      color: colors.muted,
     },
     field: {
       minHeight: 54,
