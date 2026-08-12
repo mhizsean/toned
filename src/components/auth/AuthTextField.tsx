@@ -1,4 +1,4 @@
-import { useMemo, useState, type ComponentProps } from "react";
+import { forwardRef, useMemo, useState, type ComponentProps } from "react";
 import {
   View,
   Text,
@@ -32,19 +32,23 @@ type Props = {
   | "returnKeyType"
   | "onSubmitEditing"
   | "editable"
+  | "blurOnSubmit"
 >;
 
-export default function AuthTextField({
-  label,
-  value,
-  onChangeText,
-  placeholder,
-  icon,
-  secureTextEntry = false,
-  error,
-  testID,
-  ...inputProps
-}: Props) {
+const AuthTextField = forwardRef<TextInput, Props>(function AuthTextField(
+  {
+    label,
+    value,
+    onChangeText,
+    placeholder,
+    icon,
+    secureTextEntry = false,
+    error,
+    testID,
+    ...inputProps
+  },
+  ref,
+) {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
   const [focused, setFocused] = useState(false);
@@ -65,6 +69,7 @@ export default function AuthTextField({
           <Ionicons name={icon} size={18} color={colors.subtext} />
         ) : null}
         <TextInput
+          ref={ref}
           style={s.input}
           value={value}
           onChangeText={onChangeText}
@@ -96,7 +101,9 @@ export default function AuthTextField({
       {error ? <Text style={s.error}>{error}</Text> : null}
     </View>
   );
-}
+});
+
+export default AuthTextField;
 
 function createStyles(colors: ColorScheme) {
   return StyleSheet.create({
