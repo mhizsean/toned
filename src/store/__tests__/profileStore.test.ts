@@ -57,6 +57,12 @@ describe("profileStore", () => {
       frequency: "3-4x",
       experience: "intermediate",
       limitations: "Knee issues",
+      height: "",
+      heightUnit: "cm",
+      weight: "",
+      weightUnit: "kg",
+      bodyGoal: "",
+      bodyGoalDate: "",
     });
   });
 

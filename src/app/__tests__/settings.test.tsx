@@ -71,6 +71,12 @@ describe("SettingsScreen account card", () => {
         frequency: "3-4x",
         experience: "intermediate",
         limitations: "",
+        height: "",
+        heightUnit: "cm",
+        weight: "",
+        weightUnit: "kg",
+        bodyGoal: "",
+        bodyGoalDate: "",
       },
     });
 

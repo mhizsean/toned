@@ -43,6 +43,12 @@ const SIGNED_IN_PROFILE = {
   frequency: "3-4x" as const,
   experience: "intermediate" as const,
   limitations: "",
+  height: "175",
+  heightUnit: "cm" as const,
+  weight: "70",
+  weightUnit: "kg" as const,
+  bodyGoal: "",
+  bodyGoalDate: "",
 };
 
 function renderProfile() {
@@ -81,6 +87,10 @@ describe("ProfileScreen", () => {
     expect(screen.getByText("Build Muscle")).toBeTruthy();
     expect(screen.getByText("EXPERIENCE LEVEL (Recommended)")).toBeTruthy();
     expect(screen.getByText("WORKOUT FREQUENCY")).toBeTruthy();
+    expect(screen.getByTestId("profile-body-metrics")).toBeTruthy();
+    expect(screen.getByDisplayValue("175")).toBeTruthy();
+    expect(screen.getByDisplayValue("70")).toBeTruthy();
+    expect(screen.getByTestId("profile-body-goal")).toBeTruthy();
     expect(
       screen.getByTestId("profile-experience-intermediate").props
         .accessibilityState,
@@ -101,6 +111,12 @@ describe("ProfileScreen", () => {
     fireEvent.press(screen.getByTestId("profile-goal-tone-up"));
     fireEvent.press(screen.getByTestId("profile-experience-advanced"));
     fireEvent.press(screen.getByTestId("profile-frequency-daily"));
+    fireEvent.changeText(screen.getByTestId("profile-height-input"), "180");
+    fireEvent.press(screen.getByTestId("profile-weight-unit-lbs"));
+    fireEvent.changeText(
+      screen.getByTestId("profile-body-goal-input"),
+      "Lose 5kg by December 2026",
+    );
 
     const save = screen.getByTestId("profile-save-footer");
     expect(save.props.accessibilityState).toEqual(
@@ -118,6 +134,9 @@ describe("ProfileScreen", () => {
         goals: expect.arrayContaining(["build-muscle", "tone-up"]),
         experience: "advanced",
         frequency: "daily",
+        height: "180",
+        weightUnit: "lbs",
+        bodyGoal: "Lose 5kg by December 2026",
       }),
     );
   });

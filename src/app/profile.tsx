@@ -15,6 +15,8 @@ import AuthPrimaryButton from "../components/auth/AuthPrimaryButton";
 import ProfilePhotoSection from "../components/profile/ProfilePhotoSection";
 import ProfilePersonalInfoSection from "../components/profile/ProfilePersonalInfoSection";
 import ProfileTrainingSection from "../components/profile/ProfileTrainingSection";
+import ProfileBodyMetricsSection from "../components/profile/ProfileBodyMetricsSection";
+import ProfileBodyGoalSection from "../components/profile/ProfileBodyGoalSection";
 import { fonts, ColorScheme } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { useProfileStore } from "../store/profileStore";
@@ -57,6 +59,10 @@ export default function ProfileScreen() {
         name: draft.name.trim(),
         email: draft.email.trim(),
         age: draft.age.trim(),
+        height: draft.height.trim(),
+        weight: draft.weight.trim(),
+        bodyGoal: draft.bodyGoal.trim(),
+        bodyGoalDate: draft.bodyGoalDate.trim(),
       });
       router.back();
     })();
@@ -121,6 +127,26 @@ export default function ProfileScreen() {
             onChangeGoals={(goals) => patchDraft({ goals })}
             onChangeExperience={(experience) => patchDraft({ experience })}
             onChangeFrequency={(frequency) => patchDraft({ frequency })}
+          />
+
+          <ProfileBodyMetricsSection
+            height={draft.height}
+            heightUnit={draft.heightUnit}
+            weight={draft.weight}
+            weightUnit={draft.weightUnit}
+            onChangeHeight={(height) => patchDraft({ height })}
+            onChangeHeightUnit={(heightUnit) => patchDraft({ heightUnit })}
+            onChangeWeight={(weight) => patchDraft({ weight })}
+            onChangeWeightUnit={(weightUnit) => patchDraft({ weightUnit })}
+          />
+
+          <ProfileBodyGoalSection
+            bodyGoal={draft.bodyGoal}
+            bodyGoalDate={draft.bodyGoalDate}
+            onChangeBodyGoal={(bodyGoal) => patchDraft({ bodyGoal })}
+            onChangeBodyGoalDate={(bodyGoalDate) =>
+              patchDraft({ bodyGoalDate })
+            }
           />
         </ScrollView>
 

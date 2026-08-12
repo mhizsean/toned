@@ -45,6 +45,12 @@ export function profilesEqual(a: UserProfile, b: UserProfile): boolean {
     a.frequency === b.frequency &&
     a.experience === b.experience &&
     a.limitations === b.limitations &&
+    a.height === b.height &&
+    a.heightUnit === b.heightUnit &&
+    a.weight === b.weight &&
+    a.weightUnit === b.weightUnit &&
+    a.bodyGoal === b.bodyGoal &&
+    a.bodyGoalDate === b.bodyGoalDate &&
     a.goals.length === b.goals.length &&
     a.goals.every((goal, index) => goal === b.goals[index])
   );

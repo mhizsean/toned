@@ -4,6 +4,9 @@ import {
   WorkoutFrequencyId,
 } from "../constants/onboarding";
 
+export type HeightUnit = "cm" | "ft";
+export type WeightUnit = "kg" | "lbs";
+
 export type UserProfile = {
   name: string;
   email: string;
@@ -12,6 +15,12 @@ export type UserProfile = {
   frequency: WorkoutFrequencyId | null;
   experience: ExperienceLevelId | null;
   limitations: string;
+  height: string;
+  heightUnit: HeightUnit;
+  weight: string;
+  weightUnit: WeightUnit;
+  bodyGoal: string;
+  bodyGoalDate: string;
 };
 
 export const EMPTY_PROFILE: UserProfile = {
@@ -22,6 +31,12 @@ export const EMPTY_PROFILE: UserProfile = {
   frequency: null,
   experience: null,
   limitations: "",
+  height: "",
+  heightUnit: "cm",
+  weight: "",
+  weightUnit: "kg",
+  bodyGoal: "",
+  bodyGoalDate: "",
 };
 
 export type SignInInput = {
