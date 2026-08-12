@@ -412,12 +412,22 @@ export default function SettingsScreen() {
             <Text style={s.sectionLabel}>ACCOUNT</Text>
             <View style={s.card}>
               <SettingsRow
+                icon="key-outline"
+                title="Change Password"
+                subtitle="Update your account password"
+                onPress={() => router.push(AUTH_ROUTES.changePassword)}
+                testID="settings-change-password"
+                colors={colors}
+                s={s}
+              />
+              <SettingsRow
                 icon="log-out-outline"
                 title="Log Out"
                 onPress={handleLogOut}
                 testID="settings-log-out"
                 colors={colors}
                 s={s}
+                showDivider
               />
               <SettingsRow
                 icon="trash-outline"

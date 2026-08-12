@@ -1,6 +1,10 @@
 export const AUTH_ROUTES = {
   signup: "/auth/signup",
   login: "/auth/login",
+  forgotPassword: "/auth/forgot-password",
+  resetVerify: "/auth/reset-verify",
+  newPassword: "/auth/new-password",
+  changePassword: "/auth/change-password",
   verify: "/auth/verify",
   getToKnowYou: "/auth/get-to-know-you",
   moreAboutYou: "/auth/more-about-you",

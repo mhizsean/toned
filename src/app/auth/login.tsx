@@ -1,13 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import {
-  Alert,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import AuthScreenShell from "../../components/auth/AuthScreenShell";
 import AuthTextField from "../../components/auth/AuthTextField";
 import AuthPrimaryButton from "../../components/auth/AuthPrimaryButton";
@@ -17,11 +16,13 @@ import { fonts } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import { canSubmitLogin } from "../../utils/authForm";
 import { useProfileStore } from "../../store/profileStore";
+import { paramValue } from "../../utils/profile";
 
 export default function LoginScreen() {
   const { colors } = useTheme();
   const signIn = useProfileStore((state) => state.signIn);
-  const [email, setEmail] = useState("");
+  const { email: emailParam } = useLocalSearchParams<{ email?: string }>();
+  const [email, setEmail] = useState(() => paramValue(emailParam)?.trim() ?? "");
   const [password, setPassword] = useState("");
   const passwordRef = useRef<TextInput>(null);
 
@@ -39,7 +40,10 @@ export default function LoginScreen() {
   };
 
   const handleForgotPassword = () => {
-    Alert.alert("Forgot password", "Password reset is coming soon.");
+    router.push({
+      pathname: AUTH_ROUTES.forgotPassword,
+      params: email.trim() ? { email: email.trim() } : undefined,
+    });
   };
 
   return (

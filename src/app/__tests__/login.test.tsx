@@ -1,10 +1,10 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
-import { Alert } from "react-native";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import LoginScreen from "../auth/login";
+import { AUTH_ROUTES } from "../../constants/auth";
 import { useProfileStore } from "../../store/profileStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -24,6 +24,7 @@ jest.mock("expo-router", () => ({
     replace: jest.fn(),
     push: jest.fn(),
   },
+  useLocalSearchParams: jest.fn(() => ({})),
 }));
 
 const TEST_SAFE_AREA = {
@@ -106,16 +107,18 @@ describe("LoginScreen", () => {
     expect(useProfileStore.getState().isSignedIn).toBe(false);
   });
 
-  it("shows a coming soon alert for forgot password", () => {
-    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  it("opens the forgot password screen", () => {
     renderLogin();
+    fireEvent.changeText(
+      screen.getByTestId("auth-login-email-input"),
+      "sean@example.com",
+    );
 
     fireEvent.press(screen.getByTestId("auth-login-forgot"));
 
-    expect(alert).toHaveBeenCalledWith(
-      "Forgot password",
-      "Password reset is coming soon.",
-    );
-    alert.mockRestore();
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: AUTH_ROUTES.forgotPassword,
+      params: { email: "sean@example.com" },
+    });
   });
 });

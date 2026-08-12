@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import {
+  canSubmitChangePassword,
   canSubmitLogin,
   canSubmitSignUp,
   getPasswordStrength,
@@ -68,5 +69,24 @@ describe("canSubmitLogin", () => {
   it("rejects incomplete forms", () => {
     expect(canSubmitLogin("you@", "secret")).toBe(false);
     expect(canSubmitLogin("you@example.com", "")).toBe(false);
+  });
+});
+
+describe("canSubmitChangePassword", () => {
+  it("requires current password and a different matching new password", () => {
+    expect(
+      canSubmitChangePassword("oldpass12", "newpass12", "newpass12"),
+    ).toBe(true);
+  });
+
+  it("rejects incomplete or invalid forms", () => {
+    expect(canSubmitChangePassword("", "newpass12", "newpass12")).toBe(false);
+    expect(canSubmitChangePassword("oldpass12", "short", "short")).toBe(false);
+    expect(
+      canSubmitChangePassword("oldpass12", "newpass12", "different"),
+    ).toBe(false);
+    expect(
+      canSubmitChangePassword("samepass1", "samepass1", "samepass1"),
+    ).toBe(false);
   });
 });

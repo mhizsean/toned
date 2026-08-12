@@ -55,3 +55,16 @@ export function canSubmitSignUp(
 export function canSubmitLogin(email: string, password: string): boolean {
   return isValidEmail(email) && password.length > 0;
 }
+
+export function canSubmitChangePassword(
+  currentPassword: string,
+  newPassword: string,
+  confirmPassword: string,
+): boolean {
+  return (
+    currentPassword.length > 0 &&
+    newPassword.length >= MIN_PASSWORD_LENGTH &&
+    newPassword === confirmPassword &&
+    newPassword !== currentPassword
+  );
+}
