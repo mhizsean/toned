@@ -1,10 +1,42 @@
+import { useMemo, useRef, useState } from "react";
+import {
+  Alert,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { router } from "expo-router";
 import AuthScreenShell from "../../components/auth/AuthScreenShell";
+import AuthTextField from "../../components/auth/AuthTextField";
 import AuthPrimaryButton from "../../components/auth/AuthPrimaryButton";
 import AuthFooterLink from "../../components/auth/AuthFooterLink";
 import { AUTH_ROUTES } from "../../constants/auth";
+import { fonts } from "../../constants/theme";
+import { useTheme } from "../../context/ThemeContext";
+import { canSubmitLogin } from "../../utils/authForm";
 
 export default function LoginScreen() {
+  const { colors } = useTheme();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const passwordRef = useRef<TextInput>(null);
+
+  const canSubmit = useMemo(
+    () => canSubmitLogin(email, password),
+    [email, password],
+  );
+
+  const handleSubmit = () => {
+    if (!canSubmit) return;
+    router.replace("/");
+  };
+
+  const handleForgotPassword = () => {
+    Alert.alert("Forgot password", "Password reset is coming soon.");
+  };
+
   return (
     <AuthScreenShell
       title="WELCOME BACK"
@@ -13,8 +45,8 @@ export default function LoginScreen() {
       cta={
         <AuthPrimaryButton
           label="LOG IN →"
-          onPress={() => {}}
-          disabled
+          onPress={handleSubmit}
+          disabled={!canSubmit}
           testID="auth-login-submit"
         />
       }
@@ -26,6 +58,64 @@ export default function LoginScreen() {
           testID="auth-login-signup-link"
         />
       }
-    />
+    >
+      <AuthTextField
+        label="EMAIL ADDRESS"
+        value={email}
+        onChangeText={setEmail}
+        placeholder="your@email.com"
+        icon="mail-outline"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        textContentType="emailAddress"
+        returnKeyType="next"
+        blurOnSubmit={false}
+        onSubmitEditing={() => passwordRef.current?.focus()}
+        testID="auth-login-email"
+      />
+
+      <View>
+        <AuthTextField
+          ref={passwordRef}
+          label="PASSWORD"
+          value={password}
+          onChangeText={setPassword}
+          placeholder="Your password"
+          icon="lock-closed-outline"
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="password"
+          textContentType="password"
+          returnKeyType="done"
+          onSubmitEditing={handleSubmit}
+          testID="auth-login-password"
+        />
+        <TouchableOpacity
+          onPress={handleForgotPassword}
+          style={styles.forgot}
+          testID="auth-login-forgot"
+          accessibilityRole="link"
+          accessibilityLabel="Forgot password?"
+        >
+          <Text style={[styles.forgotLabel, { color: colors.amber }]}>
+            Forgot password?
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </AuthScreenShell>
   );
 }
+
+const styles = StyleSheet.create({
+  forgot: {
+    alignSelf: "flex-end",
+    marginTop: 10,
+  },
+  forgotLabel: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 13,
+  },
+});

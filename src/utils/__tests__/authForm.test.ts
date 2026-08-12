@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import {
+  canSubmitLogin,
   canSubmitSignUp,
   getPasswordStrength,
   isValidEmail,
@@ -56,5 +57,16 @@ describe("canSubmitSignUp", () => {
     expect(canSubmitSignUp("you@example.com", "password", "different")).toBe(
       false,
     );
+  });
+});
+
+describe("canSubmitLogin", () => {
+  it("requires a valid email and a password", () => {
+    expect(canSubmitLogin("you@example.com", "secret")).toBe(true);
+  });
+
+  it("rejects incomplete forms", () => {
+    expect(canSubmitLogin("you@", "secret")).toBe(false);
+    expect(canSubmitLogin("you@example.com", "")).toBe(false);
   });
 });

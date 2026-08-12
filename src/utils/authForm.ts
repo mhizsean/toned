@@ -51,3 +51,7 @@ export function canSubmitSignUp(
     password === confirmPassword
   );
 }
+
+export function canSubmitLogin(email: string, password: string): boolean {
+  return isValidEmail(email) && password.length > 0;
+}
