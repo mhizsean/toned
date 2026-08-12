@@ -21,6 +21,15 @@ const TEST_SAFE_AREA = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
+jest.mock("@expo/vector-icons", () => {
+  const React = require("react");
+  const { Text } = require("react-native");
+  return {
+    Ionicons: ({ name }: { name: string }) =>
+      React.createElement(Text, null, name),
+  };
+});
+
 jest.mock("expo-router", () => ({
   useLocalSearchParams: jest.fn(),
   router: {
@@ -50,6 +59,7 @@ const SESSION: Session = {
       sets: [{ weight: 100, reps: 8 }],
     },
   ],
+  elapsedMs: 32 * 60 * 1000,
 };
 
 function renderHistory() {
@@ -93,7 +103,7 @@ describe("HistoryScreen", () => {
     expect(screen.getByText("Complete a session to see it here")).toBeTruthy();
   });
 
-  it("renders day count and exercise tags without delete controls", () => {
+  it("renders redesigned cards with filters and no delete controls", () => {
     useWorkoutStore.setState({
       sessions: [
         {
@@ -105,6 +115,7 @@ describe("HistoryScreen", () => {
               sets: [{ weight: 100, reps: 8 }],
             },
           ],
+          elapsedMs: 32 * 60 * 1000,
         },
       ],
     });
@@ -112,9 +123,12 @@ describe("HistoryScreen", () => {
     renderHistory();
 
     expect(screen.getByText("HISTORY")).toBeTruthy();
-    expect(screen.getByText("1 DAY LOGGED")).toBeTruthy();
-    expect(screen.getByText("Hip Thrust (Barbell)")).toBeTruthy();
-    expect(screen.getByText("top 100kg")).toBeTruthy();
+    expect(screen.getByTestId("history-filter-all")).toBeTruthy();
+    expect(screen.getByText("All Time")).toBeTruthy();
+    expect(screen.getByText("THIS WEEK")).toBeTruthy();
+    expect(screen.getByText("GLUTES & LEGS")).toBeTruthy();
+    expect(screen.getByText("32 min")).toBeTruthy();
+    expect(screen.getByText("1 exercise · 1 set")).toBeTruthy();
     expect(screen.queryByLabelText("delete-day")).toBeNull();
   });
 
@@ -132,21 +146,19 @@ describe("HistoryScreen", () => {
 
     renderHistory();
 
-    expect(screen.getByText("1 DAY LOGGED")).toBeTruthy();
-    expect(screen.getByText("2 sessions")).toBeTruthy();
     expect(screen.getByText("3 exercises · 4 sets")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("history-day-2026-06-17"));
     expect(screen.getByText("Plank")).toBeTruthy();
   });
 
-  it("shows tags when collapsed and set details when expanded", () => {
+  it("shows set details when expanded", () => {
     useWorkoutStore.setState({ sessions: [SESSION] });
 
     renderHistory();
 
-    expect(screen.getByText("Hip Thrust (Barbell)")).toBeTruthy();
     expect(screen.queryByText(/100kg × 8/)).toBeNull();
 
-    fireEvent.press(screen.getByText("TODAY"));
+    fireEvent.press(screen.getByTestId("history-day-2026-06-17"));
     expect(screen.getByText(/100kg × 8/)).toBeTruthy();
   });
 
@@ -169,10 +181,10 @@ describe("HistoryScreen", () => {
 
     expect(screen.queryByText(/0kg × 12/)).toBeNull();
 
-    fireEvent.press(screen.getByText("TODAY"));
+    fireEvent.press(screen.getByTestId("history-day-2026-06-17"));
     expect(screen.getByText(/0kg × 12/)).toBeTruthy();
 
-    fireEvent.press(screen.getByText("TODAY"));
+    fireEvent.press(screen.getByTestId("history-day-2026-06-17"));
     expect(screen.queryByText(/0kg × 12/)).toBeNull();
   });
 
@@ -199,5 +211,29 @@ describe("HistoryScreen", () => {
 
     expect(screen.getByText(/20kg × 10 per leg/)).toBeTruthy();
     expect(screen.queryByText(/per leg reps/)).toBeNull();
+  });
+
+  it("filters to this week", () => {
+    useWorkoutStore.setState({
+      sessions: [
+        SESSION,
+        {
+          id: "old",
+          date: "2026-05-01T10:00:00.000Z",
+          exercises: [
+            {
+              name: "Hip Thrust (Barbell)",
+              sets: [{ weight: 90, reps: 8 }],
+            },
+          ],
+        },
+      ],
+    });
+
+    renderHistory();
+    fireEvent.press(screen.getByTestId("history-filter-week"));
+
+    expect(screen.getByTestId("history-day-2026-06-17")).toBeTruthy();
+    expect(screen.queryByTestId("history-day-2026-05-01")).toBeNull();
   });
 });

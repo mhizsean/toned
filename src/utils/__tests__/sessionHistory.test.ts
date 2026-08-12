@@ -4,8 +4,12 @@ import {
   getCalendarDayKey,
   getDayWorkoutSummary,
   formatDaySummary,
+  formatHistoryCardMeta,
   formatHistoryDayLabel,
+  formatHistoryMinutes,
+  getDayWorkoutTitle,
   getUniqueExerciseNames,
+  groupHistoryByPeriod,
   groupSessionsByDay,
 } from "../sessionHistory";
 
@@ -124,5 +128,56 @@ describe("formatHistoryDayLabel", () => {
     expect(
       formatHistoryDayLabel("2026-06-16T10:00:00.000Z", ref),
     ).toBe("YESTERDAY");
+  });
+});
+
+describe("history card helpers", () => {
+  it("formats card duration and meta", () => {
+    expect(formatHistoryMinutes(32 * 60 * 1000)).toBe("32 min");
+    expect(
+      formatHistoryCardMeta({
+        exerciseCount: 6,
+        setCount: 18,
+        topWeight: null,
+        topTimedSeconds: null,
+        allWeighted: false,
+        allTimed: false,
+        totalDurationMs: 0,
+      }),
+    ).toBe("6 exercises · 18 sets");
+  });
+
+  it("derives a workout title from exercise categories", () => {
+    expect(
+      getDayWorkoutTitle([
+        makeSession("1", "2026-06-17T08:00:00.000Z", [
+          { name: "Hip Thrust (Barbell)", sets: [{ weight: 100, reps: 8 }] },
+        ]),
+      ]),
+    ).toBe("GLUTES & LEGS");
+  });
+
+  it("groups days into period sections", () => {
+    const ref = new Date(2026, 5, 17, 12, 0, 0);
+    const sections = groupHistoryByPeriod(
+      [
+        {
+          dayKey: "2026-06-17",
+          date: "2026-06-17T10:00:00.000Z",
+          sessions: [],
+        },
+        {
+          dayKey: "2026-06-10",
+          date: "2026-06-10T10:00:00.000Z",
+          sessions: [],
+        },
+      ],
+      ref,
+    );
+
+    expect(sections.map((section) => section.id)).toEqual([
+      "this-week",
+      "last-week",
+    ]);
   });
 });
