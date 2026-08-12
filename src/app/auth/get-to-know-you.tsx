@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { TextInput } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import AuthScreenShell from "../../components/auth/AuthScreenShell";
 import AuthTextField from "../../components/auth/AuthTextField";
 import AuthPrimaryButton from "../../components/auth/AuthPrimaryButton";
@@ -12,8 +12,11 @@ import {
   sanitizeAge,
   toggleTrainingGoal,
 } from "../../utils/onboarding";
+import { paramValue } from "../../utils/profile";
 
 export default function GetToKnowYouScreen() {
+  const { email: emailParam } = useLocalSearchParams<{ email?: string }>();
+  const email = paramValue(emailParam)?.trim() ?? "";
   const [name, setName] = useState("");
   const [age, setAge] = useState("");
   const [goals, setGoals] = useState<TrainingGoalId[]>([]);
@@ -29,6 +32,7 @@ export default function GetToKnowYouScreen() {
     router.push({
       pathname: AUTH_ROUTES.moreAboutYou,
       params: {
+        email,
         name: name.trim(),
         age: age.trim(),
         goals: goals.join(","),

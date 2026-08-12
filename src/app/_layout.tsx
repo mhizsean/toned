@@ -16,6 +16,7 @@ import {
 import { fonts } from "../constants/theme";
 import { useWorkoutStore } from "../store/workoutStore";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
+import { useProfileStore } from "../store/profileStore";
 import { Ionicons } from "@expo/vector-icons";
 import { ThemeProvider, useTheme } from "../context/ThemeContext";
 import {
@@ -69,6 +70,7 @@ function AppLayout() {
   const loadTemplateOverrides = useSessionTemplateStore(
     (state) => state.loadOverrides,
   );
+  const loadProfile = useProfileStore((state) => state.loadProfile);
 
   useEffect(() => {
     if (!fontsLoaded) return;
@@ -83,6 +85,7 @@ function AppLayout() {
       await loadSessions();
       await loadActiveSession();
       await loadFinishedForToday();
+      await loadProfile();
 
       const needsWelcome = await shouldShowWelcome();
       setShowWelcome(needsWelcome);
@@ -280,6 +283,13 @@ function AppLayout() {
         />
         <Tabs.Screen
           name="auth"
+          options={{
+            href: null,
+            tabBarStyle: { display: "none" },
+          }}
+        />
+        <Tabs.Screen
+          name="profile"
           options={{
             href: null,
             tabBarStyle: { display: "none" },

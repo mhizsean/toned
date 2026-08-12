@@ -1,7 +1,7 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import GetToKnowYouScreen from "../auth/get-to-know-you";
 import { AUTH_ROUTES } from "../../constants/auth";
 import { ThemeProvider } from "../../context/ThemeContext";
@@ -22,7 +22,12 @@ jest.mock("expo-router", () => ({
     replace: jest.fn(),
     push: jest.fn(),
   },
+  useLocalSearchParams: jest.fn(),
 }));
+
+const mockUseLocalSearchParams = useLocalSearchParams as jest.MockedFunction<
+  typeof useLocalSearchParams
+>;
 
 const TEST_SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -42,6 +47,7 @@ function renderScreen() {
 describe("GetToKnowYouScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUseLocalSearchParams.mockReturnValue({ email: "you@example.com" });
   });
 
   it("renders name, optional age, and training goals", () => {
@@ -86,6 +92,7 @@ describe("GetToKnowYouScreen", () => {
     expect(router.push).toHaveBeenCalledWith({
       pathname: AUTH_ROUTES.moreAboutYou,
       params: {
+        email: "you@example.com",
         name: "Sam",
         age: "",
         goals: "tone-up",
@@ -105,6 +112,7 @@ describe("GetToKnowYouScreen", () => {
     expect(router.push).toHaveBeenCalledWith({
       pathname: AUTH_ROUTES.moreAboutYou,
       params: {
+        email: "you@example.com",
         name: "Sam",
         age: "28",
         goals: "tone-up,lose-weight",

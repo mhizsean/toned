@@ -16,9 +16,11 @@ import { AUTH_ROUTES } from "../../constants/auth";
 import { fonts } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import { canSubmitLogin } from "../../utils/authForm";
+import { useProfileStore } from "../../store/profileStore";
 
 export default function LoginScreen() {
   const { colors } = useTheme();
+  const signIn = useProfileStore((state) => state.signIn);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const passwordRef = useRef<TextInput>(null);
@@ -30,7 +32,10 @@ export default function LoginScreen() {
 
   const handleSubmit = () => {
     if (!canSubmit) return;
-    router.replace("/");
+    void (async () => {
+      await signIn({ email: email.trim() });
+      router.replace("/");
+    })();
   };
 
   const handleForgotPassword = () => {

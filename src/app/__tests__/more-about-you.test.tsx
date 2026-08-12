@@ -1,8 +1,10 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react-native";
-import { router } from "expo-router";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import MoreAboutYouScreen from "../auth/more-about-you";
+import { useProfileStore } from "../../store/profileStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -21,7 +23,12 @@ jest.mock("expo-router", () => ({
     replace: jest.fn(),
     push: jest.fn(),
   },
+  useLocalSearchParams: jest.fn(),
 }));
+
+const mockUseLocalSearchParams = useLocalSearchParams as jest.MockedFunction<
+  typeof useLocalSearchParams
+>;
 
 const TEST_SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -39,8 +46,20 @@ function renderScreen() {
 }
 
 describe("MoreAboutYouScreen", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    await AsyncStorage.clear();
+    useProfileStore.setState({
+      profile: null,
+      loaded: false,
+      isSignedIn: false,
+    });
+    mockUseLocalSearchParams.mockReturnValue({
+      email: "you@example.com",
+      name: "Sam",
+      age: "28",
+      goals: "tone-up",
+    });
   });
 
   it("renders frequency, experience, and optional limitations", () => {
@@ -83,7 +102,7 @@ describe("MoreAboutYouScreen", () => {
     ).toEqual(expect.objectContaining({ selected: true }));
   });
 
-  it("goes home when let's go is pressed", () => {
+  it("saves the profile and goes home when let's go is pressed", async () => {
     renderScreen();
 
     fireEvent.press(screen.getByTestId("auth-frequency-daily"));
@@ -93,14 +112,39 @@ describe("MoreAboutYouScreen", () => {
     );
     fireEvent.press(screen.getByTestId("auth-more-about-you-submit"));
 
-    expect(router.replace).toHaveBeenCalledWith("/");
+    await waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith("/");
+    });
+    expect(useProfileStore.getState().isSignedIn).toBe(true);
+    expect(useProfileStore.getState().profile).toEqual(
+      expect.objectContaining({
+        email: "you@example.com",
+        name: "Sam",
+        age: "28",
+        goals: ["tone-up"],
+        frequency: "daily",
+        limitations: "Knee issues",
+      }),
+    );
   });
 
-  it("goes home when skip for now is pressed", () => {
+  it("saves a minimal profile when skip for now is pressed", async () => {
     renderScreen();
 
+    fireEvent.press(screen.getByTestId("auth-frequency-daily"));
     fireEvent.press(screen.getByTestId("auth-more-about-you-skip"));
 
-    expect(router.replace).toHaveBeenCalledWith("/");
+    await waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith("/");
+    });
+    expect(useProfileStore.getState().profile).toEqual(
+      expect.objectContaining({
+        name: "Sam",
+        email: "you@example.com",
+        frequency: null,
+        experience: null,
+        limitations: "",
+      }),
+    );
   });
 });

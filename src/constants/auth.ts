@@ -7,3 +7,7 @@ export const AUTH_ROUTES = {
 } as const;
 
 export type AuthRoute = (typeof AUTH_ROUTES)[keyof typeof AUTH_ROUTES];
+
+export const PROFILE_ROUTES = {
+  profile: "/profile",
+} as const;

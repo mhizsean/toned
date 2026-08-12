@@ -17,13 +17,16 @@ import { fonts, ColorScheme, radius } from "../constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTabBarInset } from "../hooks/useTabBarInset";
 import { PRIVACY_POLICY_URL, SUPPORT_FORM_URL } from "../constants/links";
-import { AUTH_ROUTES } from "../constants/auth";
+import { AUTH_ROUTES, PROFILE_ROUTES } from "../constants/auth";
 import { useWorkoutStore } from "../store/workoutStore";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
+import { useProfileStore } from "../store/profileStore";
+import { displayNameFromEmail } from "../utils/profile";
 import { confirmDestructive } from "../utils/alerts";
 import PrimaryButton, {
   getPrimaryButtonLabelStyle,
 } from "../components/PrimaryButton";
+import ProfileAvatar from "../components/ProfileAvatar";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -99,6 +102,8 @@ export default function SettingsScreen() {
   const resetAllTemplates = useSessionTemplateStore(
     (state) => state.resetAllTemplates,
   );
+  const isSignedIn = useProfileStore((state) => state.isSignedIn);
+  const profile = useProfileStore((state) => state.profile);
   const [resetting, setResetting] = useState(false);
 
   const openPrivacy = () => {
@@ -143,53 +148,79 @@ export default function SettingsScreen() {
     <SafeAreaView style={s.safe} edges={["top"]}>
       <View style={s.header}>
         <Text style={s.title}>SETTINGS</Text>
-        <Text style={s.sub}>SET PREFERENCE</Text>
+        <Text style={s.sub}>PREFERENCES & ACCOUNT</Text>
       </View>
 
       <ScrollView
         contentContainerStyle={[s.scroll, { paddingBottom: tabBarInset }]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[s.card, s.accountCard]} testID="settings-account">
-          <View style={s.accountTop}>
-            <View style={s.avatar}>
-              <Ionicons name="person" size={22} color={colors.blue} />
-            </View>
+        {isSignedIn && profile ? (
+          <TouchableOpacity
+            style={[s.card, s.signedInCard]}
+            onPress={() => router.push(PROFILE_ROUTES.profile)}
+            testID="settings-account"
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Edit profile"
+          >
+            <ProfileAvatar
+              name={profile.name}
+              email={profile.email}
+              testID="settings-profile-avatar"
+            />
             <View style={s.accountText}>
-              <Text style={s.accountTitle}>Not signed in</Text>
-              <Text style={s.accountSub}>Save and sync across devices</Text>
+              <Text style={s.accountTitle} numberOfLines={1}>
+                {profile.name || displayNameFromEmail(profile.email)}
+              </Text>
+              <Text style={s.accountSub} numberOfLines={1}>
+                {profile.email}
+              </Text>
+            </View>
+            <Text style={s.editProfile}>Edit Profile →</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={[s.card, s.accountCard]} testID="settings-account">
+            <View style={s.accountTop}>
+              <View style={s.avatar}>
+                <Ionicons name="person" size={22} color={colors.blue} />
+              </View>
+              <View style={s.accountText}>
+                <Text style={s.accountTitle}>Not signed in</Text>
+                <Text style={s.accountSub}>Save and sync across devices</Text>
+              </View>
+            </View>
+            <View style={s.authActions}>
+              <PrimaryButton
+                onPress={() => router.push(AUTH_ROUTES.signup)}
+                testID="settings-sign-up"
+                fullWidth={false}
+                style={{ flex: 1 }}
+                contentStyle={{
+                  flexDirection: "row",
+                  gap: 8,
+                  paddingVertical: 12,
+                }}
+              >
+                <Ionicons
+                  name="person-add-outline"
+                  size={16}
+                  color={isDark ? "#08080E" : "#FFFFFF"}
+                />
+                <Text style={getPrimaryButtonLabelStyle(isDark)}>Sign Up</Text>
+              </PrimaryButton>
+              <TouchableOpacity
+                style={[s.authBtn, s.authBtnSecondary]}
+                onPress={() => router.push(AUTH_ROUTES.login)}
+                testID="settings-log-in"
+                activeOpacity={0.85}
+              >
+                <Ionicons name="log-in-outline" size={16} color={colors.text} />
+                <Text style={s.authBtnSecondaryText}>Log In</Text>
+              </TouchableOpacity>
             </View>
           </View>
-          <View style={s.authActions}>
-            <PrimaryButton
-              onPress={() => router.push(AUTH_ROUTES.signup)}
-              testID="settings-sign-up"
-              fullWidth={false}
-              style={{ flex: 1 }}
-              contentStyle={{
-                flexDirection: "row",
-                gap: 8,
-                paddingVertical: 12,
-              }}
-            >
-              <Ionicons
-                name="person-add-outline"
-                size={16}
-                color={isDark ? "#08080E" : "#FFFFFF"}
-              />
-              <Text style={getPrimaryButtonLabelStyle(isDark)}>Sign Up</Text>
-            </PrimaryButton>
-            <TouchableOpacity
-              style={[s.authBtn, s.authBtnSecondary]}
-              onPress={() => router.push(AUTH_ROUTES.login)}
-              testID="settings-log-in"
-              activeOpacity={0.85}
-            >
-              <Ionicons name="log-in-outline" size={16} color={colors.text} />
-              <Text style={s.authBtnSecondaryText}>Log In</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        )}
 
         <Text style={s.sectionLabel}>DATA</Text>
         <View style={s.card}>
@@ -365,6 +396,12 @@ function createStyles(colors: ColorScheme) {
       padding: 16,
       gap: 16,
     },
+    signedInCard: {
+      padding: 16,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
     accountTop: {
       flexDirection: "row",
       alignItems: "center",
@@ -380,6 +417,7 @@ function createStyles(colors: ColorScheme) {
     },
     accountText: {
       flex: 1,
+      minWidth: 0,
     },
     accountTitle: {
       fontFamily: fonts.bodySemi,
@@ -391,6 +429,11 @@ function createStyles(colors: ColorScheme) {
       fontSize: 12,
       color: colors.muted,
       marginTop: 2,
+    },
+    editProfile: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 13,
+      color: colors.amber,
     },
     authActions: {
       flexDirection: "row",

@@ -108,7 +108,10 @@ describe("VerifyScreen", () => {
 
     fireEvent.press(submit);
 
-    expect(router.push).toHaveBeenCalledWith(AUTH_ROUTES.getToKnowYou);
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: AUTH_ROUTES.getToKnowYou,
+      params: { email: "you@example.com" },
+    });
   });
 
   it("resets the timer when resend is pressed", () => {

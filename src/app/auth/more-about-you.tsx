@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import AuthScreenShell from "../../components/auth/AuthScreenShell";
 import AuthPrimaryButton from "../../components/auth/AuthPrimaryButton";
 import AuthChoiceChips from "../../components/auth/AuthChoiceChips";
@@ -13,15 +13,46 @@ import {
 } from "../../constants/onboarding";
 import { fonts } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
+import { useProfileStore } from "../../store/profileStore";
+import { parseGoalsParam, paramValue } from "../../utils/profile";
 
 export default function MoreAboutYouScreen() {
   const { colors } = useTheme();
+  const completeOnboarding = useProfileStore((state) => state.completeOnboarding);
+  const {
+    email: emailParam,
+    name: nameParam,
+    age: ageParam,
+    goals: goalsParam,
+  } = useLocalSearchParams<{
+    email?: string;
+    name?: string;
+    age?: string;
+    goals?: string;
+  }>();
+
+  const email = paramValue(emailParam)?.trim() ?? "";
+  const name = paramValue(nameParam)?.trim() ?? "";
+  const age = paramValue(ageParam)?.trim() ?? "";
+  const goals = parseGoalsParam(paramValue(goalsParam));
+
   const [frequency, setFrequency] = useState<WorkoutFrequencyId | null>(null);
   const [experience, setExperience] = useState<ExperienceLevelId | null>(null);
   const [limitations, setLimitations] = useState("");
 
-  const finishOnboarding = () => {
-    router.replace("/");
+  const finishOnboarding = (includeExtras: boolean) => {
+    void (async () => {
+      await completeOnboarding({
+        email: email || "you@example.com",
+        name: name || "Athlete",
+        age,
+        goals,
+        frequency: includeExtras ? frequency : null,
+        experience: includeExtras ? experience : null,
+        limitations: includeExtras ? limitations : "",
+      });
+      router.replace("/");
+    })();
   };
 
   return (
@@ -35,11 +66,11 @@ export default function MoreAboutYouScreen() {
         <View style={styles.ctaBlock}>
           <AuthPrimaryButton
             label="LET'S GO →"
-            onPress={finishOnboarding}
+            onPress={() => finishOnboarding(true)}
             testID="auth-more-about-you-submit"
           />
           <TouchableOpacity
-            onPress={finishOnboarding}
+            onPress={() => finishOnboarding(false)}
             testID="auth-more-about-you-skip"
             accessibilityRole="button"
             accessibilityLabel="Skip for now"

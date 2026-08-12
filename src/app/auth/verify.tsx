@@ -13,11 +13,7 @@ import {
   isDemoOtp,
   OTP_EXPIRY_SECONDS,
 } from "../../utils/otp";
-
-function paramValue(value: string | string[] | undefined): string | undefined {
-  if (Array.isArray(value)) return value[0];
-  return value;
-}
+import { paramValue } from "../../utils/profile";
 
 export default function VerifyScreen() {
   const { colors } = useTheme();
@@ -54,7 +50,10 @@ export default function VerifyScreen() {
       setError("That code isn't right");
       return;
     }
-    router.push(AUTH_ROUTES.getToKnowYou);
+    router.push({
+      pathname: AUTH_ROUTES.getToKnowYou,
+      params: { email },
+    });
   };
 
   const handleResend = () => {

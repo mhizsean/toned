@@ -1,9 +1,10 @@
-import { describe, it, expect, jest } from "@jest/globals";
+import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 import { router } from "expo-router";
 import SettingsScreen from "../settings";
-import { AUTH_ROUTES } from "../../constants/auth";
+import { AUTH_ROUTES, PROFILE_ROUTES } from "../../constants/auth";
+import { useProfileStore } from "../../store/profileStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -38,20 +39,52 @@ function renderSettings() {
   );
 }
 
-describe("SettingsScreen auth actions", () => {
-  it("opens sign up from the account card", () => {
+describe("SettingsScreen account card", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    useProfileStore.setState({
+      profile: null,
+      loaded: true,
+      isSignedIn: false,
+    });
+  });
+
+  it("shows sign up and log in when signed out", () => {
     renderSettings();
 
     fireEvent.press(screen.getByTestId("settings-sign-up"));
-
     expect(router.push).toHaveBeenCalledWith(AUTH_ROUTES.signup);
-  });
-
-  it("opens login from the account card", () => {
-    renderSettings();
 
     fireEvent.press(screen.getByTestId("settings-log-in"));
-
     expect(router.push).toHaveBeenCalledWith(AUTH_ROUTES.login);
+  });
+
+  it("shows the signed-in profile card and opens profile", () => {
+    useProfileStore.setState({
+      isSignedIn: true,
+      loaded: true,
+      profile: {
+        name: "Sean",
+        email: "www@example.com",
+        age: "28",
+        goals: ["build-muscle"],
+        frequency: "3-4x",
+        experience: "intermediate",
+        limitations: "",
+      },
+    });
+
+    renderSettings();
+
+    expect(screen.getByText("Sean")).toBeTruthy();
+    expect(screen.getByText("www@example.com")).toBeTruthy();
+    expect(screen.getByText("Edit Profile →")).toBeTruthy();
+    expect(screen.getByText("S")).toBeTruthy();
+    expect(screen.queryByTestId("settings-sign-up")).toBeNull();
+    expect(screen.queryByTestId("settings-log-in")).toBeNull();
+
+    fireEvent.press(screen.getByTestId("settings-account"));
+
+    expect(router.push).toHaveBeenCalledWith(PROFILE_ROUTES.profile);
   });
 });

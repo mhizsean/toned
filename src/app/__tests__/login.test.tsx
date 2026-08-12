@@ -1,9 +1,11 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
 import { Alert } from "react-native";
-import { render, screen, fireEvent } from "@testing-library/react-native";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import LoginScreen from "../auth/login";
+import { useProfileStore } from "../../store/profileStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -54,8 +56,14 @@ function fillLogin({
 }
 
 describe("LoginScreen", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    await AsyncStorage.clear();
+    useProfileStore.setState({
+      profile: null,
+      loaded: false,
+      isSignedIn: false,
+    });
   });
 
   it("renders the login fields and forgot password link", () => {
@@ -69,9 +77,9 @@ describe("LoginScreen", () => {
     );
   });
 
-  it("enables log in and goes home when the form is valid", () => {
+  it("signs in and goes home when the form is valid", async () => {
     renderLogin();
-    fillLogin();
+    fillLogin({ email: "sean@example.com" });
 
     const submit = screen.getByTestId("auth-login-submit");
     expect(submit.props.accessibilityState).toEqual(
@@ -80,7 +88,12 @@ describe("LoginScreen", () => {
 
     fireEvent.press(submit);
 
-    expect(router.replace).toHaveBeenCalledWith("/");
+    await waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith("/");
+    });
+    expect(useProfileStore.getState().isSignedIn).toBe(true);
+    expect(useProfileStore.getState().profile?.email).toBe("sean@example.com");
+    expect(useProfileStore.getState().profile?.name).toBe("Sean");
   });
 
   it("does not submit an incomplete form", () => {
@@ -90,6 +103,7 @@ describe("LoginScreen", () => {
     fireEvent.press(screen.getByTestId("auth-login-submit"));
 
     expect(router.replace).not.toHaveBeenCalled();
+    expect(useProfileStore.getState().isSignedIn).toBe(false);
   });
 
   it("shows a coming soon alert for forgot password", () => {
