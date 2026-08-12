@@ -278,6 +278,13 @@ function AppLayout() {
             tabBarStyle: { display: "none" },
           }}
         />
+        <Tabs.Screen
+          name="auth"
+          options={{
+            href: null,
+            tabBarStyle: { display: "none" },
+          }}
+        />
 
         <Tabs.Screen
           name="settings"

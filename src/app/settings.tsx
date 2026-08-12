@@ -17,6 +17,7 @@ import { fonts, ColorScheme, radius } from "../constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTabBarInset } from "../hooks/useTabBarInset";
 import { PRIVACY_POLICY_URL, SUPPORT_FORM_URL } from "../constants/links";
+import { AUTH_ROUTES } from "../constants/auth";
 import { useWorkoutStore } from "../store/workoutStore";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { confirmDestructive } from "../utils/alerts";
@@ -161,7 +162,7 @@ export default function SettingsScreen() {
           </View>
           <View style={s.authActions}>
             <PrimaryButton
-              onPress={() => {}}
+              onPress={() => router.push(AUTH_ROUTES.signup)}
               testID="settings-sign-up"
               fullWidth={false}
               style={{ flex: 1 }}
@@ -180,7 +181,7 @@ export default function SettingsScreen() {
             </PrimaryButton>
             <TouchableOpacity
               style={[s.authBtn, s.authBtnSecondary]}
-              onPress={() => {}}
+              onPress={() => router.push(AUTH_ROUTES.login)}
               testID="settings-log-in"
               activeOpacity={0.85}
             >

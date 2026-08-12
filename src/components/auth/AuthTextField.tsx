@@ -1,0 +1,141 @@
+import { useMemo, useState, type ComponentProps } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  StyleSheet,
+  TouchableOpacity,
+  TextInputProps,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { fonts, ColorScheme, radius } from "../../constants/theme";
+import { useTheme } from "../../context/ThemeContext";
+
+type IconName = ComponentProps<typeof Ionicons>["name"];
+
+type Props = {
+  label: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  placeholder?: string;
+  icon?: IconName;
+  secureTextEntry?: boolean;
+  error?: string;
+  testID?: string;
+} & Pick<
+  TextInputProps,
+  | "keyboardType"
+  | "autoCapitalize"
+  | "autoComplete"
+  | "autoCorrect"
+  | "textContentType"
+  | "returnKeyType"
+  | "onSubmitEditing"
+  | "editable"
+>;
+
+export default function AuthTextField({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  icon,
+  secureTextEntry = false,
+  error,
+  testID,
+  ...inputProps
+}: Props) {
+  const { colors } = useTheme();
+  const s = useMemo(() => createStyles(colors), [colors]);
+  const [focused, setFocused] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const isSecure = secureTextEntry && !visible;
+
+  return (
+    <View testID={testID}>
+      <Text style={s.label}>{label}</Text>
+      <View
+        style={[
+          s.field,
+          focused && s.fieldFocused,
+          error ? s.fieldError : null,
+        ]}
+      >
+        {icon ? (
+          <Ionicons name={icon} size={18} color={colors.subtext} />
+        ) : null}
+        <TextInput
+          style={s.input}
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={colors.muted}
+          secureTextEntry={isSecure}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          selectionColor={colors.amber}
+          testID={testID ? `${testID}-input` : undefined}
+          accessibilityLabel={label}
+          {...inputProps}
+        />
+        {secureTextEntry ? (
+          <TouchableOpacity
+            onPress={() => setVisible((current) => !current)}
+            accessibilityLabel={visible ? "Hide password" : "Show password"}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            testID={testID ? `${testID}-toggle` : undefined}
+          >
+            <Ionicons
+              name={visible ? "eye-off-outline" : "eye-outline"}
+              size={18}
+              color={colors.subtext}
+            />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      {error ? <Text style={s.error}>{error}</Text> : null}
+    </View>
+  );
+}
+
+function createStyles(colors: ColorScheme) {
+  return StyleSheet.create({
+    label: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: 11,
+      letterSpacing: 1.2,
+      color: colors.muted,
+      marginBottom: 8,
+    },
+    field: {
+      minHeight: 54,
+      borderRadius: radius.lg,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.inputBorder,
+      paddingHorizontal: 16,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+    },
+    fieldFocused: {
+      borderColor: colors.amber,
+    },
+    fieldError: {
+      borderColor: colors.destructive,
+    },
+    input: {
+      flex: 1,
+      fontFamily: fonts.body,
+      fontSize: 15,
+      color: colors.text,
+      paddingVertical: 14,
+    },
+    error: {
+      marginTop: 6,
+      fontFamily: fonts.body,
+      fontSize: 12,
+      color: colors.destructive,
+    },
+  });
+}
