@@ -63,4 +63,22 @@ describe("profilesEqual", () => {
     ).toBe(false);
     expect(profilesEqual(base, { ...base, name: "Other" })).toBe(false);
   });
+
+  it("compares train location and favourite exercises", () => {
+    const base = {
+      ...EMPTY_PROFILE,
+      trainLocation: "commercial" as const,
+      favouriteExercises: ["Hip Thrust"],
+    };
+    expect(profilesEqual(base, cloneProfile(base))).toBe(true);
+    expect(
+      profilesEqual(base, { ...base, trainLocation: "home" }),
+    ).toBe(false);
+    expect(
+      profilesEqual(base, {
+        ...base,
+        favouriteExercises: ["Hip Thrust", "Squat"],
+      }),
+    ).toBe(false);
+  });
 });

@@ -23,3 +23,13 @@ export const EXPERIENCE_LEVELS = [
 ] as const;
 
 export type ExperienceLevelId = (typeof EXPERIENCE_LEVELS)[number]["id"];
+
+export const TRAIN_LOCATIONS = [
+  { id: "commercial", label: "Commercial", emoji: "🏋️" },
+  { id: "home", label: "Home Gym", emoji: "🏠" },
+  { id: "both", label: "Both", emoji: "🌍" },
+] as const;
+
+export type TrainLocationId = (typeof TRAIN_LOCATIONS)[number]["id"];
+
+export const LIMITATIONS_MAX_LENGTH = 300;

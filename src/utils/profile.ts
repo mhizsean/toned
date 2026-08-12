@@ -34,10 +34,13 @@ export function cloneProfile(profile: UserProfile): UserProfile {
   return {
     ...profile,
     goals: [...profile.goals],
+    favouriteExercises: [...(profile.favouriteExercises ?? [])],
   };
 }
 
 export function profilesEqual(a: UserProfile, b: UserProfile): boolean {
+  const aFavourites = a.favouriteExercises ?? [];
+  const bFavourites = b.favouriteExercises ?? [];
   return (
     a.name === b.name &&
     a.email === b.email &&
@@ -51,7 +54,10 @@ export function profilesEqual(a: UserProfile, b: UserProfile): boolean {
     a.weightUnit === b.weightUnit &&
     a.bodyGoal === b.bodyGoal &&
     a.bodyGoalDate === b.bodyGoalDate &&
+    a.trainLocation === b.trainLocation &&
     a.goals.length === b.goals.length &&
-    a.goals.every((goal, index) => goal === b.goals[index])
+    a.goals.every((goal, index) => goal === b.goals[index]) &&
+    aFavourites.length === bFavourites.length &&
+    aFavourites.every((name, index) => name === bFavourites[index])
   );
 }

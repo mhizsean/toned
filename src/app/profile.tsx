@@ -17,6 +17,8 @@ import ProfilePersonalInfoSection from "../components/profile/ProfilePersonalInf
 import ProfileTrainingSection from "../components/profile/ProfileTrainingSection";
 import ProfileBodyMetricsSection from "../components/profile/ProfileBodyMetricsSection";
 import ProfileBodyGoalSection from "../components/profile/ProfileBodyGoalSection";
+import ProfilePrefsHealthSection from "../components/profile/ProfilePrefsHealthSection";
+import TemplateExercisePicker from "../components/TemplateExercisePicker";
 import { fonts, ColorScheme } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { useProfileStore } from "../store/profileStore";
@@ -33,6 +35,7 @@ export default function ProfileScreen() {
   const [draft, setDraft] = useState<UserProfile>(() =>
     cloneProfile(profile ?? EMPTY_PROFILE),
   );
+  const [showFavouritePicker, setShowFavouritePicker] = useState(false);
 
   useEffect(() => {
     if (!isSignedIn || !profile) {
@@ -63,6 +66,8 @@ export default function ProfileScreen() {
         weight: draft.weight.trim(),
         bodyGoal: draft.bodyGoal.trim(),
         bodyGoalDate: draft.bodyGoalDate.trim(),
+        limitations: draft.limitations.trim(),
+        favouriteExercises: [...draft.favouriteExercises],
       });
       router.back();
     })();
@@ -148,6 +153,25 @@ export default function ProfileScreen() {
               patchDraft({ bodyGoalDate })
             }
           />
+
+          <ProfilePrefsHealthSection
+            trainLocation={draft.trainLocation}
+            favouriteExercises={draft.favouriteExercises}
+            limitations={draft.limitations}
+            onChangeTrainLocation={(trainLocation) =>
+              patchDraft({ trainLocation })
+            }
+            onRemoveFavourite={(name) =>
+              setDraft((current) => ({
+                ...current,
+                favouriteExercises: current.favouriteExercises.filter(
+                  (item) => item !== name,
+                ),
+              }))
+            }
+            onAddFavouritePress={() => setShowFavouritePicker(true)}
+            onChangeLimitations={(limitations) => patchDraft({ limitations })}
+          />
         </ScrollView>
 
         <View style={s.footer}>
@@ -158,6 +182,24 @@ export default function ProfileScreen() {
             testID="profile-save-footer"
           />
         </View>
+
+        <TemplateExercisePicker
+          visible={showFavouritePicker}
+          onClose={() => setShowFavouritePicker(false)}
+          addedExercises={draft.favouriteExercises}
+          onAddSelected={(names) => {
+            setDraft((current) => ({
+              ...current,
+              favouriteExercises: [
+                ...current.favouriteExercises,
+                ...names.filter(
+                  (name) => !current.favouriteExercises.includes(name),
+                ),
+              ],
+            }));
+            setShowFavouritePicker(false);
+          }}
+        />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

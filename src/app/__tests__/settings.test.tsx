@@ -77,6 +77,8 @@ describe("SettingsScreen account card", () => {
         weightUnit: "kg",
         bodyGoal: "",
         bodyGoalDate: "",
+        trainLocation: null,
+        favouriteExercises: [],
       },
     });
 

@@ -41,9 +41,16 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
         set({ profile: null, isSignedIn: false, loaded: true });
         return;
       }
-      const parsed = JSON.parse(raw) as UserProfile;
+      const parsed = JSON.parse(raw) as Partial<UserProfile>;
       set({
-        profile: { ...EMPTY_PROFILE, ...parsed },
+        profile: {
+          ...EMPTY_PROFILE,
+          ...parsed,
+          goals: Array.isArray(parsed.goals) ? parsed.goals : [],
+          favouriteExercises: Array.isArray(parsed.favouriteExercises)
+            ? parsed.favouriteExercises
+            : [],
+        },
         isSignedIn: Boolean(parsed?.email),
         loaded: true,
       });

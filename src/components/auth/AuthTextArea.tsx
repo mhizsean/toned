@@ -9,6 +9,8 @@ type Props = {
   onChangeText: (text: string) => void;
   placeholder?: string;
   optional?: boolean;
+  maxLength?: number;
+  showCounter?: boolean;
   testID?: string;
 };
 
@@ -18,6 +20,8 @@ export default function AuthTextArea({
   onChangeText,
   placeholder,
   optional = false,
+  maxLength,
+  showCounter = false,
   testID,
 }: Props) {
   const { colors } = useTheme();
@@ -30,20 +34,32 @@ export default function AuthTextArea({
         <Text style={s.label}>{label}</Text>
         {optional ? <Text style={s.optional}>Optional</Text> : null}
       </View>
-      <TextInput
-        style={[s.input, focused && s.inputFocused]}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={colors.muted}
-        multiline
-        textAlignVertical="top"
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        selectionColor={colors.amber}
-        accessibilityLabel={label}
-        testID={testID ? `${testID}-input` : undefined}
-      />
+      <View style={[s.inputWrap, focused && s.inputFocused]}>
+        <TextInput
+          style={s.input}
+          value={value}
+          onChangeText={(text) =>
+            onChangeText(
+              maxLength != null ? text.slice(0, maxLength) : text,
+            )
+          }
+          placeholder={placeholder}
+          placeholderTextColor={colors.muted}
+          multiline
+          textAlignVertical="top"
+          maxLength={maxLength}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          selectionColor={colors.amber}
+          accessibilityLabel={label}
+          testID={testID ? `${testID}-input` : undefined}
+        />
+        {showCounter && maxLength != null ? (
+          <Text style={s.counter} testID={testID ? `${testID}-counter` : undefined}>
+            {value.length}/{maxLength}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -69,21 +85,32 @@ function createStyles(colors: ColorScheme) {
       fontSize: 11,
       color: colors.muted,
     },
-    input: {
-      minHeight: 110,
+    inputWrap: {
       borderRadius: radius.lg,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.inputBorder,
+      minHeight: 110,
       paddingHorizontal: 16,
       paddingTop: 14,
-      paddingBottom: 14,
-      fontFamily: fonts.body,
-      fontSize: 15,
-      color: colors.text,
+      paddingBottom: 10,
     },
     inputFocused: {
       borderColor: colors.amber,
+    },
+    input: {
+      minHeight: 80,
+      fontFamily: fonts.body,
+      fontSize: 15,
+      color: colors.text,
+      padding: 0,
+    },
+    counter: {
+      alignSelf: "flex-end",
+      marginTop: 6,
+      fontFamily: fonts.body,
+      fontSize: 11,
+      color: colors.muted,
     },
   });
 }

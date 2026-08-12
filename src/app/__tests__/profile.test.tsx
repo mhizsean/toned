@@ -30,6 +30,39 @@ jest.mock("expo-router", () => ({
   },
 }));
 
+jest.mock("../../components/TemplateExercisePicker", () => {
+  const React = require("react");
+  const { Text, TouchableOpacity } = require("react-native");
+  return function MockTemplateExercisePicker({
+    visible,
+    onAddSelected,
+    onClose,
+  }: {
+    visible: boolean;
+    onAddSelected: (names: string[]) => void;
+    onClose: () => void;
+  }) {
+    if (!visible) return null;
+    return React.createElement(
+      React.Fragment,
+      null,
+      React.createElement(
+        TouchableOpacity,
+        {
+          testID: "mock-add-favourite",
+          onPress: () => onAddSelected(["Hip Thrust"]),
+        },
+        React.createElement(Text, null, "Add Hip Thrust"),
+      ),
+      React.createElement(
+        TouchableOpacity,
+        { testID: "mock-close-picker", onPress: onClose },
+        React.createElement(Text, null, "Close"),
+      ),
+    );
+  };
+});
+
 const TEST_SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
@@ -49,6 +82,8 @@ const SIGNED_IN_PROFILE = {
   weightUnit: "kg" as const,
   bodyGoal: "",
   bodyGoalDate: "",
+  trainLocation: null,
+  favouriteExercises: [] as string[],
 };
 
 function renderProfile() {
@@ -67,7 +102,11 @@ describe("ProfileScreen", () => {
     useProfileStore.setState({
       isSignedIn: true,
       loaded: true,
-      profile: { ...SIGNED_IN_PROFILE, goals: [...SIGNED_IN_PROFILE.goals] },
+      profile: {
+        ...SIGNED_IN_PROFILE,
+        goals: [...SIGNED_IN_PROFILE.goals],
+        favouriteExercises: [...SIGNED_IN_PROFILE.favouriteExercises],
+      },
       updateProfile: useProfileStore.getState().updateProfile,
     });
   });
@@ -91,6 +130,13 @@ describe("ProfileScreen", () => {
     expect(screen.getByDisplayValue("175")).toBeTruthy();
     expect(screen.getByDisplayValue("70")).toBeTruthy();
     expect(screen.getByTestId("profile-body-goal")).toBeTruthy();
+    expect(screen.getByTestId("profile-prefs-health")).toBeTruthy();
+    expect(screen.getByText("WHERE DO YOU TRAIN?")).toBeTruthy();
+    expect(screen.getByText("FAVOURITE EXERCISES (Optional)")).toBeTruthy();
+    expect(screen.getByText("HEALTH & LIMITATIONS (Optional)")).toBeTruthy();
+    expect(screen.getByTestId("profile-limitations-counter")).toHaveTextContent(
+      "0/300",
+    );
     expect(
       screen.getByTestId("profile-experience-intermediate").props
         .accessibilityState,
@@ -98,6 +144,36 @@ describe("ProfileScreen", () => {
     expect(
       screen.getByTestId("profile-frequency-3-4x").props.accessibilityState,
     ).toEqual(expect.objectContaining({ selected: true }));
+  });
+
+  it("saves training preferences and limitations", async () => {
+    renderProfile();
+
+    fireEvent.press(screen.getByTestId("profile-train-commercial"));
+    fireEvent.press(screen.getByTestId("profile-add-favourite"));
+    fireEvent.press(screen.getByTestId("mock-add-favourite"));
+    fireEvent.changeText(
+      screen.getByTestId("profile-limitations-input"),
+      "Lower back pain",
+    );
+
+    expect(screen.getByText("Hip Thrust")).toBeTruthy();
+    expect(screen.getByTestId("profile-limitations-counter")).toHaveTextContent(
+      "15/300",
+    );
+
+    fireEvent.press(screen.getByTestId("profile-save-footer"));
+
+    await waitFor(() => {
+      expect(router.back).toHaveBeenCalled();
+    });
+    expect(useProfileStore.getState().profile).toEqual(
+      expect.objectContaining({
+        trainLocation: "commercial",
+        favouriteExercises: ["Hip Thrust"],
+        limitations: "Lower back pain",
+      }),
+    );
   });
 
   it("enables save after edits and persists changes", async () => {

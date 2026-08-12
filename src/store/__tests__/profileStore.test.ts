@@ -63,6 +63,8 @@ describe("profileStore", () => {
       weightUnit: "kg",
       bodyGoal: "",
       bodyGoalDate: "",
+      trainLocation: null,
+      favouriteExercises: [],
     });
   });
 

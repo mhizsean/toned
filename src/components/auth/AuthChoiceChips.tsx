@@ -10,6 +10,7 @@ import { useTheme } from "../../context/ThemeContext";
 type ChipOption<T extends string> = {
   id: T;
   label: string;
+  emoji?: string;
 };
 
 type Props<T extends string> = {
@@ -53,6 +54,7 @@ export default function AuthChoiceChips<T extends string>({
               activeOpacity={0.85}
             >
               <Text style={[s.chipLabel, isSelected && s.chipLabelSelected]}>
+                {option.emoji ? `${option.emoji} ` : ""}
                 {option.label}
               </Text>
             </TouchableOpacity>
@@ -106,6 +108,7 @@ function createStyles(
       fontFamily: fonts.bodyMedium,
       fontSize: 13,
       color: colors.text,
+      textAlign: "center",
     },
     chipLabelSelected: filled
       ? {

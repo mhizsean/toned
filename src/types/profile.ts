@@ -1,6 +1,7 @@
 import {
   ExperienceLevelId,
   TrainingGoalId,
+  TrainLocationId,
   WorkoutFrequencyId,
 } from "../constants/onboarding";
 
@@ -21,6 +22,8 @@ export type UserProfile = {
   weightUnit: WeightUnit;
   bodyGoal: string;
   bodyGoalDate: string;
+  trainLocation: TrainLocationId | null;
+  favouriteExercises: string[];
 };
 
 export const EMPTY_PROFILE: UserProfile = {
@@ -37,6 +40,8 @@ export const EMPTY_PROFILE: UserProfile = {
   weightUnit: "kg",
   bodyGoal: "",
   bodyGoalDate: "",
+  trainLocation: null,
+  favouriteExercises: [],
 };
 
 export type SignInInput = {
