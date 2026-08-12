@@ -116,5 +116,6 @@ describe("auth screens", () => {
     expect(screen.getByText("Optional but helpful")).toBeTruthy();
     expect(screen.getByText("Step 2 of 2")).toBeTruthy();
     expect(screen.getByText("LET'S GO →")).toBeTruthy();
+    expect(screen.getByText("Skip for now")).toBeTruthy();
   });
 });

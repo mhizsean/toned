@@ -6,3 +6,20 @@ export const TRAINING_GOALS = [
 ] as const;
 
 export type TrainingGoalId = (typeof TRAINING_GOALS)[number]["id"];
+
+export const WORKOUT_FREQUENCIES = [
+  { id: "1-2x", label: "1-2x" },
+  { id: "3-4x", label: "3-4x" },
+  { id: "5-6x", label: "5-6x" },
+  { id: "daily", label: "Daily" },
+] as const;
+
+export type WorkoutFrequencyId = (typeof WORKOUT_FREQUENCIES)[number]["id"];
+
+export const EXPERIENCE_LEVELS = [
+  { id: "beginner", label: "Beginner" },
+  { id: "intermediate", label: "Intermediate" },
+  { id: "advanced", label: "Advanced" },
+] as const;
+
+export type ExperienceLevelId = (typeof EXPERIENCE_LEVELS)[number]["id"];
