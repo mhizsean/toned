@@ -1,6 +1,10 @@
 import { useMemo } from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
-import { fonts, ColorScheme, radius } from "../../constants/theme";
+import {
+  fonts,
+  ColorScheme,
+  primaryButtonLabelDark,
+} from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 
 type ChipOption<T extends string> = {
@@ -14,6 +18,8 @@ type Props<T extends string> = {
   selected: T | null;
   onSelect: (id: T) => void;
   testIDPrefix: string;
+  /** outline = border accent (onboarding); filled = solid amber pill (profile) */
+  variant?: "outline" | "filled";
 };
 
 export default function AuthChoiceChips<T extends string>({
@@ -22,9 +28,13 @@ export default function AuthChoiceChips<T extends string>({
   selected,
   onSelect,
   testIDPrefix,
+  variant = "outline",
 }: Props<T>) {
-  const { colors } = useTheme();
-  const s = useMemo(() => createStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
+  const s = useMemo(
+    () => createStyles(colors, isDark, variant),
+    [colors, isDark, variant],
+  );
 
   return (
     <View>
@@ -53,7 +63,12 @@ export default function AuthChoiceChips<T extends string>({
   );
 }
 
-function createStyles(colors: ColorScheme) {
+function createStyles(
+  colors: ColorScheme,
+  isDark: boolean,
+  variant: "outline" | "filled",
+) {
+  const filled = variant === "filled";
   return StyleSheet.create({
     sectionLabel: {
       fontFamily: fonts.bodyMedium,
@@ -78,17 +93,27 @@ function createStyles(colors: ColorScheme) {
       alignItems: "center",
       justifyContent: "center",
     },
-    chipSelected: {
-      borderColor: colors.amber,
-      backgroundColor: colors.amberDim,
-    },
+    chipSelected: filled
+      ? {
+          borderColor: colors.amber,
+          backgroundColor: colors.amber,
+        }
+      : {
+          borderColor: colors.amber,
+          backgroundColor: colors.amberDim,
+        },
     chipLabel: {
       fontFamily: fonts.bodyMedium,
       fontSize: 13,
       color: colors.text,
     },
-    chipLabelSelected: {
-      color: colors.amber,
-    },
+    chipLabelSelected: filled
+      ? {
+          color: isDark ? primaryButtonLabelDark : "#FFFFFF",
+          fontFamily: fonts.bodySemi,
+        }
+      : {
+          color: colors.amber,
+        },
   });
 }

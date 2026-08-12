@@ -1,0 +1,90 @@
+import { useMemo } from "react";
+import { View, Text, StyleSheet } from "react-native";
+import AuthChoiceChips from "../auth/AuthChoiceChips";
+import TrainingGoalGrid from "../auth/TrainingGoalGrid";
+import {
+  EXPERIENCE_LEVELS,
+  ExperienceLevelId,
+  TrainingGoalId,
+  WORKOUT_FREQUENCIES,
+  WorkoutFrequencyId,
+} from "../../constants/onboarding";
+import { fonts, ColorScheme } from "../../constants/theme";
+import { useTheme } from "../../context/ThemeContext";
+import { toggleTrainingGoal } from "../../utils/onboarding";
+
+type Props = {
+  goals: TrainingGoalId[];
+  experience: ExperienceLevelId | null;
+  frequency: WorkoutFrequencyId | null;
+  onChangeGoals: (goals: TrainingGoalId[]) => void;
+  onChangeExperience: (id: ExperienceLevelId) => void;
+  onChangeFrequency: (id: WorkoutFrequencyId) => void;
+};
+
+export default function ProfileTrainingSection({
+  goals,
+  experience,
+  frequency,
+  onChangeGoals,
+  onChangeExperience,
+  onChangeFrequency,
+}: Props) {
+  const { colors } = useTheme();
+  const s = useMemo(() => createStyles(colors), [colors]);
+
+  return (
+    <View style={s.section} testID="profile-training">
+      <View>
+        <Text style={s.sectionTitle}>TRAINING PROFILE</Text>
+        <Text style={s.sectionSub}>Used to personalise your experience</Text>
+      </View>
+
+      <TrainingGoalGrid
+        label="PRIMARY GOAL"
+        selected={goals}
+        showCheck
+        testIDPrefix="profile-goal"
+        onToggle={(id) => onChangeGoals(toggleTrainingGoal(goals, id))}
+      />
+
+      <AuthChoiceChips
+        label="EXPERIENCE LEVEL (Recommended)"
+        options={EXPERIENCE_LEVELS}
+        selected={experience}
+        onSelect={onChangeExperience}
+        testIDPrefix="profile-experience"
+        variant="filled"
+      />
+
+      <AuthChoiceChips
+        label="WORKOUT FREQUENCY"
+        options={WORKOUT_FREQUENCIES}
+        selected={frequency}
+        onSelect={onChangeFrequency}
+        testIDPrefix="profile-frequency"
+        variant="filled"
+      />
+    </View>
+  );
+}
+
+function createStyles(colors: ColorScheme) {
+  return StyleSheet.create({
+    section: {
+      gap: 18,
+    },
+    sectionTitle: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: 11,
+      letterSpacing: 1.4,
+      color: colors.muted,
+    },
+    sectionSub: {
+      marginTop: 4,
+      fontFamily: fonts.body,
+      fontSize: 12,
+      color: colors.muted,
+    },
+  });
+}

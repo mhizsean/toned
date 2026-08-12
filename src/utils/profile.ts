@@ -1,5 +1,6 @@
 import { isTrainingGoalId } from "./onboarding";
 import { TrainingGoalId } from "../constants/onboarding";
+import { UserProfile } from "../types/profile";
 
 export function getAvatarInitial(name: string, email = ""): string {
   const fromName = name.trim().charAt(0);
@@ -27,4 +28,24 @@ export function paramValue(
 ): string | undefined {
   if (Array.isArray(value)) return value[0];
   return value;
+}
+
+export function cloneProfile(profile: UserProfile): UserProfile {
+  return {
+    ...profile,
+    goals: [...profile.goals],
+  };
+}
+
+export function profilesEqual(a: UserProfile, b: UserProfile): boolean {
+  return (
+    a.name === b.name &&
+    a.email === b.email &&
+    a.age === b.age &&
+    a.frequency === b.frequency &&
+    a.experience === b.experience &&
+    a.limitations === b.limitations &&
+    a.goals.length === b.goals.length &&
+    a.goals.every((goal, index) => goal === b.goals[index])
+  );
 }
