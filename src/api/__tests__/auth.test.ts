@@ -1,0 +1,91 @@
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { signIn, signUp, verifyOtp, logout } from "../auth";
+import { getAccessToken, clearAuthTokens } from "../tokenStorage";
+
+const fetchMock = jest.fn<typeof fetch>();
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+describe("auth api", () => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    await clearAuthTokens();
+    fetchMock.mockReset();
+    global.fetch = fetchMock as unknown as typeof fetch;
+  });
+
+  it("persists tokens after sign-in", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        access_token: "access",
+        refresh_token: "refresh",
+        expires_in: 3600,
+        token_type: "bearer",
+        user: { id: "u1", email: "a@b.com" },
+        message: null,
+      }),
+    );
+
+    const session = await signIn({
+      email: "a@b.com",
+      password: "secret12",
+    });
+
+    expect(session.user?.id).toBe("u1");
+    expect(await getAccessToken()).toBe("access");
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toContain("/auth/signin");
+    expect(init?.method).toBe("POST");
+  });
+
+  it("posts signup without auth header", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(
+        {
+          access_token: null,
+          refresh_token: null,
+          user: { id: "u1", email: "a@b.com" },
+          message: "Check your email",
+        },
+        201,
+      ),
+    );
+
+    await signUp({ email: "a@b.com", password: "secret12" });
+
+    const [, init] = fetchMock.mock.calls[0];
+    const headers = init?.headers as Record<string, string>;
+    expect(headers.Authorization).toBeUndefined();
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/auth/signup");
+  });
+
+  it("verifies otp and stores session", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        access_token: "verified",
+        refresh_token: "r",
+        user: { id: "u1", email: "a@b.com" },
+      }),
+    );
+
+    await verifyOtp({ email: "a@b.com", token: "123456" });
+    expect(await getAccessToken()).toBe("verified");
+  });
+
+  it("clears tokens on logout even if request fails", async () => {
+    await AsyncStorage.setItem("toned_access_token", "access");
+    fetchMock.mockResolvedValue(
+      jsonResponse({ detail: "expired" }, 401),
+    );
+
+    await expect(logout()).rejects.toBeTruthy();
+    expect(await getAccessToken()).toBeNull();
+  });
+});
