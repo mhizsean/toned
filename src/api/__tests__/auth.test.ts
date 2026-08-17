@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { signIn, signUp, verifyOtp, logout } from "../auth";
-import { getAccessToken, clearAuthTokens } from "../tokenStorage";
+import { signIn, signUp, verifyOtp, logout, restoreSession } from "../auth";
+import {
+  getAccessToken,
+  clearAuthTokens,
+  setAuthTokens,
+} from "../tokenStorage";
 
 const fetchMock = jest.fn<typeof fetch>();
 
@@ -86,6 +90,37 @@ describe("auth api", () => {
     );
 
     await expect(logout()).rejects.toBeTruthy();
+    expect(await getAccessToken()).toBeNull();
+  });
+
+  it("restores a session from the refresh token", async () => {
+    await setAuthTokens({
+      accessToken: "old",
+      refreshToken: "refresh-me",
+    });
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        access_token: "new-access",
+        refresh_token: "new-refresh",
+        user: { id: "u1", email: "a@b.com" },
+      }),
+    );
+
+    const session = await restoreSession();
+    expect(session?.access_token).toBe("new-access");
+    expect(await getAccessToken()).toBe("new-access");
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/auth/refresh");
+  });
+
+  it("clears tokens when restoreSession refresh fails", async () => {
+    await setAuthTokens({
+      accessToken: "old",
+      refreshToken: "bad",
+    });
+    fetchMock.mockResolvedValue(jsonResponse({ detail: "invalid" }, 401));
+
+    const session = await restoreSession();
+    expect(session).toBeNull();
     expect(await getAccessToken()).toBeNull();
   });
 });

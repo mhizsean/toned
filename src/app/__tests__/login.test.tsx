@@ -8,6 +8,14 @@ import { AUTH_ROUTES } from "../../constants/auth";
 import { useProfileStore } from "../../store/profileStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { ApiError } from "../../api/errors";
+import type { signIn } from "../../api/auth";
+
+const mockSignIn = jest.fn<typeof signIn>();
+
+jest.mock("../../api/auth", () => ({
+  signIn: (...args: Parameters<typeof signIn>) => mockSignIn(...args),
+}));
 
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
@@ -44,7 +52,7 @@ function renderLogin() {
 
 function fillLogin({
   email = "you@example.com",
-  password = "secret",
+  password = "secret12",
 }: {
   email?: string;
   password?: string;
@@ -59,6 +67,14 @@ function fillLogin({
 describe("LoginScreen", () => {
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockSignIn.mockResolvedValue({
+      access_token: "access",
+      refresh_token: "refresh",
+      expires_in: 3600,
+      token_type: "bearer",
+      user: { id: "u1", email: "sean@example.com" },
+      message: null,
+    });
     await AsyncStorage.clear();
     useProfileStore.setState({
       profile: null,
@@ -78,9 +94,9 @@ describe("LoginScreen", () => {
     );
   });
 
-  it("signs in and goes home when the form is valid", async () => {
+  it("signs in via the API and goes home when the form is valid", async () => {
     renderLogin();
-    fillLogin({ email: "sean@example.com" });
+    fillLogin({ email: "sean@example.com", password: "secret12" });
 
     const submit = screen.getByTestId("auth-login-submit");
     expect(submit.props.accessibilityState).toEqual(
@@ -90,11 +106,30 @@ describe("LoginScreen", () => {
     fireEvent.press(submit);
 
     await waitFor(() => {
+      expect(mockSignIn).toHaveBeenCalledWith({
+        email: "sean@example.com",
+        password: "secret12",
+      });
       expect(router.replace).toHaveBeenCalledWith("/");
     });
     expect(useProfileStore.getState().isSignedIn).toBe(true);
     expect(useProfileStore.getState().profile?.email).toBe("sean@example.com");
     expect(useProfileStore.getState().profile?.name).toBe("Sean");
+  });
+
+  it("shows an API error and stays on the screen", async () => {
+    mockSignIn.mockRejectedValue(new ApiError(401, "Invalid login credentials"));
+    renderLogin();
+    fillLogin({ email: "sean@example.com", password: "wrongpass" });
+
+    fireEvent.press(screen.getByTestId("auth-login-submit"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("auth-login-error")).toBeTruthy();
+      expect(screen.getByText("Invalid login credentials")).toBeTruthy();
+    });
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(useProfileStore.getState().isSignedIn).toBe(false);
   });
 
   it("does not submit an incomplete form", () => {
@@ -103,6 +138,7 @@ describe("LoginScreen", () => {
 
     fireEvent.press(screen.getByTestId("auth-login-submit"));
 
+    expect(mockSignIn).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
     expect(useProfileStore.getState().isSignedIn).toBe(false);
   });

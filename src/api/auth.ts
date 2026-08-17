@@ -1,5 +1,9 @@
 import { apiRequest } from "./client";
-import { clearAuthTokens, setAuthTokens } from "./tokenStorage";
+import {
+  clearAuthTokens,
+  getRefreshToken,
+  setAuthTokens,
+} from "./tokenStorage";
 import type {
   AuthMeResponse,
   AuthSessionResponse,
@@ -75,6 +79,18 @@ export async function refreshSession(
     auth: false,
   });
   return persistSession(session);
+}
+
+/** Restore tokens via refresh; clears stored tokens if refresh fails. */
+export async function restoreSession(): Promise<AuthSessionResponse | null> {
+  const refreshToken = await getRefreshToken();
+  if (!refreshToken) return null;
+  try {
+    return await refreshSession({ refresh_token: refreshToken });
+  } catch {
+    await clearAuthTokens();
+    return null;
+  }
 }
 
 export async function logout(): Promise<MessageResponse> {

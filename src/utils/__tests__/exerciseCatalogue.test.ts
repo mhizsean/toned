@@ -7,6 +7,7 @@ import {
   formatRepLabel,
   getActiveLibraryTags,
   getLibraryExercisesForFocuses,
+  getMergedCatalogue,
   getRepInputPlaceholder,
   groupCatalogueByCategory,
   groupExercisesAlphabetically,
@@ -16,6 +17,7 @@ import {
   resolveExerciseName,
   slugifyExerciseName,
   syncCustomExercises,
+  syncRemoteCatalogue,
 } from "../exerciseCatalogue";
 
 describe("slugifyExerciseName", () => {
@@ -43,6 +45,7 @@ describe("resolveExerciseName", () => {
 describe("findExercise", () => {
   beforeEach(() => {
     syncCustomExercises([]);
+    syncRemoteCatalogue([]);
   });
 
   it("finds exercises by canonical name", () => {
@@ -82,6 +85,49 @@ describe("findExercise", () => {
     const exercise = findExercise("Nordic Curl");
     expect(exercise?.isCustom).toBe(true);
     expect(exercise?.category).toBe("Glutes & Legs");
+  });
+
+  it("prefers the remote catalogue once synced", () => {
+    syncRemoteCatalogue([
+      {
+        name: "Cable Fly",
+        category: "Upper Body",
+        bodyPart: "Chest",
+        equipment: "Cable",
+        repLabel: "reps",
+        muscles: ["chest"],
+        steps: ["Open the arms"],
+        tips: [],
+        mistakes: [],
+      },
+    ]);
+
+    expect(findExercise("Cable Fly")?.bodyPart).toBe("Chest");
+    expect(getMergedCatalogue().map((item) => item.name)).toContain("Cable Fly");
+    expect(getMergedCatalogue().map((item) => item.name)).not.toContain(
+      "Push-Up",
+    );
+    syncRemoteCatalogue([]);
+  });
+
+  it("fills empty remote tips from the bundled catalogue", () => {
+    syncRemoteCatalogue([
+      {
+        name: "Push-Up",
+        category: "Upper Body",
+        equipment: "Bodyweight",
+        repLabel: "reps",
+        muscles: ["chest"],
+        steps: ["Lower and press"],
+        tips: [],
+        mistakes: [],
+      },
+    ]);
+
+    const exercise = findExercise("Push-Up");
+    expect(exercise?.tips.length).toBeGreaterThan(0);
+    expect(exercise?.mistakes.length).toBeGreaterThan(0);
+    syncRemoteCatalogue([]);
   });
 });
 

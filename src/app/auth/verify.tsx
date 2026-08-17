@@ -10,18 +10,22 @@ import { useTheme } from "../../context/ThemeContext";
 import {
   canSubmitOtp,
   formatOtpExpiry,
-  isDemoOtp,
   OTP_EXPIRY_SECONDS,
 } from "../../utils/otp";
 import { paramValue } from "../../utils/profile";
+import { resendOtp, verifyOtp } from "../../api/auth";
+import { getErrorMessage } from "../../api/errors";
+import { useProfileStore } from "../../store/profileStore";
 
 export default function VerifyScreen() {
   const { colors } = useTheme();
+  const signInLocal = useProfileStore((state) => state.signIn);
   const { email: emailParam } = useLocalSearchParams<{ email?: string }>();
-  const email = paramValue(emailParam)?.trim() || "your email";
+  const email = paramValue(emailParam)?.trim() || "";
 
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | undefined>();
+  const [submitting, setSubmitting] = useState(false);
   const [timerKey, setTimerKey] = useState(0);
   const [remaining, setRemaining] = useState(OTP_EXPIRY_SECONDS);
 
@@ -34,8 +38,8 @@ export default function VerifyScreen() {
   }, [timerKey]);
 
   const canSubmit = useMemo(
-    () => canSubmitOtp(code, remaining),
-    [code, remaining],
+    () => canSubmitOtp(code, remaining) && !submitting && Boolean(email),
+    [code, remaining, submitting, email],
   );
   const expired = remaining <= 0;
 
@@ -45,41 +49,52 @@ export default function VerifyScreen() {
   };
 
   const handleSubmit = () => {
-    if (!canSubmit) return;
-    if (!isDemoOtp(code)) {
-      setError("That code isn't right");
-      return;
-    }
-    router.push({
-      pathname: AUTH_ROUTES.getToKnowYou,
-      params: { email },
-    });
+    if (!canSubmitOtp(code, remaining) || submitting || !email) return;
+    void (async () => {
+      setSubmitting(true);
+      setError(undefined);
+      try {
+        await verifyOtp({ email, token: code, type: "signup" });
+        await signInLocal({ email });
+        router.push({
+          pathname: AUTH_ROUTES.getToKnowYou,
+          params: { email },
+        });
+      } catch (err) {
+        setError(getErrorMessage(err, "That code isn't right"));
+      } finally {
+        setSubmitting(false);
+      }
+    })();
   };
 
   const handleResend = () => {
-    setError(undefined);
-    setCode("");
-    setTimerKey((key) => key + 1);
+    if (!email || submitting) return;
+    void (async () => {
+      setError(undefined);
+      setCode("");
+      try {
+        await resendOtp({ email, type: "signup" });
+        setTimerKey((key) => key + 1);
+      } catch (err) {
+        setError(getErrorMessage(err, "Could not resend code"));
+      }
+    })();
   };
 
   return (
     <AuthScreenShell
       title="CHECK YOUR EMAIL"
       subtitle="We sent a 6-digit code to"
-      accentText={email}
+      accentText={email || "your email"}
       testID="auth-verify"
       cta={
         <AuthPrimaryButton
-          label="VERIFY →"
+          label={submitting ? "VERIFYING…" : "VERIFY →"}
           onPress={handleSubmit}
           disabled={!canSubmit}
           testID="auth-verify-submit"
         />
-      }
-      footer={
-        <Text style={[styles.demo, { color: colors.muted }]}>
-          Demo: enter 123456 to continue
-        </Text>
       }
     >
       <View>
@@ -90,7 +105,10 @@ export default function VerifyScreen() {
           testID="auth-verify-code"
         />
         {error ? (
-          <Text style={[styles.error, { color: colors.destructive }]}>
+          <Text
+            style={[styles.error, { color: colors.destructive }]}
+            testID="auth-verify-error"
+          >
             {error}
           </Text>
         ) : null}
@@ -140,10 +158,5 @@ const styles = StyleSheet.create({
   resendLabel: {
     fontFamily: fonts.bodyMedium,
     fontSize: 13,
-  },
-  demo: {
-    fontFamily: fonts.body,
-    fontSize: 12,
-    textAlign: "center",
   },
 });

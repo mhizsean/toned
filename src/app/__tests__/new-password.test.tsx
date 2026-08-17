@@ -1,11 +1,26 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react-native";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import NewPasswordScreen from "../auth/new-password";
 import { AUTH_ROUTES } from "../../constants/auth";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import type { resetPassword } from "../../api/auth";
+import type { clearAuthTokens } from "../../api/tokenStorage";
+
+const mockResetPassword = jest.fn<typeof resetPassword>();
+const mockClearAuthTokens = jest.fn<typeof clearAuthTokens>();
+
+jest.mock("../../api/auth", () => ({
+  resetPassword: (...args: Parameters<typeof resetPassword>) =>
+    mockResetPassword(...args),
+}));
+
+jest.mock("../../api/tokenStorage", () => ({
+  clearAuthTokens: (...args: Parameters<typeof clearAuthTokens>) =>
+    mockClearAuthTokens(...args),
+}));
 
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
@@ -48,6 +63,8 @@ describe("NewPasswordScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseLocalSearchParams.mockReturnValue({ email: "you@example.com" });
+    mockResetPassword.mockResolvedValue({ message: "Password updated" });
+    mockClearAuthTokens.mockResolvedValue(undefined);
   });
 
   it("keeps update disabled until passwords match and are long enough", () => {
@@ -77,7 +94,7 @@ describe("NewPasswordScreen", () => {
     ).toEqual(expect.objectContaining({ disabled: false }));
   });
 
-  it("returns to login with the email after updating", () => {
+  it("updates the password via the API then returns to login", async () => {
     renderNewPassword();
 
     fireEvent.changeText(
@@ -90,9 +107,13 @@ describe("NewPasswordScreen", () => {
     );
     fireEvent.press(screen.getByTestId("auth-new-password-submit"));
 
-    expect(router.replace).toHaveBeenCalledWith({
-      pathname: AUTH_ROUTES.login,
-      params: { email: "you@example.com" },
+    await waitFor(() => {
+      expect(mockResetPassword).toHaveBeenCalledWith({ password: "newpass12" });
+      expect(mockClearAuthTokens).toHaveBeenCalled();
+      expect(router.replace).toHaveBeenCalledWith({
+        pathname: AUTH_ROUTES.login,
+        params: { email: "you@example.com" },
+      });
     });
   });
 });

@@ -16,6 +16,15 @@ export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
 }
 
+export function getErrorMessage(
+  error: unknown,
+  fallback = "Something went wrong",
+): string {
+  if (isApiError(error)) return error.detail;
+  if (error instanceof Error && error.message.trim()) return error.message;
+  return fallback;
+}
+
 export function parseApiErrorDetail(body: unknown, fallback: string): string {
   if (!body || typeof body !== "object") return fallback;
 

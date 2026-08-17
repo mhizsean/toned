@@ -1,11 +1,19 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react-native";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import ForgotPasswordScreen from "../auth/forgot-password";
 import { AUTH_ROUTES } from "../../constants/auth";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import type { forgotPassword } from "../../api/auth";
+
+const mockForgotPassword = jest.fn<typeof forgotPassword>();
+
+jest.mock("../../api/auth", () => ({
+  forgotPassword: (...args: Parameters<typeof forgotPassword>) =>
+    mockForgotPassword(...args),
+}));
 
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
@@ -48,6 +56,7 @@ describe("ForgotPasswordScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseLocalSearchParams.mockReturnValue({});
+    mockForgotPassword.mockResolvedValue({ message: "sent" });
   });
 
   it("keeps send disabled until the email is valid", () => {
@@ -74,7 +83,7 @@ describe("ForgotPasswordScreen", () => {
     expect(screen.getByDisplayValue("sean@example.com")).toBeTruthy();
   });
 
-  it("sends the user to reset verify with their email", () => {
+  it("sends a reset email then opens reset verify", async () => {
     renderForgot();
 
     fireEvent.changeText(
@@ -83,9 +92,14 @@ describe("ForgotPasswordScreen", () => {
     );
     fireEvent.press(screen.getByTestId("auth-forgot-submit"));
 
-    expect(router.push).toHaveBeenCalledWith({
-      pathname: AUTH_ROUTES.resetVerify,
-      params: { email: "you@example.com" },
+    await waitFor(() => {
+      expect(mockForgotPassword).toHaveBeenCalledWith({
+        email: "you@example.com",
+      });
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: AUTH_ROUTES.resetVerify,
+        params: { email: "you@example.com" },
+      });
     });
   });
 });

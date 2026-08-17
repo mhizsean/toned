@@ -22,6 +22,7 @@ import { AUTH_ROUTES, PROFILE_ROUTES } from "../constants/auth";
 import { useWorkoutStore } from "../store/workoutStore";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { useProfileStore } from "../store/profileStore";
+import { deleteAccount, logout } from "../api/auth";
 import { displayNameFromEmail } from "../utils/profile";
 import { confirmDestructive } from "../utils/alerts";
 import PrimaryButton, {
@@ -170,11 +171,23 @@ export default function SettingsScreen() {
   };
 
   const handleLogOut = () => {
-    void signOut();
+    void (async () => {
+      try {
+        await logout();
+      } catch {
+        // Still clear local session if the network call fails
+      }
+      await signOut();
+    })();
   };
 
   const handleDeleteAccount = () => {
     void (async () => {
+      try {
+        await deleteAccount();
+      } catch {
+        // Still clear local session if the network call fails
+      }
       await signOut();
       setShowDeleteAccount(false);
     })();

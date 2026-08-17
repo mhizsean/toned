@@ -1,7 +1,7 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
 import { Alert } from "react-native";
-import { render, screen, fireEvent } from "@testing-library/react-native";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import ChangePasswordScreen from "../auth/change-password";
 import { AUTH_ROUTES } from "../../constants/auth";
@@ -9,6 +9,16 @@ import { useProfileStore } from "../../store/profileStore";
 import { EMPTY_PROFILE } from "../../types/profile";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import type { signIn, resetPassword } from "../../api/auth";
+
+const mockSignIn = jest.fn<typeof signIn>();
+const mockResetPassword = jest.fn<typeof resetPassword>();
+
+jest.mock("../../api/auth", () => ({
+  signIn: (...args: Parameters<typeof signIn>) => mockSignIn(...args),
+  resetPassword: (...args: Parameters<typeof resetPassword>) =>
+    mockResetPassword(...args),
+}));
 
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
@@ -45,6 +55,15 @@ function renderChangePassword() {
 describe("ChangePasswordScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSignIn.mockResolvedValue({
+      access_token: "access",
+      refresh_token: "refresh",
+      expires_in: 3600,
+      token_type: "bearer",
+      user: { id: "u1", email: "sean@example.com" },
+      message: null,
+    });
+    mockResetPassword.mockResolvedValue({ message: "Password updated" });
     useProfileStore.setState({
       isSignedIn: true,
       loaded: true,
@@ -92,7 +111,7 @@ describe("ChangePasswordScreen", () => {
     });
   });
 
-  it("shows a success alert and goes back", () => {
+  it("reauth then resets password and shows a success alert", async () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation((_t, _m, buttons) => {
       buttons?.[0]?.onPress?.();
     });
@@ -112,12 +131,19 @@ describe("ChangePasswordScreen", () => {
     );
     fireEvent.press(screen.getByTestId("auth-change-password-submit"));
 
-    expect(alert).toHaveBeenCalledWith(
-      "Password updated",
-      "Your password has been changed.",
-      expect.any(Array),
-    );
-    expect(router.back).toHaveBeenCalled();
+    await waitFor(() => {
+      expect(mockSignIn).toHaveBeenCalledWith({
+        email: "sean@example.com",
+        password: "oldpass12",
+      });
+      expect(mockResetPassword).toHaveBeenCalledWith({ password: "newpass12" });
+      expect(alert).toHaveBeenCalledWith(
+        "Password updated",
+        "Your password has been changed.",
+        expect.any(Array),
+      );
+      expect(router.back).toHaveBeenCalled();
+    });
     alert.mockRestore();
   });
 });

@@ -17,25 +17,39 @@ import { useTheme } from "../../context/ThemeContext";
 import { canSubmitLogin } from "../../utils/authForm";
 import { useProfileStore } from "../../store/profileStore";
 import { paramValue } from "../../utils/profile";
+import { signIn as apiSignIn } from "../../api/auth";
+import { getErrorMessage } from "../../api/errors";
 
 export default function LoginScreen() {
   const { colors } = useTheme();
-  const signIn = useProfileStore((state) => state.signIn);
+  const signInLocal = useProfileStore((state) => state.signIn);
   const { email: emailParam } = useLocalSearchParams<{ email?: string }>();
   const [email, setEmail] = useState(() => paramValue(emailParam)?.trim() ?? "");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const [submitting, setSubmitting] = useState(false);
   const passwordRef = useRef<TextInput>(null);
 
   const canSubmit = useMemo(
-    () => canSubmitLogin(email, password),
-    [email, password],
+    () => canSubmitLogin(email, password) && !submitting,
+    [email, password, submitting],
   );
 
   const handleSubmit = () => {
-    if (!canSubmit) return;
+    if (!canSubmitLogin(email, password) || submitting) return;
     void (async () => {
-      await signIn({ email: email.trim() });
-      router.replace("/");
+      setSubmitting(true);
+      setError(undefined);
+      try {
+        const trimmed = email.trim();
+        await apiSignIn({ email: trimmed, password });
+        await signInLocal({ email: trimmed });
+        router.replace("/");
+      } catch (err) {
+        setError(getErrorMessage(err, "Could not sign in"));
+      } finally {
+        setSubmitting(false);
+      }
     })();
   };
 
@@ -53,7 +67,7 @@ export default function LoginScreen() {
       testID="auth-login"
       cta={
         <AuthPrimaryButton
-          label="LOG IN →"
+          label={submitting ? "LOGGING IN…" : "LOG IN →"}
           onPress={handleSubmit}
           disabled={!canSubmit}
           testID="auth-login-submit"
@@ -71,7 +85,10 @@ export default function LoginScreen() {
       <AuthTextField
         label="EMAIL ADDRESS"
         value={email}
-        onChangeText={setEmail}
+        onChangeText={(value) => {
+          setEmail(value);
+          setError(undefined);
+        }}
         placeholder="your@email.com"
         icon="mail-outline"
         keyboardType="email-address"
@@ -90,7 +107,10 @@ export default function LoginScreen() {
           ref={passwordRef}
           label="PASSWORD"
           value={password}
-          onChangeText={setPassword}
+          onChangeText={(value) => {
+            setPassword(value);
+            setError(undefined);
+          }}
           placeholder="Your password"
           icon="lock-closed-outline"
           secureTextEntry
@@ -102,6 +122,14 @@ export default function LoginScreen() {
           onSubmitEditing={handleSubmit}
           testID="auth-login-password"
         />
+        {error ? (
+          <Text
+            style={[styles.error, { color: colors.destructive }]}
+            testID="auth-login-error"
+          >
+            {error}
+          </Text>
+        ) : null}
         <TouchableOpacity
           onPress={handleForgotPassword}
           style={styles.forgot}
@@ -119,6 +147,11 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  error: {
+    marginTop: 10,
+    fontFamily: fonts.body,
+    fontSize: 13,
+  },
   forgot: {
     alignSelf: "flex-end",
     marginTop: 10,

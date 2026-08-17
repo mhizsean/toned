@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import AuthScreenShell from "../../components/auth/AuthScreenShell";
 import AuthTextField from "../../components/auth/AuthTextField";
@@ -7,18 +7,27 @@ import AuthPrimaryButton from "../../components/auth/AuthPrimaryButton";
 import AuthFooterLink from "../../components/auth/AuthFooterLink";
 import PasswordStrengthMeter from "../../components/auth/PasswordStrengthMeter";
 import { AUTH_ROUTES } from "../../constants/auth";
+import { fonts } from "../../constants/theme";
+import { useTheme } from "../../context/ThemeContext";
 import { canSubmitSignUp } from "../../utils/authForm";
+import { signUp as apiSignUp } from "../../api/auth";
+import { getErrorMessage } from "../../api/errors";
+import { useProfileStore } from "../../store/profileStore";
 
 export default function SignUpScreen() {
+  const { colors } = useTheme();
+  const signInLocal = useProfileStore((state) => state.signIn);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const [submitting, setSubmitting] = useState(false);
   const passwordRef = useRef<TextInput>(null);
   const confirmRef = useRef<TextInput>(null);
 
   const canSubmit = useMemo(
-    () => canSubmitSignUp(email, password, confirmPassword),
-    [email, password, confirmPassword],
+    () => canSubmitSignUp(email, password, confirmPassword) && !submitting,
+    [email, password, confirmPassword, submitting],
   );
   const confirmError =
     confirmPassword.length > 0 && confirmPassword !== password
@@ -26,11 +35,31 @@ export default function SignUpScreen() {
       : undefined;
 
   const handleSubmit = () => {
-    if (!canSubmit) return;
-    router.push({
-      pathname: AUTH_ROUTES.verify,
-      params: { email: email.trim() },
-    });
+    if (!canSubmitSignUp(email, password, confirmPassword) || submitting) return;
+    void (async () => {
+      setSubmitting(true);
+      setError(undefined);
+      const trimmed = email.trim();
+      try {
+        const session = await apiSignUp({ email: trimmed, password });
+        if (session.access_token) {
+          await signInLocal({ email: trimmed });
+          router.push({
+            pathname: AUTH_ROUTES.getToKnowYou,
+            params: { email: trimmed },
+          });
+          return;
+        }
+        router.push({
+          pathname: AUTH_ROUTES.verify,
+          params: { email: trimmed },
+        });
+      } catch (err) {
+        setError(getErrorMessage(err, "Could not create account"));
+      } finally {
+        setSubmitting(false);
+      }
+    })();
   };
 
   return (
@@ -40,7 +69,7 @@ export default function SignUpScreen() {
       testID="auth-signup"
       cta={
         <AuthPrimaryButton
-          label="CREATE ACCOUNT →"
+          label={submitting ? "CREATING…" : "CREATE ACCOUNT →"}
           onPress={handleSubmit}
           disabled={!canSubmit}
           testID="auth-signup-submit"
@@ -58,7 +87,10 @@ export default function SignUpScreen() {
       <AuthTextField
         label="EMAIL ADDRESS"
         value={email}
-        onChangeText={setEmail}
+        onChangeText={(value) => {
+          setEmail(value);
+          setError(undefined);
+        }}
         placeholder="your@email.com"
         icon="mail-outline"
         keyboardType="email-address"
@@ -77,7 +109,10 @@ export default function SignUpScreen() {
           ref={passwordRef}
           label="PASSWORD"
           value={password}
-          onChangeText={setPassword}
+          onChangeText={(value) => {
+            setPassword(value);
+            setError(undefined);
+          }}
           placeholder="At least 8 characters"
           icon="lock-closed-outline"
           secureTextEntry
@@ -97,7 +132,10 @@ export default function SignUpScreen() {
         ref={confirmRef}
         label="CONFIRM PASSWORD"
         value={confirmPassword}
-        onChangeText={setConfirmPassword}
+        onChangeText={(value) => {
+          setConfirmPassword(value);
+          setError(undefined);
+        }}
         placeholder="Repeat your password"
         icon="lock-closed-outline"
         secureTextEntry
@@ -110,6 +148,22 @@ export default function SignUpScreen() {
         onSubmitEditing={handleSubmit}
         testID="auth-signup-confirm"
       />
+      {error ? (
+        <Text
+          style={[styles.error, { color: colors.destructive }]}
+          testID="auth-signup-error"
+        >
+          {error}
+        </Text>
+      ) : null}
     </AuthScreenShell>
   );
 }
+
+const styles = StyleSheet.create({
+  error: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    textAlign: "center",
+  },
+});

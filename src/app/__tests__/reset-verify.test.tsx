@@ -1,12 +1,28 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from "@jest/globals";
 import React from "react";
-import { render, screen, fireEvent, act } from "@testing-library/react-native";
+import {
+  render,
+  screen,
+  fireEvent,
+  act,
+  waitFor,
+} from "@testing-library/react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import ResetVerifyScreen from "../auth/reset-verify";
 import { AUTH_ROUTES } from "../../constants/auth";
-import { DEMO_OTP } from "../../utils/otp";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { ApiError } from "../../api/errors";
+import type { verifyOtp, forgotPassword } from "../../api/auth";
+
+const mockVerifyOtp = jest.fn<typeof verifyOtp>();
+const mockForgotPassword = jest.fn<typeof forgotPassword>();
+
+jest.mock("../../api/auth", () => ({
+  verifyOtp: (...args: Parameters<typeof verifyOtp>) => mockVerifyOtp(...args),
+  forgotPassword: (...args: Parameters<typeof forgotPassword>) =>
+    mockForgotPassword(...args),
+}));
 
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
@@ -50,13 +66,22 @@ describe("ResetVerifyScreen", () => {
     jest.clearAllMocks();
     jest.useFakeTimers();
     mockUseLocalSearchParams.mockReturnValue({ email: "you@example.com" });
+    mockVerifyOtp.mockResolvedValue({
+      access_token: "recovery",
+      refresh_token: "r",
+      expires_in: 3600,
+      token_type: "bearer",
+      user: { id: "u1", email: "you@example.com" },
+      message: null,
+    });
+    mockForgotPassword.mockResolvedValue({ message: "sent" });
   });
 
   afterEach(() => {
     jest.useRealTimers();
   });
 
-  it("shows the email and continues with the demo code", () => {
+  it("verifies a recovery code and continues", async () => {
     renderResetVerify();
 
     expect(screen.getByText("you@example.com")).toBeTruthy();
@@ -66,17 +91,25 @@ describe("ResetVerifyScreen", () => {
 
     fireEvent.changeText(
       screen.getByTestId("auth-reset-verify-code"),
-      DEMO_OTP,
+      "654321",
     );
     fireEvent.press(screen.getByTestId("auth-reset-verify-submit"));
 
-    expect(router.push).toHaveBeenCalledWith({
-      pathname: AUTH_ROUTES.newPassword,
-      params: { email: "you@example.com" },
+    await waitFor(() => {
+      expect(mockVerifyOtp).toHaveBeenCalledWith({
+        email: "you@example.com",
+        token: "654321",
+        type: "recovery",
+      });
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: AUTH_ROUTES.newPassword,
+        params: { email: "you@example.com" },
+      });
     });
   });
 
-  it("shows an error for the wrong code", () => {
+  it("shows an error for the wrong code", async () => {
+    mockVerifyOtp.mockRejectedValue(new ApiError(400, "That code isn't right"));
     renderResetVerify();
 
     fireEvent.changeText(
@@ -85,11 +118,13 @@ describe("ResetVerifyScreen", () => {
     );
     fireEvent.press(screen.getByTestId("auth-reset-verify-submit"));
 
-    expect(screen.getByText("That code isn't right")).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByText("That code isn't right")).toBeTruthy();
+    });
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("resets the timer when resend is pressed", () => {
+  it("resends via forgot-password and resets the timer", async () => {
     renderResetVerify();
 
     act(() => {
@@ -97,6 +132,11 @@ describe("ResetVerifyScreen", () => {
     });
     fireEvent.press(screen.getByTestId("auth-reset-verify-resend"));
 
-    expect(screen.getByText(/Code expires in 5:00/)).toBeTruthy();
+    await waitFor(() => {
+      expect(mockForgotPassword).toHaveBeenCalledWith({
+        email: "you@example.com",
+      });
+      expect(screen.getByText(/Code expires in 5:00/)).toBeTruthy();
+    });
   });
 });

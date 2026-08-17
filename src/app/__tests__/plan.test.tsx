@@ -6,12 +6,13 @@ import {
   jest,
 } from "@jest/globals";
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react-native";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import PlanScreen from "../plan";
 import { useWorkoutStore } from "../../store/workoutStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { syncRemoteCatalogue } from "../../utils/exerciseCatalogue";
 
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
@@ -34,6 +35,11 @@ jest.mock("expo-router", () => {
     },
   };
 });
+
+jest.mock("../../api/exercises", () => ({
+  listAllExercises: jest.fn(async () => []),
+  listExercises: jest.fn(async () => ({ items: [], total: 0 })),
+}));
 
 jest.mock("../../constants/planning", () => {
   const actual = jest.requireActual("../../constants/planning") as {
@@ -67,6 +73,13 @@ function renderPlan() {
   );
 }
 
+async function openLibrary() {
+  fireEvent.press(screen.getByText("LIBRARY"));
+  await waitFor(() => {
+    expect(screen.getByTestId("library-catalogue-fallback")).toBeTruthy();
+  });
+}
+
 function resetStore() {
   useWorkoutStore.setState({
     sessions: [],
@@ -81,6 +94,7 @@ function resetStore() {
 describe("PlanScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    syncRemoteCatalogue([]);
     resetStore();
   });
 
@@ -319,13 +333,14 @@ describe("PlanScreen", () => {
     expect(screen.getByText("Recovery · Walk · Stretch")).toBeTruthy();
   });
 
-  it("shows the alphabetical library browse on the library tab", () => {
+  it("shows the alphabetical library browse on the library tab", async () => {
     renderPlan();
-    fireEvent.press(screen.getByText("LIBRARY"));
+    await openLibrary();
 
     expect(screen.getByText("YOUR LIBRARY")).toBeTruthy();
     expect(screen.getByTestId("library-browse")).toBeTruthy();
     expect(screen.getByTestId("library-search")).toBeTruthy();
+    expect(screen.getByTestId("library-filter")).toBeTruthy();
     expect(screen.getByTestId("library-saved-pill")).toBeTruthy();
     expect(screen.getByText("Saved · 0")).toBeTruthy();
     expect(screen.getByText("Arnold Press")).toBeTruthy();
@@ -334,18 +349,28 @@ describe("PlanScreen", () => {
     expect(screen.getByTestId("library-bookmark-Arnold Press")).toBeTruthy();
   });
 
-  it("filters the catalogue with search", () => {
+  it("filters the catalogue with search", async () => {
     renderPlan();
-    fireEvent.press(screen.getByText("LIBRARY"));
+    await openLibrary();
     fireEvent.changeText(screen.getByTestId("library-search"), "push-up");
 
     expect(screen.getByText("Push-Up")).toBeTruthy();
     expect(screen.queryByText("Arnold Press")).toBeNull();
   });
 
-  it("bookmarks an exercise into the saved library list", () => {
+  it("filters the catalogue by focus", async () => {
     renderPlan();
-    fireEvent.press(screen.getByText("LIBRARY"));
+    await openLibrary();
+    fireEvent.press(screen.getByTestId("library-filter"));
+    fireEvent.press(screen.getByTestId("library-filter-Upper Body"));
+
+    expect(screen.getByText("Push-Up")).toBeTruthy();
+    expect(screen.queryByText("Hip Thrust (Barbell)")).toBeNull();
+  });
+
+  it("bookmarks an exercise into the saved library list", async () => {
+    renderPlan();
+    await openLibrary();
     fireEvent.press(screen.getByTestId("library-bookmark-Push-Up"));
 
     expect(useWorkoutStore.getState().libraryExercises).toContain("Push-Up");
@@ -356,12 +381,12 @@ describe("PlanScreen", () => {
     expect(screen.getByText("Saved · 0")).toBeTruthy();
   });
 
-  it("opens the saved exercises sheet from the Saved pill", () => {
+  it("opens the saved exercises sheet from the Saved pill", async () => {
     useWorkoutStore.setState({
       libraryExercises: ["Push-Up", "Arnold Press"],
     });
     renderPlan();
-    fireEvent.press(screen.getByText("LIBRARY"));
+    await openLibrary();
     fireEvent.press(screen.getByTestId("library-saved-pill"));
 
     expect(screen.getByTestId("saved-exercises-sheet")).toBeTruthy();
@@ -372,12 +397,12 @@ describe("PlanScreen", () => {
     expect(screen.getByTestId("saved-add-custom")).toBeTruthy();
   });
 
-  it("unsaves an exercise from the saved sheet", () => {
+  it("unsaves an exercise from the saved sheet", async () => {
     useWorkoutStore.setState({
       libraryExercises: ["Push-Up"],
     });
     renderPlan();
-    fireEvent.press(screen.getByText("LIBRARY"));
+    await openLibrary();
     fireEvent.press(screen.getByTestId("library-saved-pill"));
     fireEvent.press(screen.getByTestId("saved-bookmark-Push-Up"));
 
@@ -387,7 +412,7 @@ describe("PlanScreen", () => {
 
   it("opens add custom exercise from the saved sheet", async () => {
     renderPlan();
-    fireEvent.press(screen.getByText("LIBRARY"));
+    await openLibrary();
     fireEvent.press(screen.getByTestId("library-saved-pill"));
     fireEvent.press(screen.getByTestId("saved-add-custom"));
 

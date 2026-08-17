@@ -10,20 +10,39 @@ import { fonts } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import { isValidEmail } from "../../utils/authForm";
 import { paramValue } from "../../utils/profile";
+import { forgotPassword } from "../../api/auth";
+import { getErrorMessage } from "../../api/errors";
 
 export default function ForgotPasswordScreen() {
   const { colors } = useTheme();
   const { email: emailParam } = useLocalSearchParams<{ email?: string }>();
   const [email, setEmail] = useState(() => paramValue(emailParam)?.trim() ?? "");
+  const [error, setError] = useState<string | undefined>();
+  const [submitting, setSubmitting] = useState(false);
 
-  const canSubmit = useMemo(() => isValidEmail(email), [email]);
+  const canSubmit = useMemo(
+    () => isValidEmail(email) && !submitting,
+    [email, submitting],
+  );
 
   const handleSubmit = () => {
-    if (!canSubmit) return;
-    router.push({
-      pathname: AUTH_ROUTES.resetVerify,
-      params: { email: email.trim() },
-    });
+    if (!isValidEmail(email) || submitting) return;
+    void (async () => {
+      setSubmitting(true);
+      setError(undefined);
+      const trimmed = email.trim();
+      try {
+        await forgotPassword({ email: trimmed });
+        router.push({
+          pathname: AUTH_ROUTES.resetVerify,
+          params: { email: trimmed },
+        });
+      } catch (err) {
+        setError(getErrorMessage(err, "Could not send reset code"));
+      } finally {
+        setSubmitting(false);
+      }
+    })();
   };
 
   return (
@@ -34,7 +53,7 @@ export default function ForgotPasswordScreen() {
       testID="auth-forgot"
       cta={
         <AuthPrimaryButton
-          label="SEND CODE →"
+          label={submitting ? "SENDING…" : "SEND CODE →"}
           onPress={handleSubmit}
           disabled={!canSubmit}
           testID="auth-forgot-submit"
@@ -52,7 +71,10 @@ export default function ForgotPasswordScreen() {
       <AuthTextField
         label="EMAIL ADDRESS"
         value={email}
-        onChangeText={setEmail}
+        onChangeText={(value) => {
+          setEmail(value);
+          setError(undefined);
+        }}
         placeholder="your@email.com"
         icon="mail-outline"
         keyboardType="email-address"
@@ -64,6 +86,14 @@ export default function ForgotPasswordScreen() {
         onSubmitEditing={handleSubmit}
         testID="auth-forgot-email"
       />
+      {error ? (
+        <Text
+          style={[styles.error, { color: colors.destructive }]}
+          testID="auth-forgot-error"
+        >
+          {error}
+        </Text>
+      ) : null}
       <Text style={[styles.helper, { color: colors.muted }]}>
         For your security, we won’t say whether that email is registered.
       </Text>
@@ -72,6 +102,10 @@ export default function ForgotPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
+  error: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+  },
   helper: {
     fontFamily: fonts.body,
     fontSize: 13,

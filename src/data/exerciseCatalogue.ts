@@ -8,6 +8,8 @@ export type ExerciseInfo = {
   id?: string;
   name: string;
   category: ExerciseCategory;
+  /** Dataset anatomy label, e.g. "chest" — shown in library when present. */
+  bodyPart?: string;
   equipment: string;
   repLabel: RepLabel;
   exerciseType?: ExerciseType;
@@ -17,6 +19,9 @@ export type ExerciseInfo = {
   tips: string[];
   mistakes: string[];
   isCustom?: boolean;
+  imageUrl?: string;
+  gifUrl?: string;
+  attribution?: string;
 };
 
 export const EXERCISE_CATALOGUE: ExerciseInfo[] = [

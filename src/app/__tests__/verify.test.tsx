@@ -7,12 +7,29 @@ import {
   afterEach,
 } from "@jest/globals";
 import React from "react";
-import { render, screen, fireEvent, act } from "@testing-library/react-native";
+import {
+  render,
+  screen,
+  fireEvent,
+  act,
+  waitFor,
+} from "@testing-library/react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import VerifyScreen from "../auth/verify";
 import { AUTH_ROUTES } from "../../constants/auth";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { useProfileStore } from "../../store/profileStore";
+import { ApiError } from "../../api/errors";
+import type { verifyOtp, resendOtp } from "../../api/auth";
+
+const mockVerifyOtp = jest.fn<typeof verifyOtp>();
+const mockResendOtp = jest.fn<typeof resendOtp>();
+
+jest.mock("../../api/auth", () => ({
+  verifyOtp: (...args: Parameters<typeof verifyOtp>) => mockVerifyOtp(...args),
+  resendOtp: (...args: Parameters<typeof resendOtp>) => mockResendOtp(...args),
+}));
 
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
@@ -56,13 +73,27 @@ describe("VerifyScreen", () => {
     jest.clearAllMocks();
     jest.useFakeTimers();
     mockUseLocalSearchParams.mockReturnValue({ email: "you@example.com" });
+    mockVerifyOtp.mockResolvedValue({
+      access_token: "access",
+      refresh_token: "refresh",
+      expires_in: 3600,
+      token_type: "bearer",
+      user: { id: "u1", email: "you@example.com" },
+      message: null,
+    });
+    mockResendOtp.mockResolvedValue({ message: "sent" });
+    useProfileStore.setState({
+      profile: null,
+      loaded: true,
+      isSignedIn: false,
+    });
   });
 
   afterEach(() => {
     jest.useRealTimers();
   });
 
-  it("shows the email, timer, resend, and demo hint", () => {
+  it("shows the email, timer, and resend", () => {
     renderVerify();
 
     expect(screen.getByText("CHECK YOUR EMAIL")).toBeTruthy();
@@ -70,7 +101,7 @@ describe("VerifyScreen", () => {
     expect(screen.getByText("you@example.com")).toBeTruthy();
     expect(screen.getByText("Code expires in 5:00")).toBeTruthy();
     expect(screen.getByText("Resend code")).toBeTruthy();
-    expect(screen.getByText("Demo: enter 123456 to continue")).toBeTruthy();
+    expect(screen.queryByText(/Demo:/)).toBeNull();
     expect(screen.getByTestId("auth-verify-submit").props.accessibilityState).toEqual(
       expect.objectContaining({ disabled: true }),
     );
@@ -86,20 +117,23 @@ describe("VerifyScreen", () => {
     expect(screen.getByText("Code expires in 4:59")).toBeTruthy();
   });
 
-  it("rejects the wrong code", () => {
+  it("shows an API error for a bad code", async () => {
+    mockVerifyOtp.mockRejectedValue(new ApiError(400, "That code isn't right"));
     renderVerify();
 
     fireEvent.changeText(screen.getByTestId("auth-verify-code"), "000000");
     fireEvent.press(screen.getByTestId("auth-verify-submit"));
 
-    expect(screen.getByText("That code isn't right")).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByText("That code isn't right")).toBeTruthy();
+    });
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("accepts the demo code and continues to onboarding", () => {
+  it("verifies via the API and continues to onboarding", async () => {
     renderVerify();
 
-    fireEvent.changeText(screen.getByTestId("auth-verify-code"), "123456");
+    fireEvent.changeText(screen.getByTestId("auth-verify-code"), "654321");
 
     const submit = screen.getByTestId("auth-verify-submit");
     expect(submit.props.accessibilityState).toEqual(
@@ -108,13 +142,21 @@ describe("VerifyScreen", () => {
 
     fireEvent.press(submit);
 
-    expect(router.push).toHaveBeenCalledWith({
-      pathname: AUTH_ROUTES.getToKnowYou,
-      params: { email: "you@example.com" },
+    await waitFor(() => {
+      expect(mockVerifyOtp).toHaveBeenCalledWith({
+        email: "you@example.com",
+        token: "654321",
+        type: "signup",
+      });
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: AUTH_ROUTES.getToKnowYou,
+        params: { email: "you@example.com" },
+      });
     });
+    expect(useProfileStore.getState().isSignedIn).toBe(true);
   });
 
-  it("resets the timer when resend is pressed", () => {
+  it("resends a code and resets the timer", async () => {
     renderVerify();
 
     act(() => {
@@ -124,6 +166,12 @@ describe("VerifyScreen", () => {
 
     fireEvent.press(screen.getByTestId("auth-verify-resend"));
 
-    expect(screen.getByText("Code expires in 5:00")).toBeTruthy();
+    await waitFor(() => {
+      expect(mockResendOtp).toHaveBeenCalledWith({
+        email: "you@example.com",
+        type: "signup",
+      });
+      expect(screen.getByText("Code expires in 5:00")).toBeTruthy();
+    });
   });
 });

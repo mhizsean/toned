@@ -4,11 +4,13 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
+  Image,
 } from "react-native";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fonts, ColorScheme } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { findExercise, formatRepLabel } from "../utils/exerciseCatalogue";
+import { EXERCISE_MEDIA_ATTRIBUTION } from "../constants/exerciseMedia";
 import BottomSheet from "./BottomSheet";
 
 type Props = {
@@ -66,20 +68,9 @@ export default function ExerciseInfoSheet({ exerciseName, onClose }: Props) {
         <View style={s.headerLeft}>
           <Text style={s.title}>{exercise.name}</Text>
           <View style={s.tagRow}>
-            <View style={s.tag}>
+            <View style={s.tag} testID="exercise-meta-equipment">
               <Text style={s.tagText}>{exercise.equipment}</Text>
             </View>
-            <View style={s.tag}>
-              <Text style={s.tagText}>{exercise.category}</Text>
-            </View>
-            <View style={s.tag}>
-              <Text style={s.tagText}>{formatRepLabel(exercise.repLabel)}</Text>
-            </View>
-            {exercise.exerciseType && exercise.exerciseType !== "strength" && (
-              <View style={s.tag}>
-                <Text style={s.tagText}>{exercise.exerciseType}</Text>
-              </View>
-            )}
           </View>
         </View>
         <TouchableOpacity onPress={onClose} style={s.closeBtn}>
@@ -88,50 +79,115 @@ export default function ExerciseInfoSheet({ exerciseName, onClose }: Props) {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} style={s.scroll}>
-        <Text style={s.sectionLabel}>MUSCLES TARGETED</Text>
-        <View style={s.muscleRow}>
-          {exercise.muscles.map((m, i) => (
-            <View key={i} style={s.musclePill}>
-              <Text style={s.musclePillText}>{m}</Text>
-            </View>
-          ))}
-        </View>
+        <ExerciseMedia
+          gifUrl={exercise.gifUrl}
+          imageUrl={exercise.imageUrl}
+          attribution={exercise.attribution}
+          styles={s}
+        />
 
-        <Text style={s.sectionLabel}>HOW TO PERFORM</Text>
-        <View style={s.card}>
-          {exercise.steps.map((step, i) => (
-            <View key={i} style={s.stepRow}>
-              <View style={s.stepNum}>
-                <Text style={s.stepNumText}>{i + 1}</Text>
-              </View>
-              <Text style={s.stepText}>{step}</Text>
+        {exercise.muscles.length > 0 ? (
+          <>
+            <Text style={s.sectionLabel}>MUSCLES TARGETED</Text>
+            <View style={s.muscleRow}>
+              {exercise.muscles.map((m, i) => (
+                <View key={i} style={s.musclePill} testID={`exercise-muscle-${m}`}>
+                  <Text style={s.musclePillText}>{m}</Text>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
+          </>
+        ) : null}
 
-        <Text style={s.sectionLabel}>TIPS</Text>
-        <View style={s.card}>
-          {exercise.tips.map((tip, i) => (
-            <View key={i} style={s.bulletRow}>
-              <Text style={s.bullet}>→</Text>
-              <Text style={s.bulletText}>{tip}</Text>
+        {exercise.steps.length > 0 ? (
+          <>
+            <Text style={s.sectionLabel}>HOW TO PERFORM</Text>
+            <View style={s.card}>
+              {exercise.steps.map((step, i) => (
+                <View key={i} style={s.stepRow}>
+                  <View style={s.stepNum}>
+                    <Text style={s.stepNumText}>{i + 1}</Text>
+                  </View>
+                  <Text style={s.stepText}>{step}</Text>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
+          </>
+        ) : null}
 
-        <Text style={s.sectionLabel}>COMMON MISTAKES</Text>
-        <View style={s.card}>
-          {exercise.mistakes.map((mistake, i) => (
-            <View key={i} style={s.bulletRow}>
-              <Text style={s.bulletDanger}>✕</Text>
-              <Text style={s.bulletText}>{mistake}</Text>
+        {exercise.tips.length > 0 ? (
+          <>
+            <Text style={s.sectionLabel}>TIPS</Text>
+            <View style={s.card}>
+              {exercise.tips.map((tip, i) => (
+                <View key={i} style={s.bulletRow}>
+                  <Text style={s.bullet}>→</Text>
+                  <Text style={s.bulletText}>{tip}</Text>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
+          </>
+        ) : null}
+
+        {exercise.mistakes.length > 0 ? (
+          <>
+            <Text style={s.sectionLabel}>COMMON MISTAKES</Text>
+            <View style={s.card}>
+              {exercise.mistakes.map((mistake, i) => (
+                <View key={i} style={s.bulletRow}>
+                  <Text style={s.bulletDanger}>✕</Text>
+                  <Text style={s.bulletText}>{mistake}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
 
         <View style={s.bottomPad} />
       </ScrollView>
     </BottomSheet>
+  );
+}
+
+function ExerciseMedia({
+  gifUrl,
+  imageUrl,
+  attribution,
+  styles: s,
+}: {
+  gifUrl?: string;
+  imageUrl?: string;
+  attribution?: string;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  const preferred = gifUrl ?? imageUrl;
+  const [uri, setUri] = useState(preferred);
+
+  useEffect(() => {
+    setUri(preferred);
+  }, [preferred]);
+
+  if (!preferred) return null;
+
+  return (
+    <View testID="exercise-media">
+      <View style={s.mediaFrame}>
+        <Image
+          source={{ uri }}
+          style={s.media}
+          resizeMode="contain"
+          testID="exercise-media-image"
+          onError={() => {
+            if (gifUrl && imageUrl && uri === gifUrl) {
+              setUri(imageUrl);
+            }
+          }}
+        />
+      </View>
+      <Text style={s.attribution} testID="exercise-media-attribution">
+        {attribution || EXERCISE_MEDIA_ATTRIBUTION}
+      </Text>
+    </View>
   );
 }
 
@@ -156,6 +212,7 @@ function createStyles(colors: ColorScheme) {
     },
     tagRow: {
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: 6,
     },
     tag: {
@@ -180,6 +237,28 @@ function createStyles(colors: ColorScheme) {
     },
     scroll: {
       flexGrow: 0,
+    },
+    mediaFrame: {
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      overflow: "hidden",
+      alignItems: "center",
+      justifyContent: "center",
+      minHeight: 220,
+      paddingVertical: 16,
+    },
+    media: {
+      width: 220,
+      height: 220,
+    },
+    attribution: {
+      marginTop: 8,
+      fontFamily: fonts.body,
+      fontSize: 11,
+      color: colors.muted,
+      textAlign: "center",
     },
     sectionLabel: {
       fontFamily: fonts.body,

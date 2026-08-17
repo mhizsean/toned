@@ -11,6 +11,8 @@ import {
   ExerciseType,
 } from "../data/exerciseTypes";
 import type { CustomExercise } from "../types/customExercise";
+import { listAllExercises } from "../api/exercises";
+import { mapApiExercise } from "./mapApiExercise";
 
 const CARDIO_EXERCISES = new Set([
   "Mountain Climber",
@@ -100,6 +102,34 @@ for (const [alias, canonical] of Object.entries(EXERCISE_ALIASES)) {
 }
 
 const customExerciseByName = new Map<string, ExerciseInfo>();
+const remoteByName = new Map<string, ExerciseInfo>();
+let remoteLoaded = false;
+let remoteLoadPromise: Promise<boolean> | null = null;
+
+function normalizeCatalogueKey(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+const bundledByNormalizedName = new Map<string, ExerciseInfo>();
+for (const exercise of enrichedCatalogue) {
+  bundledByNormalizedName.set(normalizeCatalogueKey(exercise.name), exercise);
+}
+
+function fillCoachingFromBundled(exercise: ExerciseInfo): ExerciseInfo {
+  if (exercise.tips.length > 0 && exercise.mistakes.length > 0) {
+    return exercise;
+  }
+  const bundled = bundledByNormalizedName.get(
+    normalizeCatalogueKey(exercise.name),
+  );
+  if (!bundled) return exercise;
+  return {
+    ...exercise,
+    tips: exercise.tips.length > 0 ? exercise.tips : bundled.tips,
+    mistakes:
+      exercise.mistakes.length > 0 ? exercise.mistakes : bundled.mistakes,
+  };
+}
 
 export function customExerciseToInfo(custom: CustomExercise): ExerciseInfo {
   return enrichExercise({
@@ -124,6 +154,45 @@ export function syncCustomExercises(customExercises: CustomExercise[]) {
   }
 }
 
+export function hasRemoteCatalogue(): boolean {
+  return remoteLoaded;
+}
+
+export function syncRemoteCatalogue(exercises: ExerciseInfo[]) {
+  remoteByName.clear();
+  if (exercises.length === 0) {
+    remoteLoaded = false;
+    return;
+  }
+  remoteLoaded = true;
+  for (const exercise of exercises) {
+    const info = enrichExercise(fillCoachingFromBundled(exercise));
+    remoteByName.set(info.name, info);
+  }
+}
+
+export async function ensureRemoteCatalogue(): Promise<boolean> {
+  if (remoteLoaded) return true;
+  if (remoteLoadPromise) return remoteLoadPromise;
+
+  remoteLoadPromise = (async () => {
+    try {
+      const items = await listAllExercises();
+      const mapped = items
+        .filter((item) => !item.is_custom)
+        .map(mapApiExercise);
+      syncRemoteCatalogue(mapped);
+      return remoteLoaded;
+    } catch {
+      return false;
+    } finally {
+      remoteLoadPromise = null;
+    }
+  })();
+
+  return remoteLoadPromise;
+}
+
 export function getCustomExercises(): ExerciseInfo[] {
   return Array.from(customExerciseByName.values());
 }
@@ -133,7 +202,9 @@ export function findBuiltInExercise(
 ): ExerciseInfo | undefined {
   if (!name) return undefined;
   return (
-    exerciseByName.get(name) ?? exerciseByName.get(resolveExerciseName(name))
+    remoteByName.get(name) ??
+    exerciseByName.get(name) ??
+    exerciseByName.get(resolveExerciseName(name))
   );
 }
 
@@ -141,6 +212,8 @@ export function findExercise(name: string | null | undefined): ExerciseInfo | un
   if (!name) return undefined;
   const resolved = resolveExerciseName(name);
   return (
+    remoteByName.get(name) ??
+    remoteByName.get(resolved) ??
     exerciseByName.get(name) ??
     exerciseByName.get(resolved) ??
     customExerciseByName.get(name) ??
@@ -149,7 +222,10 @@ export function findExercise(name: string | null | undefined): ExerciseInfo | un
 }
 
 export function getMergedCatalogue(): ExerciseInfo[] {
-  return [...enrichedCatalogue, ...getCustomExercises()];
+  const base = remoteLoaded
+    ? Array.from(remoteByName.values())
+    : enrichedCatalogue;
+  return [...base, ...getCustomExercises()];
 }
 
 export function normalizeCustomExerciseName(name: string): string {
@@ -161,7 +237,10 @@ export function isDuplicateExerciseName(name: string): boolean {
   if (!normalized) return true;
 
   const lower = normalized.toLowerCase();
-  for (const ex of enrichedCatalogue) {
+  const builtIn = remoteLoaded
+    ? remoteByName.values()
+    : enrichedCatalogue;
+  for (const ex of builtIn) {
     if (ex.name.toLowerCase() === lower) return true;
   }
   for (const ex of customExerciseByName.values()) {

@@ -8,6 +8,16 @@ import { useProfileStore } from "../../store/profileStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { EMPTY_PROFILE } from "../../types/profile";
+import type { logout, deleteAccount } from "../../api/auth";
+
+const mockLogout = jest.fn<typeof logout>();
+const mockDeleteAccount = jest.fn<typeof deleteAccount>();
+
+jest.mock("../../api/auth", () => ({
+  logout: (...args: Parameters<typeof logout>) => mockLogout(...args),
+  deleteAccount: (...args: Parameters<typeof deleteAccount>) =>
+    mockDeleteAccount(...args),
+}));
 
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
@@ -53,6 +63,10 @@ const SIGNED_IN_PROFILE = {
 describe("SettingsScreen account card", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockLogout.mockResolvedValue({ message: "Signed out" });
+    mockDeleteAccount.mockResolvedValue({
+      message: "Account permanently deleted",
+    });
     useProfileStore.setState({
       profile: null,
       loaded: true,
@@ -113,6 +127,7 @@ describe("SettingsScreen account card", () => {
     fireEvent.press(screen.getByTestId("settings-log-out"));
 
     await waitFor(() => {
+      expect(mockLogout).toHaveBeenCalled();
       expect(useProfileStore.getState().isSignedIn).toBe(false);
     });
     expect(screen.getByTestId("settings-sign-up")).toBeTruthy();
@@ -139,6 +154,7 @@ describe("SettingsScreen account card", () => {
     fireEvent.press(screen.getByTestId("delete-account-confirm"));
 
     await waitFor(() => {
+      expect(mockDeleteAccount).toHaveBeenCalled();
       expect(useProfileStore.getState().isSignedIn).toBe(false);
       expect(useProfileStore.getState().profile).toBeNull();
     });

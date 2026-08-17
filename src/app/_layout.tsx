@@ -17,6 +17,9 @@ import { fonts } from "../constants/theme";
 import { useWorkoutStore } from "../store/workoutStore";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { useProfileStore } from "../store/profileStore";
+import { restoreSession } from "../api/auth";
+import { getRefreshToken } from "../api/tokenStorage";
+import { ensureRemoteCatalogue } from "../utils/exerciseCatalogue";
 import { Ionicons } from "@expo/vector-icons";
 import { ThemeProvider, useTheme } from "../context/ThemeContext";
 import {
@@ -71,6 +74,8 @@ function AppLayout() {
     (state) => state.loadOverrides,
   );
   const loadProfile = useProfileStore((state) => state.loadProfile);
+  const signInLocal = useProfileStore((state) => state.signIn);
+  const signOutLocal = useProfileStore((state) => state.signOut);
 
   useEffect(() => {
     if (!fontsLoaded) return;
@@ -86,6 +91,17 @@ function AppLayout() {
       await loadActiveSession();
       await loadFinishedForToday();
       await loadProfile();
+      await ensureRemoteCatalogue();
+
+      const refreshToken = await getRefreshToken();
+      if (refreshToken) {
+        const session = await restoreSession();
+        if (session?.user?.email) {
+          await signInLocal({ email: session.user.email });
+        } else {
+          await signOutLocal();
+        }
+      }
 
       const needsWelcome = await shouldShowWelcome();
       setShowWelcome(needsWelcome);

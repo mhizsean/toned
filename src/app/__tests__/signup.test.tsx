@@ -1,11 +1,20 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react-native";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import SignUpScreen from "../auth/signup";
 import { AUTH_ROUTES } from "../../constants/auth";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { useProfileStore } from "../../store/profileStore";
+import { ApiError } from "../../api/errors";
+import type { signUp } from "../../api/auth";
+
+const mockSignUp = jest.fn<typeof signUp>();
+
+jest.mock("../../api/auth", () => ({
+  signUp: (...args: Parameters<typeof signUp>) => mockSignUp(...args),
+}));
 
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
@@ -59,6 +68,19 @@ function fillSignUp({
 describe("SignUpScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSignUp.mockResolvedValue({
+      access_token: null,
+      refresh_token: null,
+      expires_in: null,
+      token_type: null,
+      user: { id: "u1", email: "you@example.com" },
+      message: "Check your email",
+    });
+    useProfileStore.setState({
+      profile: null,
+      loaded: true,
+      isSignedIn: false,
+    });
   });
 
   it("renders the sign up fields", () => {
@@ -106,7 +128,7 @@ describe("SignUpScreen", () => {
     );
   });
 
-  it("enables create account and goes to verify when the form is valid", () => {
+  it("calls signup and goes to verify when confirmation is required", async () => {
     renderSignUp();
     fillSignUp();
 
@@ -117,10 +139,50 @@ describe("SignUpScreen", () => {
 
     fireEvent.press(submit);
 
-    expect(router.push).toHaveBeenCalledWith({
-      pathname: AUTH_ROUTES.verify,
-      params: { email: "you@example.com" },
+    await waitFor(() => {
+      expect(mockSignUp).toHaveBeenCalledWith({
+        email: "you@example.com",
+        password: "password1",
+      });
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: AUTH_ROUTES.verify,
+        params: { email: "you@example.com" },
+      });
     });
+  });
+
+  it("skips verify and starts onboarding when a session is returned", async () => {
+    mockSignUp.mockResolvedValue({
+      access_token: "access",
+      refresh_token: "refresh",
+      expires_in: 3600,
+      token_type: "bearer",
+      user: { id: "u1", email: "you@example.com" },
+      message: null,
+    });
+    renderSignUp();
+    fillSignUp();
+    fireEvent.press(screen.getByTestId("auth-signup-submit"));
+
+    await waitFor(() => {
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: AUTH_ROUTES.getToKnowYou,
+        params: { email: "you@example.com" },
+      });
+    });
+    expect(useProfileStore.getState().isSignedIn).toBe(true);
+  });
+
+  it("shows an API error on failure", async () => {
+    mockSignUp.mockRejectedValue(new ApiError(400, "User already registered"));
+    renderSignUp();
+    fillSignUp();
+    fireEvent.press(screen.getByTestId("auth-signup-submit"));
+
+    await waitFor(() => {
+      expect(screen.getByText("User already registered")).toBeTruthy();
+    });
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("does not submit an incomplete form", () => {
@@ -129,6 +191,7 @@ describe("SignUpScreen", () => {
 
     fireEvent.press(screen.getByTestId("auth-signup-submit"));
 
+    expect(mockSignUp).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
   });
 });

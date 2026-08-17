@@ -6,16 +6,22 @@ import {
   Pressable,
   ScrollView,
 } from "react-native";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { ColorScheme, fonts, radius, spacing } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { useWorkoutStore } from "../store/workoutStore";
 import {
+  ensureRemoteCatalogue,
   getMergedCatalogue,
   groupExercisesAlphabetically,
 } from "../utils/exerciseCatalogue";
+import {
+  EXERCISE_CATEGORIES,
+  ExerciseCategory,
+} from "../data/exerciseTypes";
 import ExerciseInfoSheet from "./ExerciseInfoSheet";
+import BottomSheet from "./BottomSheet";
 
 const COPPER = "#C1653F";
 
@@ -31,12 +37,38 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
   const removeFromLibrary = useWorkoutStore((state) => state.removeFromLibrary);
   const customExercises = useWorkoutStore((state) => state.customExercises);
   const [search, setSearch] = useState("");
+  const [focusFilter, setFocusFilter] = useState<ExerciseCategory | null>(null);
+  const [showFilter, setShowFilter] = useState(false);
   const [infoName, setInfoName] = useState<string | null>(null);
+  const [catalogueRevision, setCatalogueRevision] = useState(0);
+  const [catalogueStatus, setCatalogueStatus] = useState<
+    "loading" | "ready" | "fallback"
+  >("loading");
 
-  const catalogue = useMemo(() => getMergedCatalogue(), [customExercises]);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const loaded = await ensureRemoteCatalogue();
+      if (cancelled) return;
+      setCatalogueRevision((value) => value + 1);
+      setCatalogueStatus(loaded ? "ready" : "fallback");
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const catalogue = useMemo(
+    () => getMergedCatalogue(),
+    [customExercises, catalogueRevision],
+  );
+  const visibleCatalogue = useMemo(() => {
+    if (!focusFilter) return catalogue;
+    return catalogue.filter((exercise) => exercise.category === focusFilter);
+  }, [catalogue, focusFilter]);
   const groups = useMemo(
-    () => groupExercisesAlphabetically(catalogue, search),
-    [catalogue, search],
+    () => groupExercisesAlphabetically(visibleCatalogue, search),
+    [visibleCatalogue, search],
   );
   const savedSet = useMemo(
     () => new Set(libraryExercises),
@@ -54,25 +86,62 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
   return (
     <View style={s.root} testID="library-browse">
       <View style={s.searchWrap}>
-        <View style={s.searchBox}>
-          <Ionicons
-            name="search"
-            size={18}
-            color={colors.muted}
-            pointerEvents="none"
-          />
-          <TextInput
-            style={s.searchInput}
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search exercises..."
-            placeholderTextColor={colors.muted}
-            autoCorrect={false}
-            autoCapitalize="none"
-            clearButtonMode="while-editing"
-            testID="library-search"
-          />
+        <View style={s.searchRow}>
+          <View style={s.searchBox}>
+            <Ionicons
+              name="search"
+              size={18}
+              color={colors.muted}
+              pointerEvents="none"
+            />
+            <TextInput
+              style={s.searchInput}
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search exercises..."
+              placeholderTextColor={colors.muted}
+              autoCorrect={false}
+              autoCapitalize="none"
+              clearButtonMode="while-editing"
+              testID="library-search"
+            />
+          </View>
+          <Pressable
+            style={({ pressed }) => [
+              s.filterBtn,
+              focusFilter ? s.filterBtnActive : null,
+              pressed && s.iconBtnPressed,
+            ]}
+            onPress={() => setShowFilter(true)}
+            accessibilityRole="button"
+            accessibilityLabel={
+              focusFilter ? `Filter by ${focusFilter}` : "Filter by"
+            }
+            testID="library-filter"
+          >
+            <Ionicons
+              name="options-outline"
+              size={18}
+              color={focusFilter ? "#FFFFFF" : colors.text}
+              pointerEvents="none"
+            />
+            <Text
+              style={[s.filterBtnLabel, focusFilter && s.filterBtnLabelActive]}
+              numberOfLines={1}
+            >
+              {focusFilter ?? "Filter"}
+            </Text>
+          </Pressable>
         </View>
+        {catalogueStatus === "loading" ? (
+          <Text style={s.catalogueHint} testID="library-catalogue-loading">
+            Loading catalogue…
+          </Text>
+        ) : catalogueStatus === "fallback" ? (
+          <Text style={s.catalogueHint} testID="library-catalogue-fallback">
+            Showing offline catalogue
+          </Text>
+        ) : null}
       </View>
 
       <ScrollView
@@ -107,7 +176,9 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
                         <Text style={s.name} numberOfLines={2}>
                           {exercise.name}
                         </Text>
-                        <Text style={s.category}>{exercise.category}</Text>
+                        <Text style={s.category}>
+                          {exercise.bodyPart ?? exercise.category}
+                        </Text>
                       </View>
                       <View style={s.actions}>
                         <Pressable
@@ -164,6 +235,49 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
         exerciseName={infoName}
         onClose={() => setInfoName(null)}
       />
+
+      <BottomSheet
+        visible={showFilter}
+        onClose={() => setShowFilter(false)}
+        fitContent
+      >
+        <Text style={s.filterTitle}>FILTER BY</Text>
+        <Text style={s.filterSub}>Focus</Text>
+        <View style={s.filterOptions}>
+          <Pressable
+            style={[s.filterChip, !focusFilter && s.filterChipActive]}
+            onPress={() => {
+              setFocusFilter(null);
+              setShowFilter(false);
+            }}
+            testID="library-filter-all"
+          >
+            <Text style={[s.filterChipLabel, !focusFilter && s.filterChipLabelActive]}>
+              All
+            </Text>
+          </Pressable>
+          {EXERCISE_CATEGORIES.map((category) => {
+            const active = focusFilter === category;
+            return (
+              <Pressable
+                key={category}
+                style={[s.filterChip, active && s.filterChipActive]}
+                onPress={() => {
+                  setFocusFilter(category);
+                  setShowFilter(false);
+                }}
+                testID={`library-filter-${category}`}
+              >
+                <Text
+                  style={[s.filterChipLabel, active && s.filterChipLabelActive]}
+                >
+                  {category}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </BottomSheet>
     </View>
   );
 }
@@ -177,7 +291,13 @@ function createStyles(colors: ColorScheme) {
       paddingHorizontal: spacing.screenPadding,
       paddingBottom: 12,
     },
+    searchRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
     searchBox: {
+      flex: 1,
       flexDirection: "row",
       alignItems: "center",
       gap: 10,
@@ -194,6 +314,75 @@ function createStyles(colors: ColorScheme) {
       fontSize: 15,
       color: colors.text,
       padding: 0,
+    },
+    filterBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      maxWidth: 140,
+      backgroundColor: colors.surface,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 12,
+      paddingVertical: 12,
+    },
+    filterBtnActive: {
+      backgroundColor: COPPER,
+      borderColor: COPPER,
+    },
+    filterBtnLabel: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: 13,
+      color: colors.text,
+    },
+    filterBtnLabelActive: {
+      color: "#FFFFFF",
+    },
+    filterTitle: {
+      fontFamily: fonts.display,
+      fontSize: 28,
+      color: colors.text,
+      letterSpacing: 1,
+      marginBottom: 4,
+    },
+    filterSub: {
+      fontFamily: fonts.body,
+      fontSize: 13,
+      color: colors.muted,
+      marginBottom: 16,
+    },
+    filterOptions: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+    filterChip: {
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
+    filterChipActive: {
+      backgroundColor: COPPER,
+      borderColor: COPPER,
+    },
+    filterChipLabel: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: 13,
+      color: colors.text,
+    },
+    filterChipLabelActive: {
+      color: "#FFFFFF",
+    },
+    catalogueHint: {
+      marginTop: 8,
+      fontFamily: fonts.body,
+      fontSize: 12,
+      color: colors.muted,
+      paddingHorizontal: 4,
     },
     scroll: {
       flex: 1,
