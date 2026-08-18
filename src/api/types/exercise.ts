@@ -38,3 +38,20 @@ export type ListExercisesParams = {
   skip?: number;
   limit?: number;
 };
+
+export type ExerciseCreateRequest = {
+  name: string;
+  category: string;
+  body_part?: string | null;
+  equipment: string;
+  target?: string | null;
+  rep_label?: string;
+  exercise_type?: string | null;
+  tags?: string[] | null;
+  muscles?: string[];
+  steps?: string[];
+  tips?: string[];
+  mistakes?: string[];
+};
+
+export type ExerciseUpdateRequest = Partial<ExerciseCreateRequest>;

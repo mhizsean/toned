@@ -21,7 +21,19 @@ export * from "./auth";
 export type * from "./types/auth";
 export {
   EXERCISE_PAGE_SIZE,
+  createCustomExercise,
+  deleteCustomExercise,
+  getExercise,
   listAllExercises,
+  listCustomExercises,
   listExercises,
+  updateCustomExercise,
 } from "./exercises";
 export type * from "./types/exercise";
+export {
+  addLibraryItem,
+  getLibrary,
+  removeLibraryItem,
+  replaceLibrary,
+} from "./library";
+export type * from "./types/library";

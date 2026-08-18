@@ -1,7 +1,9 @@
 import { apiRequest } from "./client";
 import type {
   ApiExercise,
+  ExerciseCreateRequest,
   ExerciseListResponse,
+  ExerciseUpdateRequest,
   ListExercisesParams,
 } from "./types/exercise";
 
@@ -30,10 +32,65 @@ function toQuery(params: ListExercisesParams = {}): string {
 
 export async function listExercises(
   params: ListExercisesParams = {},
+  options: { auth?: boolean } = {},
 ): Promise<ExerciseListResponse> {
   return apiRequest<ExerciseListResponse>(`/exercises${toQuery(params)}`, {
+    auth: options.auth ?? false,
+  });
+}
+
+export async function getExercise(exerciseId: string): Promise<ApiExercise> {
+  return apiRequest<ApiExercise>(`/exercises/${encodeURIComponent(exerciseId)}`, {
     auth: false,
   });
+}
+
+export async function createCustomExercise(
+  body: ExerciseCreateRequest,
+): Promise<ApiExercise> {
+  return apiRequest<ApiExercise>("/exercises", {
+    method: "POST",
+    body,
+  });
+}
+
+export async function updateCustomExercise(
+  exerciseId: string,
+  body: ExerciseUpdateRequest,
+): Promise<ApiExercise> {
+  return apiRequest<ApiExercise>(
+    `/exercises/${encodeURIComponent(exerciseId)}`,
+    {
+      method: "PATCH",
+      body,
+    },
+  );
+}
+
+export async function deleteCustomExercise(exerciseId: string): Promise<void> {
+  await apiRequest<null>(
+    `/exercises/${encodeURIComponent(exerciseId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export async function listCustomExercises(): Promise<ApiExercise[]> {
+  const items: ApiExercise[] = [];
+  let skip = 0;
+  let total = Number.POSITIVE_INFINITY;
+
+  while (skip < total) {
+    const page = await listExercises(
+      { skip, limit: EXERCISE_PAGE_SIZE },
+      { auth: true },
+    );
+    total = page.total;
+    if (page.items.length === 0) break;
+    items.push(...page.items.filter((item) => item.is_custom));
+    skip += page.items.length;
+  }
+
+  return items;
 }
 
 export async function listAllExercises(): Promise<ApiExercise[]> {
