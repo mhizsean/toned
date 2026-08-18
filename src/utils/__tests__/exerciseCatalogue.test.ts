@@ -14,6 +14,8 @@ import {
   isDuplicateExerciseName,
   isTimedExercise,
   normalizeExerciseNames,
+  normalizeLibraryItems,
+  migrateCustomExercises,
   resolveExerciseName,
   slugifyExerciseName,
   syncCustomExercises,
@@ -75,6 +77,7 @@ describe("findExercise", () => {
   it("finds synced custom exercises", () => {
     syncCustomExercises([
       {
+        id: null,
         name: "Nordic Curl",
         category: "Glutes & Legs",
         equipment: "Bodyweight",
@@ -85,6 +88,21 @@ describe("findExercise", () => {
     const exercise = findExercise("Nordic Curl");
     expect(exercise?.isCustom).toBe(true);
     expect(exercise?.category).toBe("Glutes & Legs");
+    expect(exercise?.id).toBe("custom-nordic-curl");
+  });
+
+  it("uses the server id for synced custom exercises", () => {
+    syncCustomExercises([
+      {
+        id: "custom-1",
+        name: "Nordic Curl",
+        category: "Glutes & Legs",
+        equipment: "Bodyweight",
+        repLabel: "reps",
+      },
+    ]);
+
+    expect(findExercise("Nordic Curl")?.id).toBe("custom-1");
   });
 
   it("prefers the remote catalogue once synced", () => {
@@ -191,6 +209,7 @@ describe("getLibraryExercisesForFocuses", () => {
   beforeEach(() => {
     syncCustomExercises([
       {
+        id: null,
         name: "Nordic Curl",
         category: "Glutes & Legs",
         equipment: "Bodyweight",
@@ -231,6 +250,7 @@ describe("isDuplicateExerciseName", () => {
   it("detects synced custom duplicates", () => {
     syncCustomExercises([
       {
+        id: null,
         name: "Nordic Curl",
         category: "Glutes & Legs",
         equipment: "Bodyweight",
@@ -250,6 +270,58 @@ describe("normalizeExerciseNames", () => {
 
   it("preserves unknown names", () => {
     expect(normalizeExerciseNames(["Custom Move"])).toEqual(["Custom Move"]);
+  });
+});
+
+describe("normalizeLibraryItems", () => {
+  it("migrates legacy name-only storage", () => {
+    expect(normalizeLibraryItems(["RDL", "Push-Up", "RDL"])).toEqual([
+      { id: null, name: "Romanian Deadlift (RDL)" },
+      { id: null, name: "Push-Up" },
+    ]);
+  });
+
+  it("keeps catalogue ids and canonicalizes names", () => {
+    expect(
+      normalizeLibraryItems([{ id: "0662", name: "push-up" }]),
+    ).toEqual([{ id: "0662", name: "Push-Up" }]);
+  });
+});
+
+describe("migrateCustomExercises", () => {
+  it("fills a null id for legacy custom rows", () => {
+    expect(
+      migrateCustomExercises([
+        {
+          name: "Nordic Curl",
+          category: "Glutes & Legs",
+          equipment: "Bodyweight",
+          repLabel: "reps",
+        },
+      ]),
+    ).toEqual([
+      {
+        id: null,
+        name: "Nordic Curl",
+        category: "Glutes & Legs",
+        equipment: "Bodyweight",
+        repLabel: "reps",
+      },
+    ]);
+  });
+
+  it("keeps a server id when present", () => {
+    expect(
+      migrateCustomExercises([
+        {
+          id: "custom-1",
+          name: "Nordic Curl",
+          category: "Glutes & Legs",
+          equipment: "Bodyweight",
+          repLabel: "reps",
+        },
+      ])[0].id,
+    ).toBe("custom-1");
   });
 });
 

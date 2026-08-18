@@ -33,7 +33,7 @@ export default function SavedExercisesSheet({ visible, onClose }: Props) {
 
   const saved = useMemo(() => {
     return [...libraryExercises]
-      .map((name) => findExercise(name))
+      .map((item) => findExercise(item.name))
       .filter((exercise): exercise is NonNullable<typeof exercise> => !!exercise)
       .sort((a, b) =>
         a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),

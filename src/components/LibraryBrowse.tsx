@@ -71,7 +71,7 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
     [visibleCatalogue, search],
   );
   const savedSet = useMemo(
-    () => new Set(libraryExercises),
+    () => new Set(libraryExercises.map((item) => item.name)),
     [libraryExercises],
   );
 

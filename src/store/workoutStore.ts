@@ -5,12 +5,15 @@ import {
   CustomExercise,
   CustomExerciseInput,
 } from '../types/customExercise';
+import type { LibraryItem } from '../types/library';
 import {
   findExercise,
   isDuplicateExerciseName,
+  migrateCustomExercises,
   normalizeCustomExerciseName,
-  normalizeExerciseNames,
+  normalizeLibraryItems,
   resolveExerciseName,
+  toLibraryItem,
   syncCustomExercises,
 } from '../utils/exerciseCatalogue';
 import { migrateDaySchedule, isDayConfigured } from '../data/exerciseTypes';
@@ -81,10 +84,10 @@ type WorkoutStore = {
   deleteSessionsForDay: (dayKey: string) => Promise<void>;
   deleteSession: (id: string) => void;
   resetAllData: () => Promise<void>;
-  libraryExercises: string[];
+  libraryExercises: LibraryItem[];
   customExercises: CustomExercise[];
-  addToLibrary: (name: string) => void;
-  removeFromLibrary: (name: string) => void;
+  addToLibrary: (name: string, id?: string | null) => Promise<void>;
+  removeFromLibrary: (name: string) => Promise<void>;
   loadLibrary: () => void;
   loadCustomExercises: () => void;
   addCustomExercise: (input: CustomExerciseInput) => Promise<void>;
@@ -159,6 +162,14 @@ function shouldClearActiveForDayReset(
 
 async function clearFinishedForTodayState() {
   await AsyncStorage.removeItem(FINISHED_FOR_TODAY_KEY);
+}
+
+async function persistLibrary(items: LibraryItem[]) {
+  await AsyncStorage.setItem('toned_library', JSON.stringify(items));
+}
+
+async function persistCustomExercises(items: CustomExercise[]) {
+  await AsyncStorage.setItem(CUSTOM_EXERCISES_KEY, JSON.stringify(items));
 }
 
 export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
@@ -407,11 +418,11 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     }
   },
 
-loadLibrary: async () => {
+  loadLibrary: async () => {
   try {
     const data = await AsyncStorage.getItem('toned_library');
     if (data) {
-      const libraryExercises = normalizeExerciseNames(JSON.parse(data));
+      const libraryExercises = normalizeLibraryItems(JSON.parse(data));
       set({ libraryExercises });
     }
   } catch (e) {
@@ -419,27 +430,36 @@ loadLibrary: async () => {
   }
 },
 
-addToLibrary: async (name) => {
+addToLibrary: async (name, id) => {
   const { libraryExercises } = get();
-  const canonical = toCanonicalName(name);
-  if (libraryExercises.includes(canonical)) return;
-  const updated = [...libraryExercises, canonical];
+  const item = toLibraryItem(name, id);
+  if (libraryExercises.some((existing) => existing.name === item.name)) {
+    const updated = libraryExercises.map((existing) =>
+      existing.name === item.name && !existing.id && item.id
+        ? { ...existing, id: item.id }
+        : existing,
+    );
+    set({ libraryExercises: updated });
+    await persistLibrary(updated);
+    return;
+  }
+  const updated = [...libraryExercises, item];
   set({ libraryExercises: updated });
-  await AsyncStorage.setItem('toned_library', JSON.stringify(updated));
+  await persistLibrary(updated);
 },
 
 removeFromLibrary: async (name) => {
   const { libraryExercises } = get();
   const canonical = toCanonicalName(name);
-  const updated = libraryExercises.filter((ex) => ex !== canonical);
+  const updated = libraryExercises.filter((ex) => ex.name !== canonical);
   set({ libraryExercises: updated });
-  await AsyncStorage.setItem('toned_library', JSON.stringify(updated));
+  await persistLibrary(updated);
 },
 
 loadCustomExercises: async () => {
   try {
     const data = await AsyncStorage.getItem(CUSTOM_EXERCISES_KEY);
-    const customExercises: CustomExercise[] = data ? JSON.parse(data) : [];
+    const customExercises = migrateCustomExercises(data ? JSON.parse(data) : []);
     syncCustomExercises(customExercises);
     set({ customExercises });
   } catch (e) {
@@ -456,6 +476,7 @@ addCustomExercise: async (input) => {
   }
 
   const custom: CustomExercise = {
+    id: null,
     name,
     category: input.category,
     equipment: input.equipment?.trim() || 'Custom',
@@ -467,9 +488,10 @@ addCustomExercise: async (input) => {
     ...customExercises.filter((exercise) => exercise.name !== name),
     custom,
   ];
-  const updatedLibrary = libraryExercises.includes(name)
+  const alreadySaved = libraryExercises.some((item) => item.name === name);
+  const updatedLibrary = alreadySaved
     ? libraryExercises
-    : [...libraryExercises, name];
+    : [...libraryExercises, { id: custom.id, name }];
 
   syncCustomExercises(updatedCustom);
   set({
@@ -477,11 +499,8 @@ addCustomExercise: async (input) => {
     libraryExercises: updatedLibrary,
   });
 
-  await AsyncStorage.setItem(
-    CUSTOM_EXERCISES_KEY,
-    JSON.stringify(updatedCustom),
-  );
-  await AsyncStorage.setItem('toned_library', JSON.stringify(updatedLibrary));
+  await persistCustomExercises(updatedCustom);
+  await persistLibrary(updatedLibrary);
 },
 
 

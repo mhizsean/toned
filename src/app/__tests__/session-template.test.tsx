@@ -11,6 +11,7 @@ import { render, screen, fireEvent, act } from "@testing-library/react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import SessionTemplateScreen from "../session-template";
 import { useWorkoutStore } from "../../store/workoutStore";
+import { libraryItemsFromNames } from "../../types/library";
 import { useSessionTemplateStore } from "../../store/sessionTemplateStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -70,7 +71,7 @@ describe("SessionTemplateScreen", () => {
       activeSession: null,
       finishedForTodayDate: null,
       scheduleLoaded: false,
-      libraryExercises: ["Push-Up"],
+      libraryExercises: libraryItemsFromNames(["Push-Up"]),
       weeklySchedule: {},
     });
     useSessionTemplateStore.setState({

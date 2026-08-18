@@ -9,6 +9,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useWorkoutStore } from "../workoutStore";
 import { findExercise, syncCustomExercises } from "../../utils/exerciseCatalogue";
+import { libraryItemsFromNames } from "../../types/library";
 
 const ACTIVE_SESSION_KEY = "toned_active_session";
 const CUSTOM_EXERCISES_KEY = "toned_custom_exercises";
@@ -394,7 +395,7 @@ describe("workoutStore", () => {
       await useWorkoutStore.getState().addToLibrary("Romanian Deadlift (RDL)");
 
       expect(useWorkoutStore.getState().libraryExercises).toEqual([
-        "Romanian Deadlift (RDL)",
+        { id: null, name: "Romanian Deadlift (RDL)" },
       ]);
     });
 
@@ -407,19 +408,37 @@ describe("workoutStore", () => {
       await useWorkoutStore.getState().loadLibrary();
 
       expect(useWorkoutStore.getState().libraryExercises).toEqual([
-        "Romanian Deadlift (RDL)",
-        "Push-Up",
+        { id: null, name: "Romanian Deadlift (RDL)" },
+        { id: null, name: "Push-Up" },
+      ]);
+    });
+
+    it("loads { id, name } library rows from storage", async () => {
+      await AsyncStorage.setItem(
+        "toned_library",
+        JSON.stringify([{ id: "0662", name: "push-up" }]),
+      );
+
+      await useWorkoutStore.getState().loadLibrary();
+
+      expect(useWorkoutStore.getState().libraryExercises).toEqual([
+        { id: "0662", name: "Push-Up" },
       ]);
     });
 
     it("removes exercises from the library", async () => {
       useWorkoutStore.setState({
-        libraryExercises: ["Push-Up", "Romanian Deadlift (RDL)"],
+        libraryExercises: libraryItemsFromNames([
+          "Push-Up",
+          "Romanian Deadlift (RDL)",
+        ]),
       });
 
       await useWorkoutStore.getState().removeFromLibrary("RDL");
 
-      expect(useWorkoutStore.getState().libraryExercises).toEqual(["Push-Up"]);
+      expect(useWorkoutStore.getState().libraryExercises).toEqual([
+        { id: null, name: "Push-Up" },
+      ]);
     });
   });
 
@@ -435,13 +454,16 @@ describe("workoutStore", () => {
       const state = useWorkoutStore.getState();
       expect(state.customExercises).toEqual([
         {
+          id: null,
           name: "Nordic Curl",
           category: "Glutes & Legs",
           equipment: "Bodyweight",
           repLabel: "reps",
         },
       ]);
-      expect(state.libraryExercises).toEqual(["Nordic Curl"]);
+      expect(state.libraryExercises).toEqual([
+        { id: null, name: "Nordic Curl" },
+      ]);
 
       const storedCustom = JSON.parse(
         (await AsyncStorage.getItem(CUSTOM_EXERCISES_KEY))!,
@@ -465,6 +487,7 @@ describe("workoutStore", () => {
       await useWorkoutStore.getState().loadCustomExercises();
 
       expect(useWorkoutStore.getState().customExercises).toHaveLength(1);
+      expect(useWorkoutStore.getState().customExercises[0].id).toBeNull();
       expect(findExercise("Landmine Press")?.isCustom).toBe(true);
     });
 
@@ -592,9 +615,10 @@ describe("workoutStore", () => {
           exercises: [],
         },
         finishedForTodayDate: "2026-06-17T10:00:00.000Z",
-        libraryExercises: ["Push-Up"],
+        libraryExercises: libraryItemsFromNames(["Push-Up"]),
         customExercises: [
           {
+            id: null,
             name: "Nordic Curl",
             category: "Glutes & Legs",
             equipment: "Bodyweight",

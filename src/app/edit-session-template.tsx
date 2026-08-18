@@ -16,6 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { useWorkoutStore } from "../store/workoutStore";
+import { libraryItemNames } from "../types/library";
 import TemplateExercisePicker from "../components/TemplateExercisePicker";
 import PrimaryButton from "../components/PrimaryButton";
 import { confirmDestructive } from "../utils/alerts";
@@ -323,7 +324,9 @@ export default function EditSessionTemplateScreen() {
         onAddSelected={addExercises}
         addedExercises={exercises.map((exercise) => exercise.name)}
         exercisePool={
-          libraryExercises.length > 0 ? libraryExercises : undefined
+          libraryExercises.length > 0
+            ? libraryItemNames(libraryExercises)
+            : undefined
         }
       />
 

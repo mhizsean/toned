@@ -11,6 +11,7 @@ import { render, screen, fireEvent, act } from "@testing-library/react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import EditSessionTemplateScreen from "../edit-session-template";
 import { useWorkoutStore } from "../../store/workoutStore";
+import { libraryItemsFromNames } from "../../types/library";
 import { useSessionTemplateStore } from "../../store/sessionTemplateStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -87,7 +88,10 @@ describe("EditSessionTemplateScreen", () => {
       id: "glutes-legs-full-warmup",
     });
     useWorkoutStore.setState({
-      libraryExercises: ["Push-Up", "Hip Thrust (Smith Machine)"],
+      libraryExercises: libraryItemsFromNames([
+        "Push-Up",
+        "Hip Thrust (Smith Machine)",
+      ]),
     });
     useSessionTemplateStore.setState({
       overrides: {},

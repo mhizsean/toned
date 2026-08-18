@@ -16,6 +16,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { ColorScheme, fonts } from "../constants/theme";
 import { useWorkoutStore } from "../store/workoutStore";
+import { libraryItemNames } from "../types/library";
 import { SafeAreaView } from "react-native-safe-area-context";
 import ExercisePicker from "../components/ExercisePicker";
 import DurationPickerSheet from "../components/DurationPickerSheet";
@@ -612,7 +613,7 @@ export default function SessionScreen() {
           setExpandedEx(activeSession.exercises.length);
         }}
         addedExercises={activeSession.exercises.map((ex) => ex.name)}
-        exercisePool={libraryExercises}
+        exercisePool={libraryItemNames(libraryExercises)}
       />
 
       <ExerciseInfoSheet exerciseName={exerciseName} onClose={closeInfo} />

@@ -13,6 +13,7 @@ import { useWorkoutStore } from "../../store/workoutStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { syncRemoteCatalogue } from "../../utils/exerciseCatalogue";
+import { libraryItemNames, libraryItemsFromNames } from "../../types/library";
 
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
@@ -373,17 +374,21 @@ describe("PlanScreen", () => {
     await openLibrary();
     fireEvent.press(screen.getByTestId("library-bookmark-Push-Up"));
 
-    expect(useWorkoutStore.getState().libraryExercises).toContain("Push-Up");
+    expect(libraryItemNames(useWorkoutStore.getState().libraryExercises)).toContain(
+      "Push-Up",
+    );
     expect(screen.getByText("Saved · 1")).toBeTruthy();
 
     fireEvent.press(screen.getByTestId("library-bookmark-Push-Up"));
-    expect(useWorkoutStore.getState().libraryExercises).not.toContain("Push-Up");
+    expect(
+      libraryItemNames(useWorkoutStore.getState().libraryExercises),
+    ).not.toContain("Push-Up");
     expect(screen.getByText("Saved · 0")).toBeTruthy();
   });
 
   it("opens the saved exercises sheet from the Saved pill", async () => {
     useWorkoutStore.setState({
-      libraryExercises: ["Push-Up", "Arnold Press"],
+      libraryExercises: libraryItemsFromNames(["Push-Up", "Arnold Press"]),
     });
     renderPlan();
     await openLibrary();
@@ -399,7 +404,7 @@ describe("PlanScreen", () => {
 
   it("unsaves an exercise from the saved sheet", async () => {
     useWorkoutStore.setState({
-      libraryExercises: ["Push-Up"],
+      libraryExercises: libraryItemsFromNames(["Push-Up"]),
     });
     renderPlan();
     await openLibrary();

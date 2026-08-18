@@ -5,6 +5,7 @@ import { render, screen, fireEvent, act } from "@testing-library/react-native";
 import { router } from "expo-router";
 import SessionScreen from "../session";
 import { useWorkoutStore } from "../../store/workoutStore";
+import { libraryItemsFromNames } from "../../types/library";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { confirmDestructive } from "../../utils/alerts";
@@ -137,7 +138,11 @@ function setActiveSession(session: Session | null) {
           ...session,
         }
       : null,
-    libraryExercises: ["Push-Up", "Hip Thrust (Barbell)", "Plank"],
+    libraryExercises: libraryItemsFromNames([
+      "Push-Up",
+      "Hip Thrust (Barbell)",
+      "Plank",
+    ]),
   });
 }
 

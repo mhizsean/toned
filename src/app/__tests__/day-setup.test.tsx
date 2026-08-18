@@ -11,6 +11,7 @@ import { render, screen, fireEvent, act } from "@testing-library/react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import DaySetupScreen from "../day-setup";
 import { useWorkoutStore } from "../../store/workoutStore";
+import { libraryItemsFromNames } from "../../types/library";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { confirmDestructive } from "../../utils/alerts";
@@ -140,7 +141,7 @@ function resetStore() {
     sessions: [],
     activeSession: null,
     scheduleLoaded: true,
-    libraryExercises: ["Push-Up", "Hip Thrust (Barbell)"],
+    libraryExercises: libraryItemsFromNames(["Push-Up", "Hip Thrust (Barbell)"]),
     weeklySchedule: {},
   });
 }
@@ -422,7 +423,7 @@ describe("DaySetupScreen", () => {
 
   it("opens the template exercise picker and adds selected exercises", async () => {
     useWorkoutStore.setState({
-      libraryExercises: ["Push-Up", "Bench Press (Barbell)"],
+      libraryExercises: libraryItemsFromNames(["Push-Up", "Bench Press (Barbell)"]),
     });
 
     renderDaySetup();
@@ -452,7 +453,7 @@ describe("DaySetupScreen", () => {
 
   it("uses the saved library pool when exercises exist", async () => {
     useWorkoutStore.setState({
-      libraryExercises: ["Push-Up", "Bench Press (Barbell)"],
+      libraryExercises: libraryItemsFromNames(["Push-Up", "Bench Press (Barbell)"]),
     });
 
     renderDaySetup();

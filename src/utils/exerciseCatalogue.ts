@@ -11,6 +11,7 @@ import {
   ExerciseType,
 } from "../data/exerciseTypes";
 import type { CustomExercise } from "../types/customExercise";
+import type { LibraryItem } from "../types/library";
 import { listAllExercises } from "../api/exercises";
 import { mapApiExercise } from "./mapApiExercise";
 
@@ -133,7 +134,7 @@ function fillCoachingFromBundled(exercise: ExerciseInfo): ExerciseInfo {
 
 export function customExerciseToInfo(custom: CustomExercise): ExerciseInfo {
   return enrichExercise({
-    id: `custom-${slugifyExerciseName(custom.name)}`,
+    id: custom.id ?? `custom-${slugifyExerciseName(custom.name)}`,
     name: custom.name.trim(),
     category: custom.category,
     equipment: custom.equipment.trim() || "Custom",
@@ -250,11 +251,14 @@ export function isDuplicateExerciseName(name: string): boolean {
 }
 
 export function getLibraryExercisesForFocuses(
-  libraryNames: string[],
+  library: Array<string | { name: string }>,
   focuses: ExerciseCategory[],
 ): ExerciseInfo[] {
   if (focuses.length === 0) return [];
 
+  const libraryNames = library.map((item) =>
+    typeof item === "string" ? item : item.name,
+  );
   const librarySet = new Set(libraryNames);
   const includeAll = focuses.includes("Full Body");
 
@@ -438,6 +442,95 @@ export function normalizeExerciseNames(names: string[]): string[] {
       seen.add(n);
       return true;
     });
+}
+
+function findByNormalizedName(name: string): ExerciseInfo | undefined {
+  const key = normalizeCatalogueKey(name);
+  if (!key) return undefined;
+  if (remoteLoaded) {
+    for (const exercise of remoteByName.values()) {
+      if (normalizeCatalogueKey(exercise.name) === key) return exercise;
+    }
+  }
+  return (
+    bundledByNormalizedName.get(key) ??
+    customExerciseByName.get(name)
+  );
+}
+
+function canonicalLibraryName(name: string): string {
+  return (
+    findExercise(name)?.name ??
+    findByNormalizedName(name)?.name ??
+    resolveExerciseName(name)
+  );
+}
+
+function resolvedCatalogueId(name: string, explicitId?: string | null): string | null {
+  const exercise = findExercise(name) ?? findByNormalizedName(name);
+  const candidate = explicitId?.trim() || exercise?.id || null;
+  if (!candidate) return null;
+  const slug = slugifyExerciseName(exercise?.name ?? name);
+  if (candidate === slug || candidate === `custom-${slug}`) return null;
+  return candidate;
+}
+
+export function toLibraryItem(name: string, id?: string | null): LibraryItem {
+  const canonical = canonicalLibraryName(name);
+  return {
+    id: resolvedCatalogueId(canonical, id),
+    name: canonical,
+  };
+}
+export function normalizeLibraryItems(raw: unknown): LibraryItem[] {
+  if (!Array.isArray(raw)) return [];
+
+  const byName = new Map<string, LibraryItem>();
+  for (const entry of raw) {
+    let name = "";
+    let id: string | null = null;
+    if (typeof entry === "string") {
+      name = entry;
+    } else if (entry && typeof entry === "object" && "name" in entry) {
+      const record = entry as { id?: unknown; name?: unknown };
+      name = typeof record.name === "string" ? record.name : "";
+      id = typeof record.id === "string" && record.id.trim() ? record.id : null;
+    }
+    if (!name.trim()) continue;
+
+    const canonical = canonicalLibraryName(name);
+    const existing = byName.get(canonical);
+    const resolvedId =
+      resolvedCatalogueId(canonical, id) ?? existing?.id ?? null;
+    byName.set(canonical, { id: resolvedId, name: canonical });
+  }
+  return Array.from(byName.values());
+}
+
+export function migrateCustomExercises(raw: unknown): CustomExercise[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry) => {
+    if (!entry || typeof entry !== "object" || !("name" in entry)) return [];
+    const record = entry as Partial<CustomExercise>;
+    const name =
+      typeof record.name === "string"
+        ? normalizeCustomExerciseName(record.name)
+        : "";
+    if (!name) return [];
+    return [
+      {
+        id:
+          typeof record.id === "string" && record.id.trim() ? record.id : null,
+        name,
+        category: record.category ?? "Full Body",
+        equipment:
+          typeof record.equipment === "string" && record.equipment.trim()
+            ? record.equipment
+            : "Custom",
+        repLabel: record.repLabel ?? "reps",
+      },
+    ];
+  });
 }
 
 export type ExerciseTagId = "cardio" | "posture" | "home-friendly" | "recovery";

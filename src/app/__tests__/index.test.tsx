@@ -11,6 +11,7 @@ import { render, screen, fireEvent, act } from "@testing-library/react-native";
 import { router } from "expo-router";
 import HomeScreen from "../index";
 import { useWorkoutStore } from "../../store/workoutStore";
+import { libraryItemsFromNames } from "../../types/library";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { getCalendarDayKey } from "../../utils/sessionHistory";
@@ -76,7 +77,7 @@ function resetStore() {
     activeSession: null,
     finishedForTodayDate: null,
     scheduleLoaded: false,
-    libraryExercises: ["Push-Up"],
+    libraryExercises: libraryItemsFromNames(["Push-Up"]),
     weeklySchedule: {},
   });
 }
@@ -195,7 +196,9 @@ describe("HomeScreen", () => {
   });
 
   it("opens the schedule step from the get started timeline", () => {
-    useWorkoutStore.setState({ libraryExercises: ["Push-Up"] });
+    useWorkoutStore.setState({
+      libraryExercises: libraryItemsFromNames(["Push-Up"]),
+    });
     renderHome();
 
     fireEvent.press(screen.getByTestId("get-started-step-schedule"));
