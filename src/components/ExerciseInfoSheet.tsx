@@ -239,7 +239,7 @@ function createStyles(colors: ColorScheme) {
       flexGrow: 0,
     },
     mediaFrame: {
-      backgroundColor: colors.background,
+      backgroundColor: "#FFFFFF",
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: 12,
