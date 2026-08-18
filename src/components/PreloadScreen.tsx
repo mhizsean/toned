@@ -1,7 +1,7 @@
 import { View, Text, Image, StyleSheet } from "react-native";
 import { fonts } from "../constants/theme";
 
-export const PRELOAD_DURATION_MS = 2000;
+export const PRELOAD_DURATION_MS = 1200;
 
 export default function PreloadScreen() {
   return (

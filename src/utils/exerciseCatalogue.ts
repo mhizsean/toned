@@ -12,6 +12,7 @@ import {
 } from "../data/exerciseTypes";
 import type { CustomExercise } from "../types/customExercise";
 import type { LibraryItem } from "../types/library";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { listAllExercises } from "../api/exercises";
 import { mapApiExercise } from "./mapApiExercise";
 
@@ -172,18 +173,51 @@ export function syncRemoteCatalogue(exercises: ExerciseInfo[]) {
   }
 }
 
+const CATALOGUE_CACHE_KEY = "toned_exercise_catalogue_cache";
+const CATALOGUE_CACHE_TS_KEY = "toned_exercise_catalogue_ts";
+const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+async function loadCachedCatalogue(): Promise<boolean> {
+  try {
+    const [raw, ts] = await Promise.all([
+      AsyncStorage.getItem(CATALOGUE_CACHE_KEY),
+      AsyncStorage.getItem(CATALOGUE_CACHE_TS_KEY),
+    ]);
+    if (!raw) return false;
+    const age = ts ? Date.now() - Number(ts) : Infinity;
+    if (age > CACHE_MAX_AGE_MS) return false;
+    const parsed: ExerciseInfo[] = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return false;
+    syncRemoteCatalogue(parsed);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function persistCatalogueCache(exercises: ExerciseInfo[]): Promise<void> {
+  try {
+    await Promise.all([
+      AsyncStorage.setItem(CATALOGUE_CACHE_KEY, JSON.stringify(exercises)),
+      AsyncStorage.setItem(CATALOGUE_CACHE_TS_KEY, String(Date.now())),
+    ]);
+  } catch {
+    // non-critical
+  }
+}
+
 export async function ensureRemoteCatalogue(): Promise<boolean> {
   if (remoteLoaded) return true;
   if (remoteLoadPromise) return remoteLoadPromise;
 
   remoteLoadPromise = (async () => {
     try {
-      const items = await listAllExercises();
-      const mapped = items
-        .filter((item) => !item.is_custom)
-        .map(mapApiExercise);
-      syncRemoteCatalogue(mapped);
-      return remoteLoaded;
+      const cached = await loadCachedCatalogue();
+      if (cached) {
+        refreshCatalogueInBackground();
+        return true;
+      }
+      return await fetchAndSyncCatalogue();
     } catch {
       return false;
     } finally {
@@ -192,6 +226,24 @@ export async function ensureRemoteCatalogue(): Promise<boolean> {
   })();
 
   return remoteLoadPromise;
+}
+
+async function fetchAndSyncCatalogue(): Promise<boolean> {
+  try {
+    const items = await listAllExercises();
+    const mapped = items
+      .filter((item) => !item.is_custom)
+      .map(mapApiExercise);
+    syncRemoteCatalogue(mapped);
+    void persistCatalogueCache(mapped);
+    return remoteLoaded;
+  } catch {
+    return false;
+  }
+}
+
+function refreshCatalogueInBackground(): void {
+  void fetchAndSyncCatalogue();
 }
 
 export function getCustomExercises(): ExerciseInfo[] {

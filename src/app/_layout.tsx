@@ -70,6 +70,9 @@ function AppLayout() {
     (state) => state.loadCustomExercises,
   );
   const loadSchedule = useWorkoutStore((state) => state.loadSchedule);
+  const pullCloudLibraryAndCustoms = useWorkoutStore(
+    (state) => state.pullCloudLibraryAndCustoms,
+  );
   const loadTemplateOverrides = useSessionTemplateStore(
     (state) => state.loadOverrides,
   );
@@ -83,27 +86,33 @@ function AppLayout() {
     SplashScreen.hideAsync();
 
     void (async () => {
-      loadCustomExercises();
-      loadLibrary();
-      loadSchedule();
-      await loadTemplateOverrides();
-      await loadSessions();
+      const results = await Promise.all([
+        loadCustomExercises(),
+        loadLibrary(),
+        loadSchedule(),
+        loadTemplateOverrides(),
+        loadSessions(),
+        loadProfile(),
+        (async () => {
+          const refreshToken = await getRefreshToken();
+          if (!refreshToken) return;
+          const session = await restoreSession();
+          if (session?.user?.email) {
+            await signInLocal({ email: session.user.email });
+            void pullCloudLibraryAndCustoms();
+          } else {
+            await signOutLocal();
+          }
+        })(),
+        shouldShowWelcome(),
+      ] as const);
+
       await loadActiveSession();
       await loadFinishedForToday();
-      await loadProfile();
-      await ensureRemoteCatalogue();
 
-      const refreshToken = await getRefreshToken();
-      if (refreshToken) {
-        const session = await restoreSession();
-        if (session?.user?.email) {
-          await signInLocal({ email: session.user.email });
-        } else {
-          await signOutLocal();
-        }
-      }
+      void ensureRemoteCatalogue();
 
-      const needsWelcome = await shouldShowWelcome();
+      const needsWelcome = results[7];
       setShowWelcome(needsWelcome);
       setWelcomeChecked(true);
     })();

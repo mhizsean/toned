@@ -16,6 +16,16 @@ import {
   toLibraryItem,
   syncCustomExercises,
 } from '../utils/exerciseCatalogue';
+import {
+  addLibraryItem as apiAddLibraryItem,
+  removeLibraryItem as apiRemoveLibraryItem,
+  getLibrary as apiGetLibrary,
+} from '../api/library';
+import {
+  createCustomExercise as apiCreateCustomExercise,
+  listCustomExercises as apiListCustomExercises,
+} from '../api/exercises';
+import { useProfileStore } from './profileStore';
 import { migrateDaySchedule, isDayConfigured } from '../data/exerciseTypes';
 import { isFinishedForToday, hasSessionsForDay } from '../utils/todayWorkout';
 import { getCalendarDayKey } from '../utils/sessionHistory';
@@ -91,6 +101,7 @@ type WorkoutStore = {
   loadLibrary: () => void;
   loadCustomExercises: () => void;
   addCustomExercise: (input: CustomExerciseInput) => Promise<void>;
+  pullCloudLibraryAndCustoms: () => Promise<void>;
   weeklySchedule: WeeklySchedule;
   loadSchedule: () => void;
   saveDaySchedule: (day: string, schedule: DaySchedule) => Promise<void>;
@@ -162,6 +173,10 @@ function shouldClearActiveForDayReset(
 
 async function clearFinishedForTodayState() {
   await AsyncStorage.removeItem(FINISHED_FOR_TODAY_KEY);
+}
+
+function isSignedIn(): boolean {
+  return useProfileStore.getState().isSignedIn;
 }
 
 async function persistLibrary(items: LibraryItem[]) {
@@ -446,14 +461,21 @@ addToLibrary: async (name, id) => {
   const updated = [...libraryExercises, item];
   set({ libraryExercises: updated });
   await persistLibrary(updated);
+  if (isSignedIn()) {
+    void apiAddLibraryItem({ id: item.id, name: item.name }).catch(() => {});
+  }
 },
 
 removeFromLibrary: async (name) => {
   const { libraryExercises } = get();
   const canonical = toCanonicalName(name);
+  const removed = libraryExercises.find((ex) => ex.name === canonical);
   const updated = libraryExercises.filter((ex) => ex.name !== canonical);
   set({ libraryExercises: updated });
   await persistLibrary(updated);
+  if (isSignedIn() && removed) {
+    void apiRemoveLibraryItem({ id: removed.id, name: removed.name }).catch(() => {});
+  }
 },
 
 loadCustomExercises: async () => {
@@ -501,8 +523,82 @@ addCustomExercise: async (input) => {
 
   await persistCustomExercises(updatedCustom);
   await persistLibrary(updatedLibrary);
+
+  if (isSignedIn()) {
+    void (async () => {
+      try {
+        const created = await apiCreateCustomExercise({
+          name: custom.name,
+          category: custom.category,
+          equipment: custom.equipment,
+          rep_label: custom.repLabel,
+        });
+        const withId = updatedCustom.map((c) =>
+          c.name === custom.name ? { ...c, id: created.id } : c,
+        );
+        const libWithId = updatedLibrary.map((item) =>
+          item.name === custom.name ? { ...item, id: created.id } : item,
+        );
+        syncCustomExercises(withId);
+        set({ customExercises: withId, libraryExercises: libWithId });
+        await persistCustomExercises(withId);
+        await persistLibrary(libWithId);
+      } catch {
+        // API sync failed; local state is source of truth
+      }
+    })();
+  }
 },
 
+
+pullCloudLibraryAndCustoms: async () => {
+  if (!isSignedIn()) return;
+  try {
+    const [cloudLib, cloudCustoms] = await Promise.all([
+      apiGetLibrary().catch(() => null),
+      apiListCustomExercises().catch(() => [] as import('../api/types/exercise').ApiExercise[]),
+    ]);
+
+    // Merge custom exercises: cloud wins for duplicates (has server id)
+    const { customExercises: localCustoms, libraryExercises: localLib } = get();
+    const mergedCustomsMap = new Map<string, CustomExercise>();
+    for (const c of localCustoms) {
+      mergedCustomsMap.set(c.name, c);
+    }
+    for (const apiEx of cloudCustoms) {
+      mergedCustomsMap.set(apiEx.name, {
+        id: apiEx.id,
+        name: apiEx.name,
+        category: apiEx.category as CustomExercise['category'],
+        equipment: apiEx.equipment || 'Custom',
+        repLabel: (apiEx.rep_label as CustomExercise['repLabel']) || 'reps',
+      });
+    }
+    const mergedCustoms = Array.from(mergedCustomsMap.values());
+
+    // Merge library: union of local + cloud by name
+    const mergedLibMap = new Map<string, LibraryItem>();
+    for (const item of localLib) {
+      mergedLibMap.set(item.name, item);
+    }
+    if (cloudLib) {
+      for (const item of cloudLib.items) {
+        const existing = mergedLibMap.get(item.name);
+        if (!existing || (!existing.id && item.id)) {
+          mergedLibMap.set(item.name, item);
+        }
+      }
+    }
+    const mergedLib = Array.from(mergedLibMap.values());
+
+    syncCustomExercises(mergedCustoms);
+    set({ customExercises: mergedCustoms, libraryExercises: mergedLib });
+    await persistCustomExercises(mergedCustoms);
+    await persistLibrary(mergedLib);
+  } catch {
+    // Cloud pull failed; keep local state
+  }
+},
 
 loadSchedule: async () => {
   try {

@@ -112,6 +112,11 @@ export default function VerifyScreen() {
             {error}
           </Text>
         ) : null}
+        {!email ? (
+          <Text style={[styles.demo, { color: colors.muted }]}>
+            Demo: enter 123456 to continue
+          </Text>
+        ) : null}
         <Text style={[styles.timer, { color: colors.muted }]}>
           {expired
             ? "Code expired"
@@ -149,6 +154,12 @@ const styles = StyleSheet.create({
     marginTop: 16,
     fontFamily: fonts.body,
     fontSize: 13,
+    textAlign: "center",
+  },
+  demo: {
+    marginTop: 8,
+    fontFamily: fonts.mono,
+    fontSize: 12,
     textAlign: "center",
   },
   resend: {
