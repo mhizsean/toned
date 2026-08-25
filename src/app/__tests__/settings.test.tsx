@@ -8,15 +8,25 @@ import { useProfileStore } from "../../store/profileStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { EMPTY_PROFILE } from "../../types/profile";
-import type { logout, deleteAccount } from "../../api/auth";
+import type { logout, deleteAccount, resetCloudData } from "../../api/auth";
+import { confirmDestructive } from "../../utils/alerts";
+import { useWorkoutStore } from "../../store/workoutStore";
+import { useSessionTemplateStore } from "../../store/sessionTemplateStore";
 
 const mockLogout = jest.fn<typeof logout>();
 const mockDeleteAccount = jest.fn<typeof deleteAccount>();
+const mockResetCloudData = jest.fn<typeof resetCloudData>();
 
 jest.mock("../../api/auth", () => ({
   logout: (...args: Parameters<typeof logout>) => mockLogout(...args),
   deleteAccount: (...args: Parameters<typeof deleteAccount>) =>
     mockDeleteAccount(...args),
+  resetCloudData: (...args: Parameters<typeof resetCloudData>) =>
+    mockResetCloudData(...args),
+}));
+
+jest.mock("../../utils/alerts", () => ({
+  confirmDestructive: jest.fn(),
 }));
 
 jest.mock("@expo/vector-icons", () => {
@@ -66,6 +76,12 @@ describe("SettingsScreen account card", () => {
     mockLogout.mockResolvedValue({ message: "Signed out" });
     mockDeleteAccount.mockResolvedValue({
       message: "Account permanently deleted",
+    });
+    mockResetCloudData.mockResolvedValue({ message: "Cloud data reset" });
+    (
+      confirmDestructive as jest.MockedFunction<typeof confirmDestructive>
+    ).mockImplementation(({ onConfirm }) => {
+      onConfirm();
     });
     useProfileStore.setState({
       profile: null,
@@ -181,5 +197,81 @@ describe("SettingsScreen account card", () => {
 
     fireEvent.press(screen.getByTestId("settings-change-password"));
     expect(router.push).toHaveBeenCalledWith(AUTH_ROUTES.changePassword);
+  });
+
+  it("resets local data only when signed out", async () => {
+    const resetAllData = jest.fn(async () => undefined);
+    const resetAllTemplates = jest.fn(async () => undefined);
+    useWorkoutStore.setState({ resetAllData });
+    useSessionTemplateStore.setState({ resetAllTemplates });
+
+    renderSettings();
+    fireEvent.press(screen.getByTestId("settings-reset-data-btn"));
+
+    await waitFor(() => {
+      expect(resetAllData).toHaveBeenCalled();
+      expect(resetAllTemplates).toHaveBeenCalled();
+    });
+    expect(mockResetCloudData).not.toHaveBeenCalled();
+    expect(confirmDestructive).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Reset all data?",
+        message: expect.stringContaining("Theme preference is kept"),
+      }),
+    );
+  });
+
+  it("wipes cloud then local data when signed in", async () => {
+    const resetAllData = jest.fn(async () => undefined);
+    const resetAllTemplates = jest.fn(async () => undefined);
+    useWorkoutStore.setState({ resetAllData });
+    useSessionTemplateStore.setState({ resetAllTemplates });
+    useProfileStore.setState({
+      isSignedIn: true,
+      loaded: true,
+      profile: {
+        ...SIGNED_IN_PROFILE,
+        goals: [...SIGNED_IN_PROFILE.goals],
+      },
+    });
+
+    renderSettings();
+    fireEvent.press(screen.getByTestId("settings-reset-data-btn"));
+
+    await waitFor(() => {
+      expect(mockResetCloudData).toHaveBeenCalled();
+      expect(resetAllData).toHaveBeenCalled();
+      expect(resetAllTemplates).toHaveBeenCalled();
+    });
+    expect(confirmDestructive).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining("cloud account"),
+      }),
+    );
+  });
+
+  it("keeps local data if cloud reset fails", async () => {
+    const resetAllData = jest.fn(async () => undefined);
+    const resetAllTemplates = jest.fn(async () => undefined);
+    useWorkoutStore.setState({ resetAllData });
+    useSessionTemplateStore.setState({ resetAllTemplates });
+    mockResetCloudData.mockRejectedValueOnce(new Error("Network error"));
+    useProfileStore.setState({
+      isSignedIn: true,
+      loaded: true,
+      profile: {
+        ...SIGNED_IN_PROFILE,
+        goals: [...SIGNED_IN_PROFILE.goals],
+      },
+    });
+
+    renderSettings();
+    fireEvent.press(screen.getByTestId("settings-reset-data-btn"));
+
+    await waitFor(() => {
+      expect(mockResetCloudData).toHaveBeenCalled();
+    });
+    expect(resetAllData).not.toHaveBeenCalled();
+    expect(resetAllTemplates).not.toHaveBeenCalled();
   });
 });

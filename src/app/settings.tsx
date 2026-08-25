@@ -22,7 +22,8 @@ import { AUTH_ROUTES, PROFILE_ROUTES } from "../constants/auth";
 import { useWorkoutStore } from "../store/workoutStore";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { useProfileStore } from "../store/profileStore";
-import { deleteAccount, logout } from "../api/auth";
+import { deleteAccount, logout, resetCloudData } from "../api/auth";
+import { getErrorMessage } from "../api/errors";
 import { displayNameFromEmail } from "../utils/profile";
 import { confirmDestructive } from "../utils/alerts";
 import PrimaryButton, {
@@ -154,14 +155,23 @@ export default function SettingsScreen() {
     if (resetting) return;
     confirmDestructive({
       title: "Reset all data?",
-      message:
-        "This erases workouts, history, plans, saved exercises, and custom templates. Theme preference is kept. This cannot be undone.",
+      message: isSignedIn
+        ? "This erases workouts, history, plans, saved exercises, and custom templates on this device and in your cloud account. Theme preference is kept. This cannot be undone."
+        : "This erases workouts, history, plans, saved exercises, and custom templates. Theme preference is kept. This cannot be undone.",
       confirmLabel: "Reset",
       onConfirm: () => {
         void (async () => {
           setResetting(true);
           try {
+            if (isSignedIn) {
+              await resetCloudData();
+            }
             await Promise.all([resetAllData(), resetAllTemplates()]);
+          } catch (err) {
+            Alert.alert(
+              "Couldn’t reset data",
+              getErrorMessage(err, "Please try again."),
+            );
           } finally {
             setResetting(false);
           }

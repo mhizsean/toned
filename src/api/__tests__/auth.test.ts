@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { signIn, signUp, verifyOtp, logout, restoreSession } from "../auth";
+import { signIn, signUp, verifyOtp, logout, restoreSession, resetCloudData } from "../auth";
 import {
   getAccessToken,
   clearAuthTokens,
@@ -122,5 +122,24 @@ describe("auth api", () => {
     const session = await restoreSession();
     expect(session).toBeNull();
     expect(await getAccessToken()).toBeNull();
+  });
+
+  it("posts reset-data with the stored access token", async () => {
+    await setAuthTokens({
+      accessToken: "access",
+      refreshToken: "refresh",
+    });
+    fetchMock.mockResolvedValue(
+      jsonResponse({ message: "Cloud data reset (1 workouts, 0 custom exercises)" }),
+    );
+
+    const result = await resetCloudData();
+    expect(result.message).toContain("Cloud data reset");
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toContain("/auth/reset-data");
+    expect(init?.method).toBe("POST");
+    const headers = init?.headers as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer access");
   });
 });
