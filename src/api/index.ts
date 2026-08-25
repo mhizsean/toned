@@ -26,6 +26,7 @@ export {
   getExercise,
   listAllExercises,
   listCustomExercises,
+  listExerciseFocuses,
   listExercises,
   updateCustomExercise,
 } from "./exercises";

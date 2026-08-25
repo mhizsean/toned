@@ -13,7 +13,9 @@ import {
 import type { CustomExercise } from "../types/customExercise";
 import type { LibraryItem } from "../types/library";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { listAllExercises } from "../api/exercises";
+import { listAllExercises, listExerciseFocuses } from "../api/exercises";
+import type { ExerciseFocusesResponse } from "../api/types/exercise";
+import { applyFocusMappingResponse } from "./focusMapping";
 import { mapApiExercise } from "./mapApiExercise";
 
 const CARDIO_EXERCISES = new Set([
@@ -175,7 +177,44 @@ export function syncRemoteCatalogue(exercises: ExerciseInfo[]) {
 
 const CATALOGUE_CACHE_KEY = "toned_exercise_catalogue_cache";
 const CATALOGUE_CACHE_TS_KEY = "toned_exercise_catalogue_ts";
+const FOCUS_MAPPING_CACHE_KEY = "toned_exercise_focus_mapping_cache";
 const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+async function loadCachedFocusMapping(): Promise<boolean> {
+  try {
+    const raw = await AsyncStorage.getItem(FOCUS_MAPPING_CACHE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as ExerciseFocusesResponse;
+    if (!parsed?.mapping) return false;
+    applyFocusMappingResponse(parsed);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function persistFocusMappingCache(
+  response: ExerciseFocusesResponse,
+): Promise<void> {
+  try {
+    await AsyncStorage.setItem(
+      FOCUS_MAPPING_CACHE_KEY,
+      JSON.stringify(response),
+    );
+  } catch {
+    // non-critical
+  }
+}
+
+async function ensureFocusMapping(): Promise<void> {
+  try {
+    const response = await listExerciseFocuses();
+    applyFocusMappingResponse(response);
+    void persistFocusMappingCache(response);
+  } catch {
+    await loadCachedFocusMapping();
+  }
+}
 
 async function loadCachedCatalogue(): Promise<boolean> {
   try {
@@ -188,6 +227,7 @@ async function loadCachedCatalogue(): Promise<boolean> {
     if (age > CACHE_MAX_AGE_MS) return false;
     const parsed: ExerciseInfo[] = JSON.parse(raw);
     if (!Array.isArray(parsed) || parsed.length === 0) return false;
+    await loadCachedFocusMapping();
     syncRemoteCatalogue(parsed);
     return true;
   } catch {
@@ -230,7 +270,10 @@ export async function ensureRemoteCatalogue(): Promise<boolean> {
 
 async function fetchAndSyncCatalogue(): Promise<boolean> {
   try {
-    const items = await listAllExercises();
+    const [items] = await Promise.all([
+      listAllExercises(),
+      ensureFocusMapping(),
+    ]);
     const mapped = items
       .filter((item) => !item.is_custom)
       .map(mapApiExercise);

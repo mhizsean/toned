@@ -1,10 +1,11 @@
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, beforeEach } from "@jest/globals";
 import type { ApiExercise } from "../../api/types/exercise";
 import {
   mapApiExercise,
   mapBodyPartToCategory,
   titleCaseLabel,
 } from "../mapApiExercise";
+import { resetFocusMappingForTests } from "../focusMapping";
 import { formatExerciseDisplayName } from "../formatExerciseDisplayName";
 
 function apiExercise(overrides: Partial<ApiExercise> = {}): ApiExercise {
@@ -38,6 +39,10 @@ function apiExercise(overrides: Partial<ApiExercise> = {}): ApiExercise {
 }
 
 describe("mapBodyPartToCategory", () => {
+  beforeEach(() => {
+    resetFocusMappingForTests();
+  });
+
   it("maps dataset body parts onto app focuses", () => {
     expect(mapBodyPartToCategory("upper legs", "Squat")).toBe("Glutes & Legs");
     expect(mapBodyPartToCategory("chest", "Bench Press")).toBe("Upper Body");

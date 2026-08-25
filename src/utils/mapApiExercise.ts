@@ -1,29 +1,14 @@
 import type { ApiExercise } from "../api/types/exercise";
 import type { ExerciseInfo } from "../data/exerciseCatalogue";
-import type {
-  ExerciseCategory,
-  ExerciseType,
-  RepLabel,
-} from "../data/exerciseTypes";
+import type { ExerciseType, RepLabel } from "../data/exerciseTypes";
 import {
   extraString,
   resolveExerciseMediaUrl,
 } from "../constants/exerciseMedia";
+import { mapBodyPartToCategory } from "./focusMapping";
 
 export { formatExerciseDisplayName } from "./formatExerciseDisplayName";
-
-const BODY_PART_TO_FOCUS: Record<string, ExerciseCategory> = {
-  "upper legs": "Glutes & Legs",
-  "lower legs": "Glutes & Legs",
-  chest: "Upper Body",
-  back: "Upper Body",
-  shoulders: "Upper Body",
-  "upper arms": "Upper Body",
-  "lower arms": "Upper Body",
-  waist: "Core & Posture",
-  neck: "Core & Posture",
-  cardio: "Active Recovery",
-};
+export { mapBodyPartToCategory } from "./focusMapping";
 
 const REP_LABELS = new Set<RepLabel>([
   "reps",
@@ -47,15 +32,6 @@ export function titleCaseLabel(value: string): string {
     .filter(Boolean)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
     .join(" ");
-}
-
-export function mapBodyPartToCategory(
-  bodyPart: string | null | undefined,
-  name: string,
-): ExerciseCategory {
-  if (name.toLowerCase().includes("stretch")) return "Active Recovery";
-  const key = (bodyPart ?? "").trim().toLowerCase();
-  return BODY_PART_TO_FOCUS[key] ?? "Full Body";
 }
 
 function asRepLabel(value: string | null | undefined): RepLabel {

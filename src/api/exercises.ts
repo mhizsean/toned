@@ -2,6 +2,7 @@ import { apiRequest } from "./client";
 import type {
   ApiExercise,
   ExerciseCreateRequest,
+  ExerciseFocusesResponse,
   ExerciseListResponse,
   ExerciseUpdateRequest,
   ListExercisesParams,
@@ -36,6 +37,13 @@ export async function listExercises(
 ): Promise<ExerciseListResponse> {
   return apiRequest<ExerciseListResponse>(`/exercises${toQuery(params)}`, {
     auth: options.auth ?? false,
+  });
+}
+
+/** App focus labels → dataset body_part mapping from the backend. */
+export async function listExerciseFocuses(): Promise<ExerciseFocusesResponse> {
+  return apiRequest<ExerciseFocusesResponse>("/exercises/focuses", {
+    auth: false,
   });
 }
 

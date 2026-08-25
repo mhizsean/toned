@@ -39,6 +39,16 @@ export type ListExercisesParams = {
   limit?: number;
 };
 
+export type FocusRuleMapping = {
+  body_parts: string[] | null;
+  match_stretch_names: boolean;
+};
+
+export type ExerciseFocusesResponse = {
+  focuses: string[];
+  mapping: Record<string, FocusRuleMapping>;
+};
+
 export type ExerciseCreateRequest = {
   name: string;
   category: string;

@@ -7,6 +7,7 @@ import {
   getExercise,
   listAllExercises,
   listCustomExercises,
+  listExerciseFocuses,
   listExercises,
   updateCustomExercise,
 } from "../exercises";
@@ -73,6 +74,35 @@ describe("exercises api", () => {
     expect(String(url)).toContain("search=push");
     expect(String(url)).toContain("limit=50");
     expect((init?.headers as Record<string, string>).Authorization).toBeUndefined();
+  });
+
+  it("fetches focus → body_part mappings", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          focuses: ["Upper Body", "Glutes & Legs"],
+          mapping: {
+            "Upper Body": {
+              body_parts: ["chest", "back"],
+              match_stretch_names: false,
+            },
+            "Glutes & Legs": {
+              body_parts: ["upper legs"],
+              match_stretch_names: false,
+            },
+          },
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      ),
+    );
+
+    const result = await listExerciseFocuses();
+    expect(result.focuses).toContain("Upper Body");
+    expect(result.mapping["Upper Body"].body_parts).toContain("chest");
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/exercises/focuses");
   });
 
   it("pages until every catalogue row is fetched", async () => {
