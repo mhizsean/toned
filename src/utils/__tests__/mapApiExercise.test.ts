@@ -5,6 +5,7 @@ import {
   mapBodyPartToCategory,
   titleCaseLabel,
 } from "../mapApiExercise";
+import { formatExerciseDisplayName } from "../formatExerciseDisplayName";
 
 function apiExercise(overrides: Partial<ApiExercise> = {}): ApiExercise {
   return {
@@ -81,5 +82,21 @@ describe("titleCaseLabel", () => {
   it("formats dataset slugs", () => {
     expect(titleCaseLabel("upper legs")).toBe("Upper Legs");
     expect(titleCaseLabel("body weight")).toBe("Body Weight");
+  });
+});
+
+describe("formatExerciseDisplayName", () => {
+  it("capitalizes the first letter of each word", () => {
+    expect(formatExerciseDisplayName("barbell bench press")).toBe(
+      "Barbell Bench Press",
+    );
+    expect(formatExerciseDisplayName("push-up")).toBe("Push-Up");
+  });
+
+  it("leaves already-capitalized names and acronyms intact", () => {
+    expect(formatExerciseDisplayName("Hip Thrust (Barbell)")).toBe(
+      "Hip Thrust (Barbell)",
+    );
+    expect(formatExerciseDisplayName("Single Leg RDL")).toBe("Single Leg RDL");
   });
 });

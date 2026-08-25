@@ -10,6 +10,8 @@ import {
   resolveExerciseMediaUrl,
 } from "../constants/exerciseMedia";
 
+export { formatExerciseDisplayName } from "./formatExerciseDisplayName";
+
 const BODY_PART_TO_FOCUS: Record<string, ExerciseCategory> = {
   "upper legs": "Glutes & Legs",
   "lower legs": "Glutes & Legs",

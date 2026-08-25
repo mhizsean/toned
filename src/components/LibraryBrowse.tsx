@@ -4,10 +4,14 @@ import {
   StyleSheet,
   TextInput,
   Pressable,
-  ScrollView,
+  FlatList,
   Animated,
-  NativeSyntheticEvent,
-  NativeScrollEvent,
+  Platform,
+  GestureResponderEvent,
+  ListRenderItem,
+  StyleProp,
+  ViewStyle,
+  TextStyle,
 } from "react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
@@ -17,8 +21,10 @@ import { useWorkoutStore } from "../store/workoutStore";
 import {
   ensureRemoteCatalogue,
   getMergedCatalogue,
+  hasRemoteCatalogue,
 } from "../utils/exerciseCatalogue";
 import type { ExerciseInfo } from "../data/exerciseCatalogue";
+import { formatExerciseDisplayName } from "../utils/formatExerciseDisplayName";
 import {
   EXERCISE_CATEGORIES,
   ExerciseCategory,
@@ -27,7 +33,15 @@ import ExerciseInfoSheet from "./ExerciseInfoSheet";
 import BottomSheet from "./BottomSheet";
 
 const COPPER = "#C1653F";
-const PAGE_SIZE = 100;
+const IS_IOS = Platform.OS === "ios";
+const ANDROID_PAGE_SIZE = 50;
+const LIST_GAP = 8;
+const LETTER_HEIGHT = 32;
+const CARD_HEIGHT = 72;
+const INDEX_BAR_WIDTH = 28;
+const INDEX_LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "#"];
+const IS_TEST =
+  typeof process !== "undefined" && Boolean(process.env.JEST_WORKER_ID);
 
 type ListItem =
   | { type: "letter"; letter: string }
@@ -51,13 +65,30 @@ function buildFilteredSorted(
   );
 }
 
+function letterForName(name: string): string {
+  const first = name.trim().charAt(0).toUpperCase();
+  return /^[A-Z]$/.test(first) ? first : "#";
+}
+
+function nearestLetter(target: string, available: Set<string>): string | null {
+  if (available.has(target)) return target;
+  const start = INDEX_LETTERS.indexOf(target);
+  if (start < 0) return null;
+  for (let i = start + 1; i < INDEX_LETTERS.length; i++) {
+    if (available.has(INDEX_LETTERS[i])) return INDEX_LETTERS[i];
+  }
+  for (let i = start - 1; i >= 0; i--) {
+    if (available.has(INDEX_LETTERS[i])) return INDEX_LETTERS[i];
+  }
+  return null;
+}
+
 function buildPagedList(sorted: ExerciseInfo[], limit: number): ListItem[] {
   const sliced = sorted.slice(0, limit);
   const items: ListItem[] = [];
   let currentLetter = "";
   for (const exercise of sliced) {
-    const first = exercise.name.trim().charAt(0).toUpperCase();
-    const letter = /^[A-Z]$/.test(first) ? first : "#";
+    const letter = letterForName(exercise.name);
     if (letter !== currentLetter) {
       currentLetter = letter;
       items.push({ type: "letter", letter });
@@ -67,9 +98,138 @@ function buildPagedList(sorted: ExerciseInfo[], limit: number): ListItem[] {
   return items;
 }
 
+function computeListLayout(items: ListItem[]): {
+  offsets: number[];
+  letterIndex: Record<string, number>;
+} {
+  const offsets: number[] = [];
+  const letterIndex: Record<string, number> = {};
+  let y = 0;
+  items.forEach((item, index) => {
+    offsets[index] = y;
+    if (item.type === "letter") {
+      letterIndex[item.letter] = index;
+      y += LETTER_HEIGHT + LIST_GAP;
+    } else {
+      y += CARD_HEIGHT + LIST_GAP;
+    }
+  });
+  return { offsets, letterIndex };
+}
+
+function letterAtPageY(
+  pageY: number,
+  frameY: number,
+  frameHeight: number,
+  letters: string[],
+): string | null {
+  if (letters.length === 0 || frameHeight <= 0) return null;
+  const index = Math.floor(((pageY - frameY) / frameHeight) * letters.length);
+  const clamped = Math.max(0, Math.min(letters.length - 1, index));
+  return letters[clamped] ?? null;
+}
+
 type Props = {
   contentPaddingBottom?: number;
 };
+
+function AlphabetIndexBar({
+  letters,
+  onJump,
+  barStyle,
+  letterStyle,
+  letterActiveStyle,
+  hudStyle,
+  hudTextStyle,
+}: {
+  letters: string[];
+  onJump: (letter: string) => void;
+  barStyle: StyleProp<ViewStyle>;
+  letterStyle: StyleProp<TextStyle>;
+  letterActiveStyle: StyleProp<TextStyle>;
+  hudStyle: StyleProp<ViewStyle>;
+  hudTextStyle: StyleProp<TextStyle>;
+}) {
+  const [hudLetter, setHudLetter] = useState<string | null>(null);
+  const barRef = useRef<View>(null);
+  const frame = useRef({ y: 0, height: 0 });
+  const lastLetter = useRef<string | null>(null);
+
+  const captureFrame = () => {
+    barRef.current?.measureInWindow((_x, y, _w, h) => {
+      frame.current = { y, height: h };
+    });
+  };
+
+  const jump = (letter: string, showHud: boolean) => {
+    if (showHud) {
+      if (letter === lastLetter.current) return;
+      lastLetter.current = letter;
+      setHudLetter(letter);
+    } else {
+      lastLetter.current = letter;
+      setHudLetter(null);
+    }
+    onJump(letter);
+  };
+
+  const selectFromPageY = (pageY: number) => {
+    const letter = letterAtPageY(
+      pageY,
+      frame.current.y,
+      frame.current.height,
+      letters,
+    );
+    if (!letter) return;
+    jump(letter, true);
+  };
+
+  const handleGrant = (event: GestureResponderEvent) => {
+    if (frame.current.height <= 0) captureFrame();
+    selectFromPageY(event.nativeEvent.pageY);
+  };
+
+  const handleEnd = () => {
+    lastLetter.current = null;
+    setHudLetter(null);
+  };
+
+  return (
+    <>
+      <View
+        ref={barRef}
+        style={barStyle}
+        testID="library-index-bar"
+        onLayout={captureFrame}
+        onStartShouldSetResponder={() => true}
+        onMoveShouldSetResponder={() => true}
+        onResponderTerminationRequest={() => false}
+        onResponderGrant={handleGrant}
+        onResponderMove={(event) => selectFromPageY(event.nativeEvent.pageY)}
+        onResponderRelease={handleEnd}
+        onResponderTerminate={handleEnd}
+      >
+        {letters.map((letter) => (
+          <Text
+            key={letter}
+            testID={`library-index-${letter}`}
+            onPress={() => jump(letter, false)}
+            style={[letterStyle, hudLetter === letter && letterActiveStyle]}
+            accessibilityRole="button"
+            accessibilityLabel={`Jump to ${letter}`}
+          >
+            {letter}
+          </Text>
+        ))}
+      </View>
+      {hudLetter ? (
+        <View style={hudStyle} pointerEvents="none">
+          <Text style={hudTextStyle}>{hudLetter}</Text>
+        </View>
+      ) : null}
+    </>
+  );
+}
 
 export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
   const { colors } = useTheme();
@@ -85,8 +245,10 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
   const [catalogueRevision, setCatalogueRevision] = useState(0);
   const [catalogueStatus, setCatalogueStatus] = useState<
     "loading" | "ready" | "fallback"
-  >("loading");
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  >(hasRemoteCatalogue() ? "ready" : "loading");
+  const [visibleCount, setVisibleCount] = useState(ANDROID_PAGE_SIZE);
+  const [listHeight, setListHeight] = useState(0);
+  const listRef = useRef<FlatList<ListItem>>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -101,9 +263,9 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
     };
   }, []);
 
-  // Reset pagination when search/filter changes
+  // Reset Android pagination when search/filter changes
   useEffect(() => {
-    setVisibleCount(PAGE_SIZE);
+    setVisibleCount(ANDROID_PAGE_SIZE);
   }, [search, focusFilter]);
 
   const catalogue = useMemo(
@@ -116,12 +278,17 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
     [catalogue, focusFilter, search],
   );
 
+  const listLimit = IS_IOS ? sorted.length : visibleCount;
   const listData = useMemo(
-    () => buildPagedList(sorted, visibleCount),
-    [sorted, visibleCount],
+    () => buildPagedList(sorted, listLimit),
+    [sorted, listLimit],
+  );
+  const { offsets: itemOffsets, letterIndex } = useMemo(
+    () => computeListLayout(listData),
+    [listData],
   );
 
-  const hasMore = visibleCount < sorted.length;
+  const hasMore = !IS_IOS && visibleCount < sorted.length;
 
   const savedSet = useMemo(
     () => new Set(libraryExercises.map((item) => item.name)),
@@ -139,17 +306,124 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
     [savedSet, addToLibrary, removeFromLibrary],
   );
 
-  const handleScroll = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
-      const distanceFromBottom =
-        contentSize.height - layoutMeasurement.height - contentOffset.y;
-      if (distanceFromBottom < 400 && hasMore) {
-        setVisibleCount((prev) => prev + PAGE_SIZE);
-      }
+  const handleEndReached = useCallback(() => {
+    if (hasMore) setVisibleCount((prev) => prev + ANDROID_PAGE_SIZE);
+  }, [hasMore]);
+
+  const jumpToLetter = useCallback(
+    (letter: string) => {
+      const target = nearestLetter(letter, new Set(Object.keys(letterIndex)));
+      if (!target) return;
+      const index = letterIndex[target];
+      if (index == null) return;
+      listRef.current?.scrollToIndex({
+        index,
+        animated: false,
+        viewPosition: 0,
+      });
     },
-    [hasMore],
+    [letterIndex],
   );
+
+  const getItemLayout = useCallback(
+    (_data: ArrayLike<ListItem> | null | undefined, index: number) => {
+      const item = listData[index];
+      const length =
+        item?.type === "letter"
+          ? LETTER_HEIGHT + LIST_GAP
+          : CARD_HEIGHT + LIST_GAP;
+      return { length, offset: itemOffsets[index] ?? 0, index };
+    },
+    [itemOffsets, listData],
+  );
+
+  const handleScrollToIndexFailed = useCallback(
+    (info: { index: number }) => {
+      listRef.current?.scrollToOffset({
+        offset: itemOffsets[info.index] ?? 0,
+        animated: false,
+      });
+    },
+    [itemOffsets],
+  );
+
+  const renderItem = useCallback<ListRenderItem<ListItem>>(
+    ({ item }) => {
+      if (item.type === "letter") {
+        return (
+          <View style={s.letterWrap}>
+            <Text style={s.letter}>{item.letter}</Text>
+          </View>
+        );
+      }
+      const { exercise } = item;
+      const displayName = formatExerciseDisplayName(exercise.name);
+      const saved = savedSet.has(exercise.name);
+      return (
+        <View style={s.card} testID={`library-row-${exercise.name}`}>
+          <View style={s.copy}>
+            <Text style={s.name} numberOfLines={1}>
+              {displayName}
+            </Text>
+            <Text style={s.category} numberOfLines={1}>
+              {exercise.bodyPart ?? exercise.category}
+            </Text>
+          </View>
+          <View style={s.actions}>
+            <Pressable
+              style={({ pressed }) => [s.iconBtn, pressed && s.iconBtnPressed]}
+              onPress={() => setInfoName(exercise.name)}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel={`About ${displayName}`}
+              testID={`library-info-${exercise.name}`}
+            >
+              <Ionicons
+                name="information-circle-outline"
+                size={22}
+                color={colors.muted}
+                pointerEvents="none"
+              />
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [s.iconBtn, pressed && s.iconBtnPressed]}
+              onPress={() => toggleSaved(exercise.name)}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel={
+                saved
+                  ? `Remove ${displayName} from saved`
+                  : `Save ${displayName}`
+              }
+              testID={`library-bookmark-${exercise.name}`}
+            >
+              <Ionicons
+                name={saved ? "bookmark" : "bookmark-outline"}
+                size={20}
+                color={saved ? COPPER : colors.muted}
+                pointerEvents="none"
+              />
+            </Pressable>
+          </View>
+        </View>
+      );
+    },
+    [colors.muted, s, savedSet, toggleSaved],
+  );
+
+  const keyExtractor = useCallback(
+    (item: ListItem, index: number) =>
+      item.type === "letter"
+        ? `hdr-${item.letter}-${index}`
+        : item.exercise.name,
+    [],
+  );
+
+  const usableHeight = Math.max(0, listHeight - contentPaddingBottom);
+  const indexBarPosition =
+    usableHeight > 0
+      ? { top: usableHeight * 0.15, height: usableHeight * 0.7 }
+      : { top: "15%" as const, height: "70%" as const };
 
   return (
     <View style={s.root} testID="library-browse">
@@ -201,109 +475,72 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
             </Text>
           </Pressable>
         </View>
-        {catalogueStatus === "loading" ? (
+        {catalogueStatus === "loading" && listData.length === 0 ? (
           <CatalogueSkeletonLoader colors={colors} />
         ) : catalogueStatus === "fallback" ? (
           <Text style={s.catalogueHint} testID="library-catalogue-fallback">
-            Showing offline catalogue
+            Couldn't load the exercise library
           </Text>
         ) : null}
       </View>
 
-      <ScrollView
-        style={s.scroll}
-        contentContainerStyle={[
-          s.scrollContent,
-          { paddingBottom: contentPaddingBottom },
-        ]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        onScroll={handleScroll}
-        scrollEventThrottle={200}
-        testID="library-browse-scroll"
+      <View
+        style={s.listWrap}
+        onLayout={(e) => setListHeight(e.nativeEvent.layout.height)}
       >
-        {listData.length === 0 && catalogueStatus !== "loading" ? (
-          <View style={s.empty}>
-            <Text style={s.emptyTitle}>NO MATCHES</Text>
-            <Text style={s.emptySub}>Try a different search</Text>
-          </View>
-        ) : (
-          listData.map((item, i) => {
-            if (item.type === "letter") {
-              return (
-                <Text key={`hdr-${item.letter}-${i}`} style={s.letter}>
-                  {item.letter}
-                </Text>
-              );
-            }
-            const { exercise } = item;
-            const saved = savedSet.has(exercise.name);
-            return (
-              <View
-                key={exercise.name}
-                style={s.card}
-                testID={`library-row-${exercise.name}`}
-              >
-                <View style={s.copy}>
-                  <Text style={s.name} numberOfLines={2}>
-                    {exercise.name}
-                  </Text>
-                  <Text style={s.category}>
-                    {exercise.bodyPart ?? exercise.category}
-                  </Text>
-                </View>
-                <View style={s.actions}>
-                  <Pressable
-                    style={({ pressed }) => [
-                      s.iconBtn,
-                      pressed && s.iconBtnPressed,
-                    ]}
-                    onPress={() => setInfoName(exercise.name)}
-                    hitSlop={12}
-                    accessibilityRole="button"
-                    accessibilityLabel={`About ${exercise.name}`}
-                    testID={`library-info-${exercise.name}`}
-                  >
-                    <Ionicons
-                      name="information-circle-outline"
-                      size={22}
-                      color={colors.muted}
-                      pointerEvents="none"
-                    />
-                  </Pressable>
-                  <Pressable
-                    style={({ pressed }) => [
-                      s.iconBtn,
-                      pressed && s.iconBtnPressed,
-                    ]}
-                    onPress={() => toggleSaved(exercise.name)}
-                    hitSlop={12}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      saved
-                        ? `Remove ${exercise.name} from saved`
-                        : `Save ${exercise.name}`
-                    }
-                    testID={`library-bookmark-${exercise.name}`}
-                  >
-                    <Ionicons
-                      name={saved ? "bookmark" : "bookmark-outline"}
-                      size={20}
-                      color={saved ? COPPER : colors.muted}
-                      pointerEvents="none"
-                    />
-                  </Pressable>
-                </View>
+        <FlatList
+          ref={listRef}
+          style={s.scroll}
+          data={listData}
+          extraData={savedSet}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
+          getItemLayout={getItemLayout}
+          onScrollToIndexFailed={handleScrollToIndexFailed}
+          onEndReached={handleEndReached}
+          onEndReachedThreshold={0.4}
+          initialNumToRender={IS_TEST ? 200 : 16}
+          maxToRenderPerBatch={IS_TEST ? 200 : 12}
+          windowSize={IS_TEST ? 21 : 7}
+          removeClippedSubviews={!IS_TEST}
+          keyboardShouldPersistTaps="always"
+          showsVerticalScrollIndicator={!IS_IOS}
+          contentContainerStyle={[
+            s.scrollContent,
+            { paddingBottom: contentPaddingBottom },
+            IS_IOS && listData.length > 0 ? s.scrollContentIndexed : null,
+          ]}
+          ListEmptyComponent={
+            catalogueStatus === "loading" || catalogueStatus === "fallback" ? null : (
+              <View style={s.empty}>
+                <Text style={s.emptyTitle}>NO MATCHES</Text>
+                <Text style={s.emptySub}>Try a different search</Text>
               </View>
-            );
-          })
-        )}
-        {hasMore && (
-          <Text style={s.loadingMore}>
-            Showing {Math.min(visibleCount, sorted.length)} of {sorted.length}
-          </Text>
-        )}
-      </ScrollView>
+            )
+          }
+          ListFooterComponent={
+            hasMore ? (
+              <Text style={s.loadingMore}>
+                Showing {Math.min(visibleCount, sorted.length)} of{" "}
+                {sorted.length}
+              </Text>
+            ) : null
+          }
+          testID="library-browse-scroll"
+        />
+
+        {IS_IOS && listData.length > 0 ? (
+          <AlphabetIndexBar
+            letters={INDEX_LETTERS}
+            onJump={jumpToLetter}
+            barStyle={[s.indexBar, indexBarPosition]}
+            letterStyle={s.indexLetter}
+            letterActiveStyle={s.indexLetterActive}
+            hudStyle={s.indexHud}
+            hudTextStyle={s.indexHudText}
+          />
+        ) : null}
+      </View>
 
       <ExerciseInfoSheet
         exerciseName={infoName}
@@ -584,12 +821,23 @@ function createStyles(colors: ColorScheme) {
       color: colors.muted,
       paddingHorizontal: 4,
     },
+    listWrap: {
+      flex: 1,
+      position: "relative",
+    },
     scroll: {
       flex: 1,
     },
     scrollContent: {
       paddingHorizontal: spacing.screenPadding,
-      gap: 8,
+    },
+    scrollContentIndexed: {
+      paddingRight: INDEX_BAR_WIDTH + 10,
+    },
+    letterWrap: {
+      height: LETTER_HEIGHT,
+      marginBottom: LIST_GAP,
+      justifyContent: "flex-end",
     },
     letter: {
       fontFamily: fonts.display,
@@ -598,7 +846,44 @@ function createStyles(colors: ColorScheme) {
       letterSpacing: 1,
       lineHeight: 30,
       paddingHorizontal: 2,
-      marginTop: 10,
+    },
+    indexBar: {
+      position: "absolute",
+      right: 6,
+      width: INDEX_BAR_WIDTH,
+      justifyContent: "space-between",
+      alignItems: "center",
+      zIndex: 20,
+      elevation: 20,
+    },
+    indexLetter: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 13,
+      lineHeight: 16,
+      color: colors.subtext,
+      textAlign: "center",
+      width: INDEX_BAR_WIDTH,
+    },
+    indexLetterActive: {
+      color: COPPER,
+    },
+    indexHud: {
+      position: "absolute",
+      alignSelf: "center",
+      top: "38%",
+      width: 72,
+      height: 72,
+      borderRadius: 16,
+      backgroundColor: "rgba(193,101,63,0.92)",
+      alignItems: "center",
+      justifyContent: "center",
+      zIndex: 30,
+    },
+    indexHudText: {
+      fontFamily: fonts.display,
+      fontSize: 48,
+      color: "#FFFFFF",
+      lineHeight: 52,
     },
     card: {
       flexDirection: "row",
@@ -608,7 +893,8 @@ function createStyles(colors: ColorScheme) {
       borderWidth: 1,
       borderColor: colors.border,
       paddingHorizontal: 14,
-      paddingVertical: 14,
+      height: CARD_HEIGHT,
+      marginBottom: LIST_GAP,
       gap: 10,
     },
     copy: {

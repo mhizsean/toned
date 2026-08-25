@@ -14,6 +14,9 @@ import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { syncRemoteCatalogue } from "../../utils/exerciseCatalogue";
 import { libraryItemNames, libraryItemsFromNames } from "../../types/library";
+import { listAllExercises } from "../../api/exercises";
+import type { ApiExercise } from "../../api/types/exercise";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
@@ -38,9 +41,52 @@ jest.mock("expo-router", () => {
 });
 
 jest.mock("../../api/exercises", () => ({
-  listAllExercises: jest.fn(async () => []),
+  listAllExercises: jest.fn(),
   listExercises: jest.fn(async () => ({ items: [], total: 0 })),
 }));
+
+const mockedListAllExercises = listAllExercises as jest.MockedFunction<
+  typeof listAllExercises
+>;
+
+function apiExercise(
+  id: string,
+  name: string,
+  bodyPart: string,
+): ApiExercise {
+  return {
+    id,
+    name,
+    category: bodyPart,
+    body_part: bodyPart,
+    equipment: "body weight",
+    target: null,
+    media_id: null,
+    muscle_group: null,
+    secondary_muscles: [],
+    instructions: null,
+    instruction_steps: null,
+    rep_label: "reps",
+    exercise_type: "strength",
+    tags: null,
+    muscles: [bodyPart],
+    steps: ["Do it"],
+    tips: [],
+    mistakes: [],
+    is_custom: false,
+    source: "exercises-dataset",
+    user_id: null,
+    extra: null,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  };
+}
+
+const REMOTE_LIBRARY = [
+  apiExercise("arnold-press", "Arnold Press", "shoulders"),
+  apiExercise("push-up", "Push-Up", "chest"),
+  apiExercise("hip-thrust", "Hip Thrust (Barbell)", "upper legs"),
+];
 
 jest.mock("../../constants/planning", () => {
   const actual = jest.requireActual("../../constants/planning") as {
@@ -77,7 +123,7 @@ function renderPlan() {
 async function openLibrary() {
   fireEvent.press(screen.getByText("LIBRARY"));
   await waitFor(() => {
-    expect(screen.getByTestId("library-catalogue-fallback")).toBeTruthy();
+    expect(screen.getByText("Arnold Press")).toBeTruthy();
   });
 }
 
@@ -93,8 +139,10 @@ function resetStore() {
 }
 
 describe("PlanScreen", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    await AsyncStorage.clear();
+    mockedListAllExercises.mockResolvedValue(REMOTE_LIBRARY);
     syncRemoteCatalogue([]);
     resetStore();
   });
@@ -348,6 +396,23 @@ describe("PlanScreen", () => {
     expect(screen.getByText("Push-Up")).toBeTruthy();
     expect(screen.getByTestId("library-info-Arnold Press")).toBeTruthy();
     expect(screen.getByTestId("library-bookmark-Arnold Press")).toBeTruthy();
+    expect(screen.getByTestId("library-index-bar")).toBeTruthy();
+    expect(screen.getByTestId("library-index-A")).toBeTruthy();
+    expect(screen.getByTestId("library-index-P")).toBeTruthy();
+    expect(screen.getByTestId("library-index-#")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("library-index-P"));
+  });
+
+  it("does not show the bundled catalogue when the backend is unavailable", async () => {
+    mockedListAllExercises.mockRejectedValue(new Error("network"));
+    renderPlan();
+    fireEvent.press(screen.getByText("LIBRARY"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("library-catalogue-fallback")).toBeTruthy();
+    });
+    expect(screen.queryByText("Arnold Press")).toBeNull();
+    expect(screen.queryByText("Push-Up")).toBeNull();
   });
 
   it("filters the catalogue with search", async () => {

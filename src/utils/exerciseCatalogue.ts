@@ -234,11 +234,14 @@ async function fetchAndSyncCatalogue(): Promise<boolean> {
     const mapped = items
       .filter((item) => !item.is_custom)
       .map(mapApiExercise);
+    if (mapped.length === 0) {
+      return remoteLoaded;
+    }
     syncRemoteCatalogue(mapped);
     void persistCatalogueCache(mapped);
     return remoteLoaded;
   } catch {
-    return false;
+    return remoteLoaded;
   }
 }
 
@@ -275,9 +278,7 @@ export function findExercise(name: string | null | undefined): ExerciseInfo | un
 }
 
 export function getMergedCatalogue(): ExerciseInfo[] {
-  const base = remoteLoaded
-    ? Array.from(remoteByName.values())
-    : enrichedCatalogue;
+  const base = remoteLoaded ? Array.from(remoteByName.values()) : [];
   return [...base, ...getCustomExercises()];
 }
 
@@ -290,10 +291,12 @@ export function isDuplicateExerciseName(name: string): boolean {
   if (!normalized) return true;
 
   const lower = normalized.toLowerCase();
-  const builtIn = remoteLoaded
-    ? remoteByName.values()
-    : enrichedCatalogue;
-  for (const ex of builtIn) {
+  if (remoteLoaded) {
+    for (const ex of remoteByName.values()) {
+      if (ex.name.toLowerCase() === lower) return true;
+    }
+  }
+  for (const ex of enrichedCatalogue) {
     if (ex.name.toLowerCase() === lower) return true;
   }
   for (const ex of customExerciseByName.values()) {
@@ -359,7 +362,9 @@ export function getCatalogueGrouped(
 ): Record<string, string[]> {
   let catalogue =
     options.includeCustom === false
-      ? enrichedCatalogue
+      ? remoteLoaded
+        ? Array.from(remoteByName.values())
+        : []
       : getMergedCatalogue();
   if (options.names) {
     const allowed = new Set(options.names.map(resolveExerciseName));

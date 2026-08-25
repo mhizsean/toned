@@ -128,6 +128,16 @@ describe("findExercise", () => {
     syncRemoteCatalogue([]);
   });
 
+  it("does not list bundled exercises before a remote sync", () => {
+    syncRemoteCatalogue([]);
+    expect(getMergedCatalogue().map((item) => item.name)).not.toContain(
+      "Push-Up",
+    );
+    expect(getMergedCatalogue().map((item) => item.name)).not.toContain(
+      "Arnold Press",
+    );
+  });
+
   it("fills empty remote tips from the bundled catalogue", () => {
     syncRemoteCatalogue([
       {
