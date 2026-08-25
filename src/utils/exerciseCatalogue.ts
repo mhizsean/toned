@@ -175,6 +175,19 @@ export function syncRemoteCatalogue(exercises: ExerciseInfo[]) {
   }
 }
 
+const catalogueListeners = new Set<() => void>();
+
+export function subscribeCatalogue(listener: () => void): () => void {
+  catalogueListeners.add(listener);
+  return () => {
+    catalogueListeners.delete(listener);
+  };
+}
+
+function notifyCatalogueListeners(): void {
+  for (const listener of catalogueListeners) listener();
+}
+
 const CATALOGUE_CACHE_KEY = "toned_exercise_catalogue_cache";
 const CATALOGUE_CACHE_TS_KEY = "toned_exercise_catalogue_ts";
 const FOCUS_MAPPING_CACHE_KEY = "toned_exercise_focus_mapping_cache";
@@ -247,7 +260,10 @@ async function persistCatalogueCache(exercises: ExerciseInfo[]): Promise<void> {
 }
 
 export async function ensureRemoteCatalogue(): Promise<boolean> {
-  if (remoteLoaded) return true;
+  if (remoteLoaded) {
+    refreshCatalogueInBackground();
+    return true;
+  }
   if (remoteLoadPromise) return remoteLoadPromise;
 
   remoteLoadPromise = (async () => {
@@ -281,6 +297,7 @@ async function fetchAndSyncCatalogue(): Promise<boolean> {
       return remoteLoaded;
     }
     syncRemoteCatalogue(mapped);
+    notifyCatalogueListeners();
     void persistCatalogueCache(mapped);
     return remoteLoaded;
   } catch {

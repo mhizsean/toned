@@ -434,6 +434,18 @@ describe("PlanScreen", () => {
     expect(screen.queryByText("Hip Thrust (Barbell)")).toBeNull();
   });
 
+  it("filters the catalogue by body part", async () => {
+    renderPlan();
+    await openLibrary();
+    fireEvent.press(screen.getByTestId("library-filter"));
+    fireEvent.press(screen.getByTestId("library-filter-body-chest"));
+
+    expect(screen.getByText("Push-Up")).toBeTruthy();
+    expect(screen.queryByText("Arnold Press")).toBeNull();
+    expect(screen.queryByText("Hip Thrust (Barbell)")).toBeNull();
+    expect(screen.getByLabelText("Filter by Chest")).toBeTruthy();
+  });
+
   it("bookmarks an exercise into the saved library list", async () => {
     renderPlan();
     await openLibrary();
