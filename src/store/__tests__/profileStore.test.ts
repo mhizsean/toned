@@ -25,11 +25,15 @@ describe("profileStore", () => {
   });
 
   it("signs in with email and derives a name", async () => {
-    await useProfileStore.getState().signIn({ email: "sean@example.com" });
+    await useProfileStore.getState().signIn({
+      email: "sean@example.com",
+      id: "user-1",
+    });
 
     const { profile, isSignedIn } = useProfileStore.getState();
     expect(isSignedIn).toBe(true);
     expect(profile?.email).toBe("sean@example.com");
+    expect(profile?.id).toBe("user-1");
     expect(profile?.name).toBe("Sean");
 
     const stored = await AsyncStorage.getItem(PROFILE_STORAGE_KEY);
@@ -50,6 +54,7 @@ describe("profileStore", () => {
     const { profile, isSignedIn } = useProfileStore.getState();
     expect(isSignedIn).toBe(true);
     expect(profile).toEqual({
+      id: null,
       name: "Sam",
       email: "you@example.com",
       age: "28",

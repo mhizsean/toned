@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { signIn, signUp, verifyOtp, logout, restoreSession, resetCloudData } from "../auth";
+import {
+  signIn,
+  signUp,
+  verifyOtp,
+  logout,
+  restoreSession,
+  resetCloudData,
+  hydrateSessionFromMe,
+} from "../auth";
 import {
   getAccessToken,
   clearAuthTokens,
@@ -141,5 +149,56 @@ describe("auth api", () => {
     expect(init?.method).toBe("POST");
     const headers = init?.headers as Record<string, string>;
     expect(headers.Authorization).toBe("Bearer access");
+  });
+
+  it("hydrates from /auth/me when the token is valid", async () => {
+    await setAuthTokens({
+      accessToken: "access",
+      refreshToken: "refresh",
+    });
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        user: {
+          id: "u1",
+          email: "a@b.com",
+          created_at: "2026-01-01T00:00:00Z",
+        },
+      }),
+    );
+
+    const result = await hydrateSessionFromMe();
+    expect(result).toEqual({
+      status: "ok",
+      user: {
+        id: "u1",
+        email: "a@b.com",
+        created_at: "2026-01-01T00:00:00Z",
+      },
+    });
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/auth/me");
+  });
+
+  it("clears tokens when /auth/me returns 401", async () => {
+    await setAuthTokens({
+      accessToken: "bad",
+      refreshToken: "refresh",
+    });
+    fetchMock.mockResolvedValue(jsonResponse({ detail: "Invalid or expired token" }, 401));
+
+    const result = await hydrateSessionFromMe();
+    expect(result).toEqual({ status: "unauthorized" });
+    expect(await getAccessToken()).toBeNull();
+  });
+
+  it("keeps tokens when /auth/me is unavailable", async () => {
+    await setAuthTokens({
+      accessToken: "access",
+      refreshToken: "refresh",
+    });
+    fetchMock.mockRejectedValue(new TypeError("Network request failed"));
+
+    const result = await hydrateSessionFromMe();
+    expect(result).toEqual({ status: "unavailable" });
+    expect(await getAccessToken()).toBe("access");
   });
 });

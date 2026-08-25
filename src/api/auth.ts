@@ -1,4 +1,5 @@
 import { apiRequest } from "./client";
+import { isApiError } from "./errors";
 import {
   clearAuthTokens,
   getRefreshToken,
@@ -16,6 +17,11 @@ import type {
   SignUpRequest,
   VerifyOtpRequest,
 } from "./types/auth";
+
+export type HydrateSessionResult =
+  | { status: "ok"; user: AuthMeResponse["user"] }
+  | { status: "unauthorized" }
+  | { status: "unavailable" };
 
 async function persistSession(session: AuthSessionResponse): Promise<AuthSessionResponse> {
   if (session.access_token) {
@@ -90,6 +96,25 @@ export async function restoreSession(): Promise<AuthSessionResponse | null> {
   } catch {
     await clearAuthTokens();
     return null;
+  }
+}
+
+/**
+ * Confirm the stored access token with GET /auth/me (upserts Neon user).
+ * - ok: backend accepted the session
+ * - unauthorized: tokens cleared; caller should sign out locally
+ * - unavailable: network/server issue; keep local session
+ */
+export async function hydrateSessionFromMe(): Promise<HydrateSessionResult> {
+  try {
+    const me = await getMe();
+    return { status: "ok", user: me.user };
+  } catch (err) {
+    if (isApiError(err) && err.status === 401) {
+      await clearAuthTokens();
+      return { status: "unauthorized" };
+    }
+    return { status: "unavailable" };
   }
 }
 

@@ -82,7 +82,7 @@ export const SESSION_TEMPLATES: SessionTemplate[] = [
     description: "Open the hips and fire up the posterior chain before squats.",
     focus: "Glutes & Legs",
     category: "pre-workout",
-    source: "saved",
+    source: "system",
     durationMin: 8,
     exercises: [
       { name: "Glute Bridge", sets: 2, reps: 12 },
@@ -125,7 +125,7 @@ export const SESSION_TEMPLATES: SessionTemplate[] = [
     description: "Short, sharp intervals when you want cardio done fast.",
     focus: "Cardio",
     category: "cardio",
-    source: "saved",
+    source: "system",
     durationMin: 10,
     exercises: [{ name: "Assault Bike", sets: 8, reps: 20 }],
   },

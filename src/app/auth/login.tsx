@@ -19,6 +19,7 @@ import { useProfileStore } from "../../store/profileStore";
 import { paramValue } from "../../utils/profile";
 import { signIn as apiSignIn } from "../../api/auth";
 import { getErrorMessage } from "../../api/errors";
+import { syncLocalProfileFromMe } from "../../utils/sessionHydration";
 
 export default function LoginScreen() {
   const { colors } = useTheme();
@@ -43,7 +44,14 @@ export default function LoginScreen() {
       try {
         const trimmed = email.trim();
         await apiSignIn({ email: trimmed, password });
-        await signInLocal({ email: trimmed });
+        const hydrated = await syncLocalProfileFromMe(trimmed);
+        if (hydrated.status === "unauthorized") {
+          setError("Session could not be verified. Please try again.");
+          return;
+        }
+        if (hydrated.status === "unavailable") {
+          await signInLocal({ email: trimmed });
+        }
         router.replace("/");
       } catch (err) {
         setError(getErrorMessage(err, "Could not sign in"));

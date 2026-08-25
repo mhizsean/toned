@@ -59,13 +59,14 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
     }
   },
 
-  signIn: async ({ email, name }) => {
+  signIn: async ({ email, name, id }) => {
     const trimmedEmail = email.trim();
     const existing = get().profile;
     const next: UserProfile = {
       ...EMPTY_PROFILE,
       ...(existing?.email === trimmedEmail ? existing : {}),
       email: trimmedEmail,
+      id: id ?? (existing?.email === trimmedEmail ? existing.id : null),
       name: name?.trim() || existing?.name || displayNameFromEmail(trimmedEmail),
     };
     set({ profile: next, isSignedIn: true, loaded: true });
@@ -73,8 +74,10 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
   },
 
   completeOnboarding: async (input) => {
+    const existing = get().profile;
     const next: UserProfile = {
       ...EMPTY_PROFILE,
+      id: existing?.id ?? null,
       email: input.email.trim(),
       name: input.name.trim(),
       age: input.age?.trim() ?? "",

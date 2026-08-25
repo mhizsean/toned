@@ -16,6 +16,7 @@ import { paramValue } from "../../utils/profile";
 import { resendOtp, verifyOtp } from "../../api/auth";
 import { getErrorMessage } from "../../api/errors";
 import { useProfileStore } from "../../store/profileStore";
+import { syncLocalProfileFromMe } from "../../utils/sessionHydration";
 
 export default function VerifyScreen() {
   const { colors } = useTheme();
@@ -55,7 +56,14 @@ export default function VerifyScreen() {
       setError(undefined);
       try {
         await verifyOtp({ email, token: code, type: "signup" });
-        await signInLocal({ email });
+        const hydrated = await syncLocalProfileFromMe(email);
+        if (hydrated.status === "unauthorized") {
+          setError("Session could not be verified. Please try again.");
+          return;
+        }
+        if (hydrated.status === "unavailable") {
+          await signInLocal({ email });
+        }
         router.push({
           pathname: AUTH_ROUTES.getToKnowYou,
           params: { email },

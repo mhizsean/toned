@@ -11,6 +11,7 @@ export type HeightUnit = "cm" | "ft";
 export type WeightUnit = "kg" | "lbs";
 
 export type UserProfile = {
+  id: string | null;
   name: string;
   email: string;
   age: string;
@@ -31,6 +32,7 @@ export type UserProfile = {
 };
 
 export const EMPTY_PROFILE: UserProfile = {
+  id: null,
   name: "",
   email: "",
   age: "",
@@ -53,6 +55,7 @@ export const EMPTY_PROFILE: UserProfile = {
 export type SignInInput = {
   email: string;
   name?: string;
+  id?: string | null;
 };
 
 export type CompleteOnboardingInput = {

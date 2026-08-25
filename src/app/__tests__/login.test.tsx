@@ -10,11 +10,18 @@ import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ApiError } from "../../api/errors";
 import type { signIn } from "../../api/auth";
+import { syncLocalProfileFromMe } from "../../utils/sessionHydration";
 
 const mockSignIn = jest.fn<typeof signIn>();
+const mockSyncLocalProfileFromMe = jest.fn<typeof syncLocalProfileFromMe>();
 
 jest.mock("../../api/auth", () => ({
   signIn: (...args: Parameters<typeof signIn>) => mockSignIn(...args),
+}));
+
+jest.mock("../../utils/sessionHydration", () => ({
+  syncLocalProfileFromMe: (...args: Parameters<typeof syncLocalProfileFromMe>) =>
+    mockSyncLocalProfileFromMe(...args),
 }));
 
 jest.mock("@expo/vector-icons", () => {
@@ -75,6 +82,18 @@ describe("LoginScreen", () => {
       user: { id: "u1", email: "sean@example.com" },
       message: null,
     });
+    mockSyncLocalProfileFromMe.mockImplementation(async (email) => {
+      const nextEmail = email ?? "sean@example.com";
+      await useProfileStore.getState().signIn({ email: nextEmail, id: "u1" });
+      return {
+        status: "ok" as const,
+        user: {
+          id: "u1",
+          email: nextEmail,
+          created_at: "2026-01-01T00:00:00Z",
+        },
+      };
+    });
     await AsyncStorage.clear();
     useProfileStore.setState({
       profile: null,
@@ -110,10 +129,12 @@ describe("LoginScreen", () => {
         email: "sean@example.com",
         password: "secret12",
       });
+      expect(mockSyncLocalProfileFromMe).toHaveBeenCalledWith("sean@example.com");
       expect(router.replace).toHaveBeenCalledWith("/");
     });
     expect(useProfileStore.getState().isSignedIn).toBe(true);
     expect(useProfileStore.getState().profile?.email).toBe("sean@example.com");
+    expect(useProfileStore.getState().profile?.id).toBe("u1");
     expect(useProfileStore.getState().profile?.name).toBe("Sean");
   });
 

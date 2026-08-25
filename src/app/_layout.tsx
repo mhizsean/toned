@@ -19,6 +19,7 @@ import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { useProfileStore } from "../store/profileStore";
 import { restoreSession } from "../api/auth";
 import { getRefreshToken } from "../api/tokenStorage";
+import { syncLocalProfileFromMe } from "../utils/sessionHydration";
 import { ensureRemoteCatalogue } from "../utils/exerciseCatalogue";
 import { Ionicons } from "@expo/vector-icons";
 import { ThemeProvider, useTheme } from "../context/ThemeContext";
@@ -97,11 +98,25 @@ function AppLayout() {
           const refreshToken = await getRefreshToken();
           if (!refreshToken) return;
           const session = await restoreSession();
-          if (session?.user?.email) {
-            await signInLocal({ email: session.user.email });
-            void pullCloudLibraryAndCustoms();
-          } else {
+          if (!session) {
             await signOutLocal();
+            return;
+          }
+
+          const hydrated = await syncLocalProfileFromMe(
+            session.user?.email ?? undefined,
+          );
+          if (hydrated.status === "unauthorized") {
+            return;
+          }
+          if (hydrated.status === "unavailable" && session.user?.email) {
+            await signInLocal({
+              email: session.user.email,
+              id: session.user.id,
+            });
+          }
+          if (useProfileStore.getState().isSignedIn) {
+            void pullCloudLibraryAndCustoms();
           }
         })(),
         shouldShowWelcome(),

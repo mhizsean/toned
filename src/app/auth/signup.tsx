@@ -13,6 +13,7 @@ import { canSubmitSignUp } from "../../utils/authForm";
 import { signUp as apiSignUp } from "../../api/auth";
 import { getErrorMessage } from "../../api/errors";
 import { useProfileStore } from "../../store/profileStore";
+import { syncLocalProfileFromMe } from "../../utils/sessionHydration";
 
 export default function SignUpScreen() {
   const { colors } = useTheme();
@@ -43,7 +44,14 @@ export default function SignUpScreen() {
       try {
         const session = await apiSignUp({ email: trimmed, password });
         if (session.access_token) {
-          await signInLocal({ email: trimmed });
+          const hydrated = await syncLocalProfileFromMe(trimmed);
+          if (hydrated.status === "unauthorized") {
+            setError("Session could not be verified. Please try again.");
+            return;
+          }
+          if (hydrated.status === "unavailable") {
+            await signInLocal({ email: trimmed });
+          }
           router.push({
             pathname: AUTH_ROUTES.getToKnowYou,
             params: { email: trimmed },

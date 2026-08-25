@@ -22,13 +22,20 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useProfileStore } from "../../store/profileStore";
 import { ApiError } from "../../api/errors";
 import type { verifyOtp, resendOtp } from "../../api/auth";
+import { syncLocalProfileFromMe } from "../../utils/sessionHydration";
 
 const mockVerifyOtp = jest.fn<typeof verifyOtp>();
 const mockResendOtp = jest.fn<typeof resendOtp>();
+const mockSyncLocalProfileFromMe = jest.fn<typeof syncLocalProfileFromMe>();
 
 jest.mock("../../api/auth", () => ({
   verifyOtp: (...args: Parameters<typeof verifyOtp>) => mockVerifyOtp(...args),
   resendOtp: (...args: Parameters<typeof resendOtp>) => mockResendOtp(...args),
+}));
+
+jest.mock("../../utils/sessionHydration", () => ({
+  syncLocalProfileFromMe: (...args: Parameters<typeof syncLocalProfileFromMe>) =>
+    mockSyncLocalProfileFromMe(...args),
 }));
 
 jest.mock("@expo/vector-icons", () => {
@@ -82,6 +89,18 @@ describe("VerifyScreen", () => {
       message: null,
     });
     mockResendOtp.mockResolvedValue({ message: "sent" });
+    mockSyncLocalProfileFromMe.mockImplementation(async (email) => {
+      const nextEmail = email ?? "you@example.com";
+      await useProfileStore.getState().signIn({ email: nextEmail, id: "u1" });
+      return {
+        status: "ok" as const,
+        user: {
+          id: "u1",
+          email: nextEmail,
+          created_at: "2026-01-01T00:00:00Z",
+        },
+      };
+    });
     useProfileStore.setState({
       profile: null,
       loaded: true,
@@ -148,6 +167,7 @@ describe("VerifyScreen", () => {
         token: "654321",
         type: "signup",
       });
+      expect(mockSyncLocalProfileFromMe).toHaveBeenCalledWith("you@example.com");
       expect(router.push).toHaveBeenCalledWith({
         pathname: AUTH_ROUTES.getToKnowYou,
         params: { email: "you@example.com" },

@@ -1,5 +1,6 @@
 import { getApiBaseUrl } from "./config";
 import { ApiError, parseApiErrorDetail } from "./errors";
+import { refreshAccessToken } from "./sessionRefresh";
 import { getAccessToken } from "./tokenStorage";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -11,6 +12,7 @@ export type ApiRequestOptions = {
   accessToken?: string | null;
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  _retried?: boolean;
 };
 
 async function parseJsonSafe(response: Response): Promise<unknown> {
@@ -34,6 +36,7 @@ export async function apiRequest<T>(
     accessToken,
     headers = {},
     signal,
+    _retried = false,
   } = options;
 
   const url = `${getApiBaseUrl()}${path.startsWith("/") ? path : `/${path}`}`;
@@ -63,6 +66,22 @@ export async function apiRequest<T>(
   });
 
   const payload = await parseJsonSafe(response);
+
+  if (
+    response.status === 401 &&
+    auth &&
+    !_retried &&
+    accessToken === undefined
+  ) {
+    const nextAccess = await refreshAccessToken();
+    if (nextAccess) {
+      return apiRequest<T>(path, {
+        ...options,
+        accessToken: nextAccess,
+        _retried: true,
+      });
+    }
+  }
 
   if (!response.ok) {
     throw new ApiError(

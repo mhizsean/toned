@@ -81,4 +81,45 @@ describe("apiRequest", () => {
       detail: "Invalid credentials",
     } satisfies Partial<ApiError>);
   });
+
+  it("refreshes and retries once on 401", async () => {
+    await setAuthTokens({
+      accessToken: "expired",
+      refreshToken: "refresh-me",
+    });
+
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Invalid or expired token" }), {
+          status: 401,
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            access_token: "fresh",
+            refresh_token: "refresh-2",
+            user: { id: "u1" },
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: "ok" }), { status: 200 }),
+      );
+
+    const result = await apiRequest<{ message: string }>("/auth/reset-data", {
+      method: "POST",
+    });
+
+    expect(result).toEqual({ message: "ok" });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    const refreshCall = fetchMock.mock.calls[1];
+    expect(String(refreshCall[0])).toContain("/auth/refresh");
+
+    const retryInit = fetchMock.mock.calls[2][1];
+    const headers = retryInit?.headers as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer fresh");
+  });
 });

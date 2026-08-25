@@ -168,9 +168,13 @@ export default function SettingsScreen() {
             }
             await Promise.all([resetAllData(), resetAllTemplates()]);
           } catch (err) {
+            const message = getErrorMessage(err, "Please try again.");
             Alert.alert(
               "Couldn’t reset data",
-              getErrorMessage(err, "Please try again."),
+              message.toLowerCase().includes("token") ||
+                message.toLowerCase().includes("authenticated")
+                ? "Your session expired. Log out and log back in, then try again."
+                : message,
             );
           } finally {
             setResetting(false);

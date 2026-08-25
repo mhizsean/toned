@@ -9,11 +9,18 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useProfileStore } from "../../store/profileStore";
 import { ApiError } from "../../api/errors";
 import type { signUp } from "../../api/auth";
+import { syncLocalProfileFromMe } from "../../utils/sessionHydration";
 
 const mockSignUp = jest.fn<typeof signUp>();
+const mockSyncLocalProfileFromMe = jest.fn<typeof syncLocalProfileFromMe>();
 
 jest.mock("../../api/auth", () => ({
   signUp: (...args: Parameters<typeof signUp>) => mockSignUp(...args),
+}));
+
+jest.mock("../../utils/sessionHydration", () => ({
+  syncLocalProfileFromMe: (...args: Parameters<typeof syncLocalProfileFromMe>) =>
+    mockSyncLocalProfileFromMe(...args),
 }));
 
 jest.mock("@expo/vector-icons", () => {
@@ -75,6 +82,18 @@ describe("SignUpScreen", () => {
       token_type: null,
       user: { id: "u1", email: "you@example.com" },
       message: "Check your email",
+    });
+    mockSyncLocalProfileFromMe.mockImplementation(async (email) => {
+      const nextEmail = email ?? "you@example.com";
+      await useProfileStore.getState().signIn({ email: nextEmail, id: "u1" });
+      return {
+        status: "ok" as const,
+        user: {
+          id: "u1",
+          email: nextEmail,
+          created_at: "2026-01-01T00:00:00Z",
+        },
+      };
     });
     useProfileStore.setState({
       profile: null,
@@ -170,6 +189,7 @@ describe("SignUpScreen", () => {
         params: { email: "you@example.com" },
       });
     });
+    expect(mockSyncLocalProfileFromMe).toHaveBeenCalledWith("you@example.com");
     expect(useProfileStore.getState().isSignedIn).toBe(true);
   });
 
