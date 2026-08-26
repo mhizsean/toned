@@ -31,6 +31,7 @@ jest.mock("expo-router", () => {
 jest.mock("../../utils/alerts", () => ({
   confirmDestructive: jest.fn(),
   confirmDeleteCustomExercise: jest.fn(),
+  promptSignIn: jest.fn(() => true),
 }));
 
 jest.mock("../../components/ExercisePicker", () => {

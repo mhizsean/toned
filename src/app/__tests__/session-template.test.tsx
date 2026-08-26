@@ -8,9 +8,11 @@ import {
 } from "@jest/globals";
 import React from "react";
 import { render, screen, fireEvent, act } from "@testing-library/react-native";
+import { Alert } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import SessionTemplateScreen from "../session-template";
 import { useWorkoutStore } from "../../store/workoutStore";
+import { useProfileStore } from "../../store/profileStore";
 import { libraryItemsFromNames } from "../../types/library";
 import { useSessionTemplateStore } from "../../store/sessionTemplateStore";
 import { ThemeProvider } from "../../context/ThemeContext";
@@ -79,6 +81,7 @@ describe("SessionTemplateScreen", () => {
       removedIds: [],
       loaded: true,
     });
+    useProfileStore.setState({ isSignedIn: false, profile: null });
   });
 
   afterEach(() => {
@@ -151,6 +154,7 @@ describe("SessionTemplateScreen", () => {
   });
 
   it("opens the edit screen", () => {
+    useProfileStore.setState({ isSignedIn: true });
     renderDetail();
     fireEvent.press(screen.getByTestId("session-template-edit"));
 
@@ -158,6 +162,27 @@ describe("SessionTemplateScreen", () => {
       pathname: "/edit-session-template",
       params: { id: "glutes-legs-full-warmup" },
     });
+  });
+
+  it("prompts to sign in before editing when logged out", () => {
+    const alertSpy = jest.spyOn(Alert, "alert");
+    renderDetail();
+    fireEvent.press(screen.getByTestId("session-template-edit"));
+
+    expect(alertSpy).toHaveBeenCalledWith(
+      "Sign in to edit",
+      "Sign in to edit and save this template.",
+      expect.any(Array),
+    );
+    expect(router.push).not.toHaveBeenCalled();
+
+    const buttons = alertSpy.mock.calls[0][2] as Array<{
+      text: string;
+      onPress?: () => void;
+    }>;
+    buttons.find((button) => button.text === "Sign in")?.onPress?.();
+    expect(router.push).toHaveBeenCalledWith("/auth/login");
+    alertSpy.mockRestore();
   });
 
   it("shows saved template overrides on the detail screen", () => {
@@ -192,6 +217,7 @@ describe("SessionTemplateScreen", () => {
   });
 
   it("bookmarks a system template into saved", async () => {
+    useProfileStore.setState({ isSignedIn: true });
     renderDetail();
 
     fireEvent.press(screen.getByTestId("session-template-bookmark"));
@@ -204,8 +230,38 @@ describe("SessionTemplateScreen", () => {
     expect(screen.getByText("YOUR SAVED")).toBeTruthy();
   });
 
+  it("prompts to sign in before saving a template when logged out", () => {
+    const alertSpy = jest.spyOn(Alert, "alert");
+    renderDetail();
+    fireEvent.press(screen.getByTestId("session-template-bookmark"));
+
+    expect(alertSpy).toHaveBeenCalledWith(
+      "Sign in to save",
+      "Sign in to save this template.",
+      expect.any(Array),
+    );
+    expect(
+      useSessionTemplateStore.getState().getTemplate("glutes-legs-full-warmup")
+        ?.source,
+    ).not.toBe("saved");
+
+    const buttons = alertSpy.mock.calls[0][2] as Array<{
+      text: string;
+      onPress?: () => void;
+    }>;
+    buttons.find((button) => button.text === "Sign in")?.onPress?.();
+    expect(router.push).toHaveBeenCalledWith("/auth/login");
+    alertSpy.mockRestore();
+  });
+
   it("opens the remove confirmation modal for saved templates", () => {
+    const base = getSessionTemplateById("leg-day-prep")!;
     mockUseLocalSearchParams.mockReturnValue({ id: "leg-day-prep" });
+    useSessionTemplateStore.setState({
+      overrides: {
+        "leg-day-prep": { ...base, source: "saved" },
+      },
+    });
     renderDetail();
 
     fireEvent.press(screen.getByTestId("session-template-remove"));
@@ -220,7 +276,13 @@ describe("SessionTemplateScreen", () => {
   });
 
   it("cancels remove without deleting the template", () => {
+    const base = getSessionTemplateById("leg-day-prep")!;
     mockUseLocalSearchParams.mockReturnValue({ id: "leg-day-prep" });
+    useSessionTemplateStore.setState({
+      overrides: {
+        "leg-day-prep": { ...base, source: "saved" },
+      },
+    });
     renderDetail();
 
     fireEvent.press(screen.getByTestId("session-template-remove"));
@@ -232,7 +294,14 @@ describe("SessionTemplateScreen", () => {
   });
 
   it("removes a saved template and navigates back on confirm", async () => {
-    mockUseLocalSearchParams.mockReturnValue({ id: "leg-day-prep" });
+    const base = getSessionTemplateById("leg-day-prep")!;
+    const customId = "user-leg-day";
+    mockUseLocalSearchParams.mockReturnValue({ id: customId });
+    useSessionTemplateStore.setState({
+      overrides: {
+        [customId]: { ...base, id: customId, source: "saved" },
+      },
+    });
     renderDetail();
 
     fireEvent.press(screen.getByTestId("session-template-remove"));
@@ -240,10 +309,10 @@ describe("SessionTemplateScreen", () => {
     await flushPromises();
 
     expect(useSessionTemplateStore.getState().removedIds).toContain(
-      "leg-day-prep",
+      customId,
     );
     expect(
-      useSessionTemplateStore.getState().getTemplate("leg-day-prep"),
+      useSessionTemplateStore.getState().getTemplate(customId),
     ).toBeUndefined();
     expect(router.back).toHaveBeenCalled();
   });

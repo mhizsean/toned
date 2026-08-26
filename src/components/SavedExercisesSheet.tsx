@@ -11,7 +11,7 @@ import { ColorScheme, fonts, radius } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { useWorkoutStore } from "../store/workoutStore";
 import { findExercise } from "../utils/exerciseCatalogue";
-import { confirmDeleteCustomExercise } from "../utils/alerts";
+import { confirmDeleteCustomExercise, promptSignIn, SIGN_IN_TO_SAVE_EXERCISE } from "../utils/alerts";
 import { pluralize } from "../utils/text";
 import BottomSheet from "./BottomSheet";
 import CustomExerciseSheet from "./CustomExerciseSheet";
@@ -54,12 +54,14 @@ export default function SavedExercisesSheet({ visible, onClose }: Props) {
   };
 
   const openAddCustom = () => {
+    if (!promptSignIn(SIGN_IN_TO_SAVE_EXERCISE)) return;
     setInfoName(null);
     setEditName(null);
     setShowCustomSheet(true);
   };
 
   const openEditCustom = (name: string) => {
+    if (!promptSignIn(SIGN_IN_TO_SAVE_EXERCISE)) return;
     setInfoName(null);
     setEditName(name);
     setShowCustomSheet(true);

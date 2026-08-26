@@ -20,6 +20,7 @@ import BottomSheet from "./BottomSheet";
 import PrimaryButton from "./PrimaryButton";
 import { useWorkoutStore } from "../store/workoutStore";
 import { isDuplicateExerciseName, normalizeCustomExerciseName } from "../utils/exerciseCatalogue";
+import { promptSignIn, SIGN_IN_TO_SAVE_EXERCISE } from "../utils/alerts";
 
 type Props = {
   visible: boolean;
@@ -116,6 +117,7 @@ export default function CustomExerciseSheet({
       return;
     }
 
+    if (!promptSignIn(SIGN_IN_TO_SAVE_EXERCISE)) return;
     setIsSaving(true);
     try {
       const payload = {
@@ -289,6 +291,17 @@ function createStyles(colors: ColorScheme) {
       letterSpacing: 2,
       marginBottom: 8,
       marginTop: 4,
+    },
+    input: {
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 8,
+      padding: 12,
+      fontFamily: fonts.body,
+      fontSize: 14,
+      color: colors.text,
+      marginBottom: 12,
     },
     notesInput: {
       minHeight: 88,

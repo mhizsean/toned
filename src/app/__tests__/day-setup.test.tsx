@@ -41,6 +41,7 @@ jest.mock("@expo/vector-icons", () => {
 jest.mock("../../utils/alerts", () => ({
   confirmDestructive: jest.fn(),
   confirmDeleteCustomExercise: jest.fn(),
+  promptSignIn: jest.fn(() => true),
 }));
 
 jest.mock("../../components/ExerciseInfoButton", () => {

@@ -11,6 +11,7 @@ import { Alert } from "react-native";
 import { router } from "expo-router";
 import PlanScreen from "../plan";
 import { useWorkoutStore } from "../../store/workoutStore";
+import { useProfileStore } from "../../store/profileStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { syncRemoteCatalogue, syncCustomExercises } from "../../utils/exerciseCatalogue";
@@ -139,6 +140,11 @@ function resetStore() {
     customExercises: [],
     weeklySchedule: {},
   });
+  useProfileStore.setState({ isSignedIn: false, profile: null });
+}
+
+function signIn() {
+  useProfileStore.setState({ isSignedIn: true });
 }
 
 describe("PlanScreen", () => {
@@ -462,7 +468,32 @@ describe("PlanScreen", () => {
     expect(screen.getByLabelText("Filter by Dumbbell")).toBeTruthy();
   });
 
+  it("prompts to sign in before bookmarking when logged out", async () => {
+    const alertSpy = jest.spyOn(Alert, "alert");
+    renderPlan();
+    await openLibrary();
+    fireEvent.press(screen.getByTestId("library-bookmark-Push-Up"));
+
+    expect(alertSpy).toHaveBeenCalledWith(
+      "Sign in to save",
+      "Sign in to save exercises to your library.",
+      expect.any(Array),
+    );
+    expect(
+      libraryItemNames(useWorkoutStore.getState().libraryExercises),
+    ).not.toContain("Push-Up");
+
+    const buttons = alertSpy.mock.calls[0][2] as Array<{
+      text: string;
+      onPress?: () => void;
+    }>;
+    buttons.find((button) => button.text === "Sign in")?.onPress?.();
+    expect(router.push).toHaveBeenCalledWith("/auth/login");
+    alertSpy.mockRestore();
+  });
+
   it("bookmarks an exercise into the saved library list", async () => {
+    signIn();
     renderPlan();
     await openLibrary();
     fireEvent.press(screen.getByTestId("library-bookmark-Push-Up"));
@@ -509,6 +540,7 @@ describe("PlanScreen", () => {
   });
 
   it("opens add custom exercise from the saved sheet", async () => {
+    signIn();
     renderPlan();
     await openLibrary();
     fireEvent.press(screen.getByTestId("library-saved-pill"));
@@ -583,6 +615,7 @@ describe("PlanScreen", () => {
   });
 
   it("opens edit custom from the saved sheet", async () => {
+    signIn();
     const custom = {
       id: null,
       name: "Nordic Curl",

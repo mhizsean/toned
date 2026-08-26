@@ -23,6 +23,7 @@ import {
   getSessionTemplateById,
 } from "../data/sessionTemplates";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
+import { promptSignIn, SIGN_IN_TO_EDIT_TEMPLATE, SIGN_IN_TO_SAVE_TEMPLATE } from "../utils/alerts";
 
 export default function SessionTemplateScreen() {
   const { colors } = useTheme();
@@ -77,6 +78,7 @@ export default function SessionTemplateScreen() {
       setShowRemoveModal(true);
       return;
     }
+    if (!promptSignIn(SIGN_IN_TO_SAVE_TEMPLATE)) return;
     await saveTemplate(template);
   };
 
@@ -169,12 +171,13 @@ export default function SessionTemplateScreen() {
         <View style={s.secondaryRow}>
           <TouchableOpacity
             style={s.secondaryBtn}
-            onPress={() =>
+            onPress={() => {
+              if (!promptSignIn(SIGN_IN_TO_EDIT_TEMPLATE)) return;
               router.push({
                 pathname: "/edit-session-template",
                 params: { id: template.id },
-              })
-            }
+              });
+            }}
             testID="session-template-edit"
           >
             <Text style={s.secondaryBtnText}>Edit</Text>

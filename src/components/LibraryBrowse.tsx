@@ -29,7 +29,7 @@ import {
 } from "../utils/exerciseCatalogue";
 import type { ExerciseInfo } from "../data/exerciseCatalogue";
 import { formatExerciseDisplayName } from "../utils/formatExerciseDisplayName";
-import { confirmDeleteCustomExercise } from "../utils/alerts";
+import { confirmDeleteCustomExercise, promptSignIn, SIGN_IN_TO_SAVE_EXERCISE } from "../utils/alerts";
 import {
   EXERCISE_CATEGORIES,
   ExerciseCategory,
@@ -480,6 +480,7 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
         }
         void removeFromLibrary(name);
       } else {
+        if (!promptSignIn(SIGN_IN_TO_SAVE_EXERCISE)) return;
         void addToLibrary(name);
       }
     },
@@ -726,6 +727,7 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
         exerciseName={infoName}
         onClose={() => setInfoName(null)}
         onEditCustom={(name) => {
+          if (!promptSignIn(SIGN_IN_TO_SAVE_EXERCISE)) return;
           setInfoName(null);
           setEditName(name);
         }}

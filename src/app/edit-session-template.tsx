@@ -19,7 +19,7 @@ import { useWorkoutStore } from "../store/workoutStore";
 import { libraryItemNames } from "../types/library";
 import TemplateExercisePicker from "../components/TemplateExercisePicker";
 import PrimaryButton from "../components/PrimaryButton";
-import { confirmDestructive } from "../utils/alerts";
+import { confirmDestructive, promptSignIn, SIGN_IN_TO_EDIT_TEMPLATE } from "../utils/alerts";
 import {
   SessionTemplateExercise,
   formatSessionTemplateSetReps,
@@ -145,6 +145,7 @@ export default function EditSessionTemplateScreen() {
   };
 
   const handleSave = async () => {
+    if (!promptSignIn(SIGN_IN_TO_EDIT_TEMPLATE)) return;
     if (!title.trim()) {
       Alert.alert("Name required", "Give this template a name.");
       return;

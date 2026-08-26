@@ -11,6 +11,7 @@ import { render, screen, fireEvent, act } from "@testing-library/react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import EditSessionTemplateScreen from "../edit-session-template";
 import { useWorkoutStore } from "../../store/workoutStore";
+import { useProfileStore } from "../../store/profileStore";
 import { libraryItemsFromNames } from "../../types/library";
 import { useSessionTemplateStore } from "../../store/sessionTemplateStore";
 import { ThemeProvider } from "../../context/ThemeContext";
@@ -98,6 +99,7 @@ describe("EditSessionTemplateScreen", () => {
       removedIds: [],
       loaded: true,
     });
+    useProfileStore.setState({ isSignedIn: true });
   });
 
   afterEach(() => {
