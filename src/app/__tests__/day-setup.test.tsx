@@ -188,6 +188,7 @@ describe("DaySetupScreen", () => {
     expect(screen.queryByTestId("day-setup-edit")).toBeNull();
     expect(screen.queryByTestId("day-setup-save")).toBeNull();
     expect(screen.queryByTestId("day-setup-add-exercise")).toBeNull();
+    expect(screen.queryByTestId("day-setup-from-template")).toBeNull();
   });
 
   it("renders an existing day in view mode with edit", () => {
@@ -224,6 +225,7 @@ describe("DaySetupScreen", () => {
 
     expect(screen.getByTestId("day-setup-save")).toBeTruthy();
     expect(screen.getByTestId("day-setup-add-exercise")).toBeDisabled();
+    expect(screen.getByTestId("day-setup-from-template")).toBeDisabled();
   });
 
   it("enters edit mode from set up this day with save disabled until changes", () => {
@@ -338,6 +340,7 @@ describe("DaySetupScreen", () => {
     expect(screen.getByText("REST DAY")).toBeTruthy();
     expect(screen.queryByText("FOCUS · SELECT ONE OR MORE")).toBeNull();
     expect(screen.queryByTestId("day-setup-add-exercise")).toBeNull();
+    expect(screen.queryByTestId("day-setup-from-template")).toBeNull();
   });
 
   it("navigates back to plan when there are no unsaved changes", () => {
@@ -379,11 +382,13 @@ describe("DaySetupScreen", () => {
 
     expect(screen.getByText("Select a focus to add exercises")).toBeTruthy();
     expect(screen.getByTestId("day-setup-add-exercise")).toBeDisabled();
+    expect(screen.getByTestId("day-setup-from-template")).toBeDisabled();
 
     await selectFocus("💪 Upper Body");
 
     expect(screen.getByText("No exercises added yet")).toBeTruthy();
     expect(screen.getByTestId("day-setup-add-exercise")).not.toBeDisabled();
+    expect(screen.getByTestId("day-setup-from-template")).not.toBeDisabled();
   });
 
   it("keeps focus options scrollable inside the dropdown", async () => {
@@ -465,5 +470,36 @@ describe("DaySetupScreen", () => {
     fireEvent.press(screen.getByTestId("day-setup-add-exercise"));
 
     expect(screen.getByText(/Using library pool/)).toBeTruthy();
+  });
+
+  it("copies template exercise names onto the day and skips duplicates", async () => {
+    useWorkoutStore.setState({
+      weeklySchedule: {
+        Wed: {
+          type: "gym",
+          focuses: ["Upper Body"],
+          exercises: [{ name: "Arm Circles" }],
+        },
+      },
+    });
+
+    renderDaySetup();
+    fireEvent.press(screen.getByTestId("day-setup-edit"));
+    fireEvent.press(screen.getByTestId("day-setup-from-template"));
+
+    expect(screen.getByTestId("day-setup-template-sheet")).toBeTruthy();
+    expect(screen.getByText("MATCHES YOUR FOCUS")).toBeTruthy();
+    expect(screen.getByText("OTHER TEMPLATES")).toBeTruthy();
+    expect(
+      screen.getByTestId("day-setup-template-upper-body-mobility"),
+    ).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("day-setup-template-upper-body-mobility"));
+
+    expect(screen.queryByTestId("day-setup-template-sheet")).toBeNull();
+    expect(screen.getAllByText("Arm Circles")).toHaveLength(1);
+    expect(screen.getByText("Cat-Cow")).toBeTruthy();
+    expect(screen.getByText("Thread the Needle")).toBeTruthy();
+    expect(screen.getByText("Shoulder Opener")).toBeTruthy();
   });
 });

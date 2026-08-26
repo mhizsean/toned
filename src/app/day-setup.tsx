@@ -31,6 +31,7 @@ import ExerciseInfoButton from "../components/ExerciseInfoButton";
 import RemoveButton from "../components/RemoveButton";
 import ExerciseInfoSheet from "../components/ExerciseInfoSheet";
 import TemplateExercisePicker from "../components/TemplateExercisePicker";
+import DaySetupTemplateSheet from "../components/DaySetupTemplateSheet";
 import PrimaryButton from "../components/PrimaryButton";
 import { useExerciseInfoSheet } from "../hooks/useExerciseInfoSheet";
 import { confirmDestructive } from "../utils/alerts";
@@ -38,6 +39,8 @@ import {
   filterPlannedExercisesByFocuses,
   getLibraryExercisesForFocuses,
 } from "../utils/exerciseCatalogue";
+import { exerciseNamesFromTemplate } from "../utils/daySetupTemplates";
+import type { SessionTemplate } from "../data/sessionTemplates";
 
 const DAY_TYPES: { emoji: string; label: string; value: DayType }[] = [
   { emoji: "🏋️", label: "Gym", value: "gym" },
@@ -79,6 +82,7 @@ export default function DaySetupScreen() {
     existing?.exercises || [],
   );
   const [showExPicker, setShowExPicker] = useState(false);
+  const [showTemplatePicker, setShowTemplatePicker] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const [originalType, setOriginalType] = useState<DayType>(
@@ -117,6 +121,7 @@ export default function DaySetupScreen() {
     setShowFocusPicker(false);
     setFocusDropdownLayout(null);
     setShowExPicker(false);
+    setShowTemplatePicker(false);
   }, [day]);
 
   useFocusEffect(
@@ -145,7 +150,10 @@ export default function DaySetupScreen() {
   const applyFocusChange = (nextFocuses: ExerciseCategory[]) => {
     setFocuses(nextFocuses);
     setExercises((prev) => filterPlannedExercisesByFocuses(prev, nextFocuses));
-    if (nextFocuses.length === 0) setShowExPicker(false);
+    if (nextFocuses.length === 0) {
+      setShowExPicker(false);
+      setShowTemplatePicker(false);
+    }
   };
 
   const addExercises = (names: string[]) => {
@@ -159,6 +167,10 @@ export default function DaySetupScreen() {
       }
       return next;
     });
+  };
+
+  const addFromTemplate = (template: SessionTemplate) => {
+    addExercises(exerciseNamesFromTemplate(template));
   };
 
   const removeExercise = (index: number) => {
@@ -334,6 +346,7 @@ export default function DaySetupScreen() {
                     setFocuses([]);
                     setExercises([]);
                     setShowExPicker(false);
+                    setShowTemplatePicker(false);
                     closeFocusPicker();
                   }
                 }}
@@ -492,6 +505,7 @@ export default function DaySetupScreen() {
             style={[s.addExBtn, !canAddExercises && s.addExBtnDisabled]}
             onPress={() => {
               if (!canAddExercises) return;
+              setShowTemplatePicker(false);
               setShowExPicker(true);
             }}
             disabled={!canAddExercises}
@@ -505,6 +519,26 @@ export default function DaySetupScreen() {
               ]}
             >
               + Add Exercise
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[s.fromTemplateBtn, !canAddExercises && s.addExBtnDisabled]}
+            onPress={() => {
+              if (!canAddExercises) return;
+              setShowExPicker(false);
+              setShowTemplatePicker(true);
+            }}
+            disabled={!canAddExercises}
+            testID="day-setup-from-template"
+            accessibilityState={{ disabled: !canAddExercises }}
+          >
+            <Text
+              style={[
+                s.fromTemplateBtnText,
+                !canAddExercises && s.addExBtnTextDisabled,
+              ]}
+            >
+              From template
             </Text>
           </TouchableOpacity>
         </View>
@@ -627,6 +661,13 @@ export default function DaySetupScreen() {
         addedExercises={exercises.map((exercise) => exercise.name)}
         exercisePool={focusExercisePool}
         categoryFilters={focuses}
+      />
+
+      <DaySetupTemplateSheet
+        visible={showTemplatePicker}
+        onClose={() => setShowTemplatePicker(false)}
+        onSelectTemplate={addFromTemplate}
+        dayFocuses={focuses}
       />
 
       <ExerciseInfoSheet exerciseName={exerciseName} onClose={closeInfo} />
@@ -1019,6 +1060,19 @@ function createStyles(colors: ColorScheme) {
     },
     addExBtnTextDisabled: {
       color: colors.muted,
+    },
+    fromTemplateBtn: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.lg,
+      paddingVertical: 14,
+      alignItems: "center",
+      marginTop: 8,
+    },
+    fromTemplateBtnText: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 14,
+      color: colors.text,
     },
     restCard: {
       backgroundColor: colors.surface,
