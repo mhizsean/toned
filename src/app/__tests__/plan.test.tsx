@@ -54,13 +54,14 @@ function apiExercise(
   id: string,
   name: string,
   bodyPart: string,
+  equipment = "body weight",
 ): ApiExercise {
   return {
     id,
     name,
     category: bodyPart,
     body_part: bodyPart,
-    equipment: "body weight",
+    equipment,
     target: null,
     media_id: null,
     muscle_group: null,
@@ -84,9 +85,9 @@ function apiExercise(
 }
 
 const REMOTE_LIBRARY = [
-  apiExercise("arnold-press", "Arnold Press", "shoulders"),
-  apiExercise("push-up", "Push-Up", "chest"),
-  apiExercise("hip-thrust", "Hip Thrust (Barbell)", "upper legs"),
+  apiExercise("arnold-press", "Arnold Press", "shoulders", "dumbbell"),
+  apiExercise("push-up", "Push-Up", "chest", "body weight"),
+  apiExercise("hip-thrust", "Hip Thrust (Barbell)", "upper legs", "barbell"),
 ];
 
 jest.mock("../../constants/planning", () => {
@@ -447,6 +448,18 @@ describe("PlanScreen", () => {
     expect(screen.queryByText("Arnold Press")).toBeNull();
     expect(screen.queryByText("Hip Thrust (Barbell)")).toBeNull();
     expect(screen.getByLabelText("Filter by Chest")).toBeTruthy();
+  });
+
+  it("filters the catalogue by equipment", async () => {
+    renderPlan();
+    await openLibrary();
+    fireEvent.press(screen.getByTestId("library-filter"));
+    fireEvent.press(screen.getByTestId("library-filter-equipment-dumbbell"));
+
+    expect(screen.getByText("Arnold Press")).toBeTruthy();
+    expect(screen.queryByText("Push-Up")).toBeNull();
+    expect(screen.queryByText("Hip Thrust (Barbell)")).toBeNull();
+    expect(screen.getByLabelText("Filter by Dumbbell")).toBeTruthy();
   });
 
   it("bookmarks an exercise into the saved library list", async () => {

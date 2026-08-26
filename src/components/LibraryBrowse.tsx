@@ -57,6 +57,7 @@ type ListItem =
 type LibraryFilter =
   | { type: "focus"; value: ExerciseCategory }
   | { type: "bodyPart"; value: string }
+  | { type: "equipment"; value: string }
   | null;
 
 const BODY_PART_ORDER = [
@@ -71,6 +72,53 @@ const BODY_PART_ORDER = [
   "neck",
   "cardio",
 ] as const;
+
+type EquipmentGroup = {
+  key: string;
+  label: string;
+  match: readonly string[];
+};
+
+const EQUIPMENT_GROUPS: EquipmentGroup[] = [
+  { key: "bodyweight", label: "Bodyweight", match: ["body weight", "bodyweight"] },
+  { key: "dumbbell", label: "Dumbbell", match: ["dumbbell"] },
+  {
+    key: "barbell",
+    label: "Barbell",
+    match: ["barbell", "ez barbell", "olympic barbell", "trap bar"],
+  },
+  { key: "cable", label: "Cable", match: ["cable"] },
+  {
+    key: "machine",
+    label: "Machine",
+    match: [
+      "leverage machine",
+      "smith machine",
+      "sled machine",
+      "skierg machine",
+      "elliptical machine",
+      "stepmill machine",
+      "stationary bike",
+      "upper body ergometer",
+    ],
+  },
+  { key: "band", label: "Band", match: ["band", "resistance band"] },
+  { key: "kettlebell", label: "Kettlebell", match: ["kettlebell"] },
+  {
+    key: "stability-ball",
+    label: "Stability Ball",
+    match: ["stability ball", "bosu ball"],
+  },
+  { key: "medicine-ball", label: "Medicine Ball", match: ["medicine ball"] },
+  { key: "weighted", label: "Weighted", match: ["weighted"] },
+  { key: "assisted", label: "Assisted", match: ["assisted"] },
+];
+
+const EQUIPMENT_GROUP_BY_RAW = new Map(
+  EQUIPMENT_GROUPS.flatMap((group) =>
+    group.match.map((raw) => [raw, group.key] as const),
+  ),
+);
 
 const FILTER_SHEET_MAX_HEIGHT = Math.round(
   Dimensions.get("window").height * 0.65,
@@ -89,10 +137,51 @@ function collectBodyParts(catalogue: ExerciseInfo[]): string[] {
   return [...ordered, ...extras];
 }
 
+function normalizeEquipment(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ");
+}
+
+function collectEquipmentFilters(catalogue: ExerciseInfo[]): {
+  groups: EquipmentGroup[];
+  extras: string[];
+} {
+  const groupHits = new Set<string>();
+  const extras = new Set<string>();
+  for (const exercise of catalogue) {
+    const key = normalizeEquipment(exercise.equipment ?? "");
+    if (!key) continue;
+    const groupKey = EQUIPMENT_GROUP_BY_RAW.get(key);
+    if (groupKey) groupHits.add(groupKey);
+    else extras.add(key);
+  }
+  return {
+    groups: EQUIPMENT_GROUPS.filter((group) => groupHits.has(group.key)),
+    extras: [...extras].sort(),
+  };
+}
+
+function matchesEquipmentFilter(
+  exercise: ExerciseInfo,
+  value: string,
+): boolean {
+  const key = normalizeEquipment(exercise.equipment ?? "");
+  const group = EQUIPMENT_GROUPS.find((item) => item.key === value);
+  if (group) return group.match.includes(key);
+  return key === value;
+}
+
 function labelForFilter(filter: LibraryFilter): string {
   if (!filter) return "Filter";
   if (filter.type === "focus") return filter.value;
-  return titleCaseBodyPart(filter.value);
+  if (filter.type === "bodyPart") return titleCaseBodyPart(filter.value);
+  return (
+    EQUIPMENT_GROUPS.find((group) => group.key === filter.value)?.label ??
+    titleCaseBodyPart(filter.value)
+  );
 }
 
 function titleCaseBodyPart(value: string): string {
@@ -116,6 +205,8 @@ function buildFilteredSorted(
     result = result.filter(
       (e) => (e.bodyPart ?? "").trim().toLowerCase() === filter.value,
     );
+  } else if (filter?.type === "equipment") {
+    result = result.filter((e) => matchesEquipmentFilter(e, filter.value));
   }
   const query = search.trim().toLowerCase();
   if (query) {
@@ -347,6 +438,10 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
 
   const bodyPartFilters = useMemo(
     () => collectBodyParts(catalogue),
+    [catalogue],
+  );
+  const equipmentFilters = useMemo(
+    () => collectEquipmentFilters(catalogue),
     [catalogue],
   );
 
@@ -731,6 +826,68 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
               </View>
             </View>
           ) : null}
+          {equipmentFilters.groups.length > 0 ||
+          equipmentFilters.extras.length > 0 ? (
+            <View style={s.filterSection}>
+              <Text style={s.filterSub}>Equipment</Text>
+              <View style={s.filterOptions}>
+                {equipmentFilters.groups.map((group) => {
+                  const active =
+                    libraryFilter?.type === "equipment" &&
+                    libraryFilter.value === group.key;
+                  return (
+                    <Pressable
+                      key={group.key}
+                      style={[s.filterChip, active && s.filterChipActive]}
+                      onPress={() => {
+                        setLibraryFilter({
+                          type: "equipment",
+                          value: group.key,
+                        });
+                        setShowFilter(false);
+                      }}
+                      testID={`library-filter-equipment-${group.key}`}
+                    >
+                      <Text
+                        style={[
+                          s.filterChipLabel,
+                          active && s.filterChipLabelActive,
+                        ]}
+                      >
+                        {group.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+                {equipmentFilters.extras.map((raw) => {
+                  const active =
+                    libraryFilter?.type === "equipment" &&
+                    libraryFilter.value === raw;
+                  const label = titleCaseBodyPart(raw);
+                  return (
+                    <Pressable
+                      key={raw}
+                      style={[s.filterChip, active && s.filterChipActive]}
+                      onPress={() => {
+                        setLibraryFilter({ type: "equipment", value: raw });
+                        setShowFilter(false);
+                      }}
+                      testID={`library-filter-equipment-${raw}`}
+                    >
+                      <Text
+                        style={[
+                          s.filterChipLabel,
+                          active && s.filterChipLabelActive,
+                        ]}
+                      >
+                        {label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
         </ScrollView>
       </BottomSheet>
     </View>
@@ -900,7 +1057,7 @@ function createStyles(colors: ColorScheme) {
       flexDirection: "row",
       alignItems: "center",
       gap: 6,
-      maxWidth: 152,
+      maxWidth: 168,
       backgroundColor: colors.surface,
       borderRadius: 999,
       borderWidth: 1,
