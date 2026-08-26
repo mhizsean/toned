@@ -11,6 +11,7 @@ import { ColorScheme, fonts, radius } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { useWorkoutStore } from "../store/workoutStore";
 import { findExercise } from "../utils/exerciseCatalogue";
+import { confirmDeleteCustomExercise } from "../utils/alerts";
 import { pluralize } from "../utils/text";
 import BottomSheet from "./BottomSheet";
 import CustomExerciseSheet from "./CustomExerciseSheet";
@@ -27,9 +28,14 @@ export default function SavedExercisesSheet({ visible, onClose }: Props) {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
   const libraryExercises = useWorkoutStore((state) => state.libraryExercises);
+  const customExercises = useWorkoutStore((state) => state.customExercises);
   const removeFromLibrary = useWorkoutStore((state) => state.removeFromLibrary);
+  const deleteCustomExercise = useWorkoutStore(
+    (state) => state.deleteCustomExercise,
+  );
   const [infoName, setInfoName] = useState<string | null>(null);
   const [showCustomSheet, setShowCustomSheet] = useState(false);
+  const [editName, setEditName] = useState<string | null>(null);
 
   const saved = useMemo(() => {
     return [...libraryExercises]
@@ -38,18 +44,43 @@ export default function SavedExercisesSheet({ visible, onClose }: Props) {
       .sort((a, b) =>
         a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
       );
-  }, [libraryExercises]);
+  }, [libraryExercises, customExercises]);
 
   const handleClose = () => {
     setShowCustomSheet(false);
+    setEditName(null);
     setInfoName(null);
     onClose();
   };
 
+  const openAddCustom = () => {
+    setInfoName(null);
+    setEditName(null);
+    setShowCustomSheet(true);
+  };
+
+  const openEditCustom = (name: string) => {
+    setInfoName(null);
+    setEditName(name);
+    setShowCustomSheet(true);
+  };
+
+  const handleRemove = (name: string, isCustom: boolean) => {
+    if (isCustom) {
+      confirmDeleteCustomExercise(name, () => {
+        void deleteCustomExercise(name);
+      });
+      return;
+    }
+    void removeFromLibrary(name);
+  };
+
+  const overlayOpen = showCustomSheet || Boolean(infoName);
+
   return (
     <>
       <BottomSheet
-        visible={visible && !showCustomSheet}
+        visible={visible && !overlayOpen}
         onClose={handleClose}
         maxHeight="88%"
       >
@@ -94,7 +125,11 @@ export default function SavedExercisesSheet({ visible, onClose }: Props) {
                     <Text style={s.name} numberOfLines={2}>
                       {exercise.name}
                     </Text>
-                    <Text style={s.category}>{exercise.category}</Text>
+                    <Text style={s.category}>
+                      {exercise.isCustom
+                        ? `${exercise.category} · Custom`
+                        : exercise.category}
+                    </Text>
                   </View>
                   <View style={s.actions}>
                     <TouchableOpacity
@@ -110,9 +145,26 @@ export default function SavedExercisesSheet({ visible, onClose }: Props) {
                         color={colors.muted}
                       />
                     </TouchableOpacity>
+                    {exercise.isCustom ? (
+                      <TouchableOpacity
+                        style={s.iconBtn}
+                        onPress={() => openEditCustom(exercise.name)}
+                        hitSlop={8}
+                        accessibilityLabel={`Edit ${exercise.name}`}
+                        testID={`saved-edit-${exercise.name}`}
+                      >
+                        <Ionicons
+                          name="create-outline"
+                          size={20}
+                          color={colors.muted}
+                        />
+                      </TouchableOpacity>
+                    ) : null}
                     <TouchableOpacity
                       style={s.iconBtn}
-                      onPress={() => removeFromLibrary(exercise.name)}
+                      onPress={() =>
+                        handleRemove(exercise.name, Boolean(exercise.isCustom))
+                      }
                       hitSlop={8}
                       accessibilityLabel={`Remove ${exercise.name} from saved`}
                       testID={`saved-bookmark-${exercise.name}`}
@@ -127,7 +179,7 @@ export default function SavedExercisesSheet({ visible, onClose }: Props) {
 
           <TouchableOpacity
             style={s.addCustomBtn}
-            onPress={() => setShowCustomSheet(true)}
+            onPress={openAddCustom}
             activeOpacity={0.85}
             testID="saved-add-custom"
           >
@@ -138,12 +190,17 @@ export default function SavedExercisesSheet({ visible, onClose }: Props) {
 
       <CustomExerciseSheet
         visible={showCustomSheet}
-        onClose={() => setShowCustomSheet(false)}
+        editName={editName}
+        onClose={() => {
+          setShowCustomSheet(false);
+          setEditName(null);
+        }}
       />
 
       <ExerciseInfoSheet
         exerciseName={infoName}
         onClose={() => setInfoName(null)}
+        onEditCustom={openEditCustom}
       />
     </>
   );

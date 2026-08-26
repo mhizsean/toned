@@ -1,6 +1,6 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
-import { render, screen } from "@testing-library/react-native";
+import { render, screen, fireEvent } from "@testing-library/react-native";
 import ExerciseInfoSheet from "../ExerciseInfoSheet";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -71,6 +71,38 @@ describe("ExerciseInfoSheet", () => {
     expect(screen.queryByText("Reps")).toBeNull();
     expect(screen.queryByText("TIPS")).toBeNull();
     expect(screen.queryByText("COMMON MISTAKES")).toBeNull();
+  });
+
+  it("shows custom notes, equipment, and an edit action", () => {
+    mockFindExercise.mockReturnValue({
+      ...BASE_EXERCISE,
+      name: "Nordic Curl",
+      isCustom: true,
+      equipment: "Ankle strap",
+      steps: ["Keep hips high."],
+      muscles: [],
+      gifUrl: undefined,
+      imageUrl: undefined,
+    });
+    const onEditCustom = jest.fn();
+    render(
+      <SafeAreaProvider initialMetrics={TEST_SAFE_AREA}>
+        <ThemeProvider>
+          <ExerciseInfoSheet
+            exerciseName="Nordic Curl"
+            onClose={jest.fn()}
+            onEditCustom={onEditCustom}
+          />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+
+    expect(screen.getByText("Nordic Curl")).toBeTruthy();
+    expect(screen.getByText("Ankle strap")).toBeTruthy();
+    expect(screen.getByText("Keep hips high.")).toBeTruthy();
+    expect(screen.getByTestId("exercise-info-edit")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("exercise-info-edit"));
+    expect(onEditCustom).toHaveBeenCalledWith("Nordic Curl");
   });
 
   it("renders tips and mistakes when the catalogue has them", () => {

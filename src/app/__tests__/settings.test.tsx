@@ -27,6 +27,7 @@ jest.mock("../../api/auth", () => ({
 
 jest.mock("../../utils/alerts", () => ({
   confirmDestructive: jest.fn(),
+  confirmDeleteCustomExercise: jest.fn(),
 }));
 
 jest.mock("@expo/vector-icons", () => {

@@ -11,6 +11,7 @@ import {
   isDuplicateExerciseName,
   migrateCustomExercises,
   normalizeCustomExerciseName,
+  notesFromSteps,
   normalizeLibraryItems,
   resolveExerciseName,
   toLibraryItem,
@@ -23,7 +24,9 @@ import {
 } from '../api/library';
 import {
   createCustomExercise as apiCreateCustomExercise,
+  deleteCustomExercise as apiDeleteCustomExercise,
   listCustomExercises as apiListCustomExercises,
+  updateCustomExercise as apiUpdateCustomExercise,
 } from '../api/exercises';
 import { useProfileStore } from './profileStore';
 import { migrateDaySchedule, isDayConfigured } from '../data/exerciseTypes';
@@ -101,6 +104,11 @@ type WorkoutStore = {
   loadLibrary: () => void;
   loadCustomExercises: () => void;
   addCustomExercise: (input: CustomExerciseInput) => Promise<void>;
+  updateCustomExercise: (
+    currentName: string,
+    input: CustomExerciseInput,
+  ) => Promise<void>;
+  deleteCustomExercise: (name: string) => Promise<void>;
   pullCloudLibraryAndCustoms: () => Promise<void>;
   weeklySchedule: WeeklySchedule;
   loadSchedule: () => void;
@@ -185,6 +193,53 @@ async function persistLibrary(items: LibraryItem[]) {
 
 async function persistCustomExercises(items: CustomExercise[]) {
   await AsyncStorage.setItem(CUSTOM_EXERCISES_KEY, JSON.stringify(items));
+}
+
+function notesFromInput(notes?: string): string {
+  return (notes ?? "").trim();
+}
+
+function toCustomApiBody(custom: CustomExercise) {
+  const notes = notesFromInput(custom.notes);
+  return {
+    name: custom.name,
+    category: custom.category,
+    equipment: custom.equipment,
+    rep_label: custom.repLabel,
+    steps: notes ? [notes] : [],
+  };
+}
+
+function renameExerciseInSchedule(
+  schedule: WeeklySchedule,
+  from: string,
+  to: string,
+): WeeklySchedule {
+  const updated: WeeklySchedule = {};
+  for (const [day, daySchedule] of Object.entries(schedule)) {
+    updated[day] = {
+      ...daySchedule,
+      exercises: daySchedule.exercises.map((exercise) =>
+        exercise.name === from ? { ...exercise, name: to } : exercise,
+      ),
+    };
+  }
+  return updated;
+}
+
+function renameExerciseInSession(
+  session: Session | null,
+  from: string,
+  to: string,
+): Session | null {
+  if (!session) return session;
+  if (from === to) return session;
+  return {
+    ...session,
+    exercises: session.exercises.map((exercise) =>
+      exercise.name === from ? { ...exercise, name: to } : exercise,
+    ),
+  };
 }
 
 export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
@@ -503,6 +558,7 @@ addCustomExercise: async (input) => {
     category: input.category,
     equipment: input.equipment?.trim() || 'Custom',
     repLabel: input.repLabel,
+    notes: notesFromInput(input.notes),
   };
 
   const { customExercises, libraryExercises } = get();
@@ -527,12 +583,7 @@ addCustomExercise: async (input) => {
   if (isSignedIn()) {
     void (async () => {
       try {
-        const created = await apiCreateCustomExercise({
-          name: custom.name,
-          category: custom.category,
-          equipment: custom.equipment,
-          rep_label: custom.repLabel,
-        });
+        const created = await apiCreateCustomExercise(toCustomApiBody(custom));
         const withId = updatedCustom.map((c) =>
           c.name === custom.name ? { ...c, id: created.id } : c,
         );
@@ -547,6 +598,108 @@ addCustomExercise: async (input) => {
         // API sync failed; local state is source of truth
       }
     })();
+  }
+},
+
+updateCustomExercise: async (currentName, input) => {
+  const { customExercises, libraryExercises, weeklySchedule, activeSession } =
+    get();
+  const existing = customExercises.find(
+    (exercise) => exercise.name === currentName,
+  );
+  if (!existing) {
+    throw new Error('custom_exercise_not_found');
+  }
+
+  const name = normalizeCustomExerciseName(input.name);
+  if (!name || isDuplicateExerciseName(name, existing.name)) {
+    throw new Error('duplicate_or_invalid_name');
+  }
+
+  const updated: CustomExercise = {
+    ...existing,
+    name,
+    category: input.category,
+    equipment: input.equipment?.trim() || 'Custom',
+    repLabel: input.repLabel,
+    notes: notesFromInput(input.notes),
+  };
+
+  const updatedCustom = customExercises.map((exercise) =>
+    exercise.name === existing.name ? updated : exercise,
+  );
+  const updatedLibrary = libraryExercises.map((item) =>
+    item.name === existing.name ? { ...item, name } : item,
+  );
+  const renamedSchedule =
+    name === existing.name
+      ? weeklySchedule
+      : renameExerciseInSchedule(weeklySchedule, existing.name, name);
+  const renamedSession =
+    name === existing.name
+      ? activeSession
+      : renameExerciseInSession(activeSession, existing.name, name);
+
+  syncCustomExercises(updatedCustom);
+  set({
+    customExercises: updatedCustom,
+    libraryExercises: updatedLibrary,
+    weeklySchedule: renamedSchedule,
+    activeSession: renamedSession,
+  });
+
+  await persistCustomExercises(updatedCustom);
+  await persistLibrary(updatedLibrary);
+  if (name !== existing.name) {
+    try {
+      await AsyncStorage.setItem(
+        'toned_schedule',
+        JSON.stringify(renamedSchedule),
+      );
+    } catch (e) {
+      console.error('Failed to persist schedule after custom rename', e);
+    }
+    if (renamedSession !== activeSession) {
+      await persistActiveSession(renamedSession);
+    }
+  }
+
+  if (isSignedIn() && updated.id) {
+    void apiUpdateCustomExercise(updated.id, toCustomApiBody(updated)).catch(
+      () => {},
+    );
+  }
+},
+
+deleteCustomExercise: async (name) => {
+  const canonical = toCanonicalName(name);
+  const { customExercises, libraryExercises } = get();
+  const existing = customExercises.find(
+    (exercise) => exercise.name === canonical,
+  );
+  if (!existing) {
+    await get().removeFromLibrary(canonical);
+    return;
+  }
+
+  const updatedCustom = customExercises.filter(
+    (exercise) => exercise.name !== existing.name,
+  );
+  const updatedLibrary = libraryExercises.filter(
+    (item) => item.name !== existing.name,
+  );
+
+  syncCustomExercises(updatedCustom);
+  set({
+    customExercises: updatedCustom,
+    libraryExercises: updatedLibrary,
+  });
+
+  await persistCustomExercises(updatedCustom);
+  await persistLibrary(updatedLibrary);
+
+  if (isSignedIn() && existing.id) {
+    void apiDeleteCustomExercise(existing.id).catch(() => {});
   }
 },
 
@@ -572,6 +725,7 @@ pullCloudLibraryAndCustoms: async () => {
         category: apiEx.category as CustomExercise['category'],
         equipment: apiEx.equipment || 'Custom',
         repLabel: (apiEx.rep_label as CustomExercise['repLabel']) || 'reps',
+        notes: notesFromSteps(apiEx.steps),
       });
     }
     const mergedCustoms = Array.from(mergedCustomsMap.values());

@@ -89,6 +89,22 @@ describe("findExercise", () => {
     expect(exercise?.isCustom).toBe(true);
     expect(exercise?.category).toBe("Glutes & Legs");
     expect(exercise?.id).toBe("custom-nordic-curl");
+    expect(exercise?.steps).toEqual([]);
+  });
+
+  it("maps custom notes onto info steps", () => {
+    syncCustomExercises([
+      {
+        id: null,
+        name: "Nordic Curl",
+        category: "Glutes & Legs",
+        equipment: "Bodyweight",
+        repLabel: "reps",
+        notes: "Keep hips high.",
+      },
+    ]);
+
+    expect(findExercise("Nordic Curl")?.steps).toEqual(["Keep hips high."]);
   });
 
   it("uses the server id for synced custom exercises", () => {
@@ -268,6 +284,7 @@ describe("isDuplicateExerciseName", () => {
       },
     ]);
     expect(isDuplicateExerciseName("nordic curl")).toBe(true);
+    expect(isDuplicateExerciseName("nordic curl", "Nordic Curl")).toBe(false);
   });
 });
 
@@ -316,6 +333,7 @@ describe("migrateCustomExercises", () => {
         category: "Glutes & Legs",
         equipment: "Bodyweight",
         repLabel: "reps",
+        notes: "",
       },
     ]);
   });

@@ -7,12 +7,13 @@ import {
 } from "@jest/globals";
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
+import { Alert } from "react-native";
 import { router } from "expo-router";
 import PlanScreen from "../plan";
 import { useWorkoutStore } from "../../store/workoutStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { syncRemoteCatalogue } from "../../utils/exerciseCatalogue";
+import { syncRemoteCatalogue, syncCustomExercises } from "../../utils/exerciseCatalogue";
 import { libraryItemNames, libraryItemsFromNames } from "../../types/library";
 import { listAllExercises } from "../../api/exercises";
 import type { ApiExercise } from "../../api/types/exercise";
@@ -134,6 +135,7 @@ function resetStore() {
     finishedForTodayDate: null,
     scheduleLoaded: false,
     libraryExercises: [],
+    customExercises: [],
     weeklySchedule: {},
   });
 }
@@ -144,6 +146,7 @@ describe("PlanScreen", () => {
     await AsyncStorage.clear();
     mockedListAllExercises.mockResolvedValue(REMOTE_LIBRARY);
     syncRemoteCatalogue([]);
+    syncCustomExercises([]);
     resetStore();
   });
 
@@ -500,5 +503,95 @@ describe("PlanScreen", () => {
 
     expect(screen.getByText("ADD CUSTOM EXERCISE")).toBeTruthy();
     expect(screen.getByText("SAVE TO LIBRARY")).toBeTruthy();
+  });
+
+  it("opens exercise info from the saved sheet", async () => {
+    useWorkoutStore.setState({
+      libraryExercises: libraryItemsFromNames(["Push-Up"]),
+    });
+    renderPlan();
+    await openLibrary();
+    fireEvent.press(screen.getByTestId("library-saved-pill"));
+    fireEvent.press(screen.getByTestId("saved-info-Push-Up"));
+
+    expect(screen.getByText("HOW TO PERFORM")).toBeTruthy();
+    expect(screen.getByText("Do it")).toBeTruthy();
+  });
+
+  it("shows custom notes from the saved info sheet", async () => {
+    const custom = {
+      id: null,
+      name: "Nordic Curl",
+      category: "Glutes & Legs" as const,
+      equipment: "Ankle strap",
+      repLabel: "reps" as const,
+      notes: "Keep hips high.",
+    };
+    syncCustomExercises([custom]);
+    useWorkoutStore.setState({
+      customExercises: [custom],
+      libraryExercises: [{ id: null, name: "Nordic Curl" }],
+    });
+    renderPlan();
+    await openLibrary();
+    fireEvent.press(screen.getByTestId("library-saved-pill"));
+    fireEvent.press(screen.getByTestId("saved-info-Nordic Curl"));
+
+    expect(screen.getByText("Keep hips high.")).toBeTruthy();
+    expect(screen.getByText("Ankle strap")).toBeTruthy();
+    expect(screen.getByTestId("exercise-info-edit")).toBeTruthy();
+  });
+
+  it("warns before deleting a custom exercise from saved", async () => {
+    const custom = {
+      id: null,
+      name: "Nordic Curl",
+      category: "Glutes & Legs" as const,
+      equipment: "Ankle strap",
+      repLabel: "reps" as const,
+      notes: "",
+    };
+    syncCustomExercises([custom]);
+    useWorkoutStore.setState({
+      customExercises: [custom],
+      libraryExercises: [{ id: null, name: "Nordic Curl" }],
+    });
+    const alertSpy = jest.spyOn(Alert, "alert");
+    renderPlan();
+    await openLibrary();
+    fireEvent.press(screen.getByTestId("library-saved-pill"));
+    fireEvent.press(screen.getByTestId("saved-bookmark-Nordic Curl"));
+
+    expect(alertSpy).toHaveBeenCalled();
+    const [title, message] = alertSpy.mock.calls[0];
+    expect(String(title)).toMatch(/custom exercise/i);
+    expect(String(message)).toMatch(/deletes it/i);
+    expect(useWorkoutStore.getState().customExercises).toHaveLength(1);
+  });
+
+  it("opens edit custom from the saved sheet", async () => {
+    const custom = {
+      id: null,
+      name: "Nordic Curl",
+      category: "Glutes & Legs" as const,
+      equipment: "Ankle strap",
+      repLabel: "reps" as const,
+      notes: "Keep hips high.",
+    };
+    syncCustomExercises([custom]);
+    useWorkoutStore.setState({
+      customExercises: [custom],
+      libraryExercises: [{ id: null, name: "Nordic Curl" }],
+    });
+    renderPlan();
+    await openLibrary();
+    fireEvent.press(screen.getByTestId("library-saved-pill"));
+    fireEvent.press(screen.getByTestId("saved-edit-Nordic Curl"));
+
+    expect(screen.getByText("EDIT CUSTOM EXERCISE")).toBeTruthy();
+    expect(screen.getByDisplayValue("Nordic Curl")).toBeTruthy();
+    expect(screen.getByDisplayValue("Ankle strap")).toBeTruthy();
+    expect(screen.getByDisplayValue("Keep hips high.")).toBeTruthy();
+    expect(screen.getByText("SAVE CHANGES")).toBeTruthy();
   });
 });

@@ -16,9 +16,14 @@ import BottomSheet from "./BottomSheet";
 type Props = {
   exerciseName: string | null;
   onClose: () => void;
+  onEditCustom?: (name: string) => void;
 };
 
-export default function ExerciseInfoSheet({ exerciseName, onClose }: Props) {
+export default function ExerciseInfoSheet({
+  exerciseName,
+  onClose,
+  onEditCustom,
+}: Props) {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
 
@@ -27,15 +32,18 @@ export default function ExerciseInfoSheet({ exerciseName, onClose }: Props) {
   if (!exerciseName || !exercise) return null;
 
   if (exercise.isCustom) {
+    const notes = exercise.steps.filter((step) => step.trim()).join("\n\n");
     return (
-      <BottomSheet visible onClose={onClose}>
+      <BottomSheet visible onClose={onClose} fitContent>
         <View style={s.header}>
           <View style={s.headerLeft}>
             <Text style={s.title}>{exercise.name}</Text>
             <View style={s.tagRow}>
-              <View style={s.tag}>
-                <Text style={s.tagText}>{exercise.equipment}</Text>
-              </View>
+              {exercise.equipment ? (
+                <View style={s.tag} testID="exercise-meta-equipment">
+                  <Text style={s.tagText}>{exercise.equipment}</Text>
+                </View>
+              ) : null}
               <View style={s.tag}>
                 <Text style={s.tagText}>{exercise.category}</Text>
               </View>
@@ -51,13 +59,28 @@ export default function ExerciseInfoSheet({ exerciseName, onClose }: Props) {
             <Text style={s.closeBtnText}>✕</Text>
           </TouchableOpacity>
         </View>
-        <View style={s.customCard}>
-          <Text style={s.customTitle}>YOUR CUSTOM EXERCISE</Text>
-          <Text style={s.customText}>
-            You added this exercise to your library. Form guides are only
-            available for built-in catalogue moves.
-          </Text>
-        </View>
+        {notes ? (
+          <View style={s.card} testID="exercise-info-notes">
+            <Text style={s.customTitle}>NOTES</Text>
+            <Text style={s.customText}>{notes}</Text>
+          </View>
+        ) : (
+          <View style={s.customCard}>
+            <Text style={s.customTitle}>YOUR CUSTOM EXERCISE</Text>
+            <Text style={s.customText}>
+              No notes yet. Edit to add equipment details or a description.
+            </Text>
+          </View>
+        )}
+        {onEditCustom ? (
+          <TouchableOpacity
+            style={s.editBtn}
+            onPress={() => onEditCustom(exercise.name)}
+            testID="exercise-info-edit"
+          >
+            <Text style={s.editBtnText}>EDIT EXERCISE</Text>
+          </TouchableOpacity>
+        ) : null}
       </BottomSheet>
     );
   }
@@ -368,6 +391,20 @@ function createStyles(colors: ColorScheme) {
       fontSize: 13,
       color: colors.muted,
       lineHeight: 20,
+    },
+    editBtn: {
+      marginTop: 16,
+      borderWidth: 1.5,
+      borderColor: colors.amber,
+      borderRadius: 12,
+      paddingVertical: 14,
+      alignItems: "center",
+    },
+    editBtnText: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 14,
+      letterSpacing: 0.8,
+      color: colors.amber,
     },
   });
 }

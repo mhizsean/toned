@@ -23,6 +23,8 @@ import { isDuplicateExerciseName, normalizeCustomExerciseName } from "../utils/e
 
 type Props = {
   visible: boolean;
+  /** When set, the sheet edits this saved custom exercise instead of creating one. */
+  editName?: string | null;
   initialName?: string;
   onClose: () => void;
   onSaved?: (name: string) => void;
@@ -35,6 +37,7 @@ const REP_OPTIONS: { label: string; value: RepLabel }[] = [
 
 export default function CustomExerciseSheet({
   visible,
+  editName = null,
   initialName = "",
   onClose,
   onSaved,
@@ -42,23 +45,54 @@ export default function CustomExerciseSheet({
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
   const addCustomExercise = useWorkoutStore((state) => state.addCustomExercise);
+  const updateCustomExercise = useWorkoutStore(
+    (state) => state.updateCustomExercise,
+  );
+  const customExercises = useWorkoutStore((state) => state.customExercises);
+  const editing = useMemo(
+    () =>
+      editName
+        ? customExercises.find((exercise) => exercise.name === editName) ?? null
+        : null,
+    [customExercises, editName],
+  );
 
   const [name, setName] = useState(initialName);
   const [category, setCategory] = useState<ExerciseCategory>("Upper Body");
   const [equipment, setEquipment] = useState("");
+  const [notes, setNotes] = useState("");
   const [repLabel, setRepLabel] = useState<RepLabel>("reps");
   const [isSaving, setIsSaving] = useState(false);
 
+  const populateFromEditing = () => {
+    if (!editing) return;
+    setName(editing.name);
+    setCategory(editing.category);
+    setEquipment(
+      editing.equipment.trim() && editing.equipment !== "Custom"
+        ? editing.equipment
+        : "",
+    );
+    setNotes(editing.notes ?? "");
+    setRepLabel(editing.repLabel);
+    setIsSaving(false);
+  };
+
   useEffect(() => {
-    if (visible) {
-      setName(initialName);
+    if (!visible) return;
+    if (editing) {
+      populateFromEditing();
+      return;
     }
-  }, [visible, initialName]);
+    resetForm(initialName);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset when the sheet opens
+  }, [visible, editing, initialName]);
 
   const resetForm = (nextName = "") => {
     setName(nextName);
     setCategory("Upper Body");
     setEquipment("");
+    setNotes("");
     setRepLabel("reps");
     setIsSaving(false);
   };
@@ -74,7 +108,7 @@ export default function CustomExerciseSheet({
       Alert.alert("Name required", "Enter a name for your exercise.");
       return;
     }
-    if (isDuplicateExerciseName(trimmed)) {
+    if (isDuplicateExerciseName(trimmed, editing?.name)) {
       Alert.alert(
         "Already exists",
         "An exercise with this name is already in the catalogue or your custom list.",
@@ -84,12 +118,18 @@ export default function CustomExerciseSheet({
 
     setIsSaving(true);
     try {
-      await addCustomExercise({
+      const payload = {
         name: trimmed,
         category,
         equipment,
         repLabel,
-      });
+        notes,
+      };
+      if (editing) {
+        await updateCustomExercise(editing.name, payload);
+      } else {
+        await addCustomExercise(payload);
+      }
       onSaved?.(trimmed);
       resetForm();
       onClose();
@@ -113,10 +153,13 @@ export default function CustomExerciseSheet({
           showsVerticalScrollIndicator={false}
           keyboardDismissMode="on-drag"
         >
-          <Text style={s.title}>ADD CUSTOM EXERCISE</Text>
+          <Text style={s.title}>
+            {editing ? "EDIT CUSTOM EXERCISE" : "ADD CUSTOM EXERCISE"}
+          </Text>
           <Text style={s.subtitle}>
-            Saved to your library on this device. Pick a focus area from the list
-            below.
+            {editing
+              ? "Update the details saved to your library."
+              : "Saved to your library on this device. Pick a focus area from the list below."}
           </Text>
 
           <Text style={s.label}>EXERCISE NAME</Text>
@@ -127,6 +170,7 @@ export default function CustomExerciseSheet({
             value={name}
             onChangeText={setName}
             autoCapitalize="words"
+            testID="custom-exercise-name"
           />
 
           <Text style={s.label}>FOCUS</Text>
@@ -154,6 +198,19 @@ export default function CustomExerciseSheet({
             placeholderTextColor={colors.muted}
             value={equipment}
             onChangeText={setEquipment}
+            testID="custom-exercise-equipment"
+          />
+
+          <Text style={s.label}>NOTES (OPTIONAL)</Text>
+          <TextInput
+            style={[s.input, s.notesInput]}
+            placeholder="e.g. Pause at the top, keep ribs down"
+            placeholderTextColor={colors.muted}
+            value={notes}
+            onChangeText={setNotes}
+            multiline
+            textAlignVertical="top"
+            testID="custom-exercise-notes"
           />
 
           <Text style={s.label}>LOG TYPE</Text>
@@ -177,10 +234,17 @@ export default function CustomExerciseSheet({
 
         <View style={s.footer}>
           <PrimaryButton
-            label={isSaving ? "SAVING…" : "SAVE TO LIBRARY"}
+            label={
+              isSaving
+                ? "SAVING…"
+                : editing
+                  ? "SAVE CHANGES"
+                  : "SAVE TO LIBRARY"
+            }
             onPress={handleSave}
             disabled={isSaving}
             style={{ marginBottom: 10 }}
+            testID="custom-exercise-save"
           />
 
           <TouchableOpacity style={s.cancelBtn} onPress={handleClose}>
@@ -226,16 +290,9 @@ function createStyles(colors: ColorScheme) {
       marginBottom: 8,
       marginTop: 4,
     },
-    input: {
-      backgroundColor: colors.background,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 8,
-      padding: 12,
-      fontFamily: fonts.body,
-      fontSize: 14,
-      color: colors.text,
-      marginBottom: 12,
+    notesInput: {
+      minHeight: 88,
+      paddingTop: 12,
     },
     focusGrid: {
       flexDirection: "row",

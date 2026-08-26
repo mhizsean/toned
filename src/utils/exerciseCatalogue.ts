@@ -135,7 +135,12 @@ function fillCoachingFromBundled(exercise: ExerciseInfo): ExerciseInfo {
   };
 }
 
+export function notesFromSteps(steps: string[] | null | undefined): string {
+  return (steps ?? []).map((step) => step.trim()).filter(Boolean).join("\n\n");
+}
+
 export function customExerciseToInfo(custom: CustomExercise): ExerciseInfo {
+  const notes = (custom.notes ?? "").trim();
   return enrichExercise({
     id: custom.id ?? `custom-${slugifyExerciseName(custom.name)}`,
     name: custom.name.trim(),
@@ -143,7 +148,7 @@ export function customExerciseToInfo(custom: CustomExercise): ExerciseInfo {
     equipment: custom.equipment.trim() || "Custom",
     repLabel: custom.repLabel,
     muscles: [],
-    steps: [],
+    steps: notes ? [notes] : [],
     tips: [],
     mistakes: [],
     isCustom: true,
@@ -346,21 +351,30 @@ export function normalizeCustomExerciseName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
 }
 
-export function isDuplicateExerciseName(name: string): boolean {
+export function isDuplicateExerciseName(
+  name: string,
+  ignoreName?: string,
+): boolean {
   const normalized = normalizeCustomExerciseName(name);
   if (!normalized) return true;
 
   const lower = normalized.toLowerCase();
+  const ignore = ignoreName
+    ? normalizeCustomExerciseName(ignoreName).toLowerCase()
+    : "";
+  const isIgnored = (exerciseName: string) =>
+    Boolean(ignore) && exerciseName.toLowerCase() === ignore;
+
   if (remoteLoaded) {
     for (const ex of remoteByName.values()) {
-      if (ex.name.toLowerCase() === lower) return true;
+      if (!isIgnored(ex.name) && ex.name.toLowerCase() === lower) return true;
     }
   }
   for (const ex of enrichedCatalogue) {
-    if (ex.name.toLowerCase() === lower) return true;
+    if (!isIgnored(ex.name) && ex.name.toLowerCase() === lower) return true;
   }
   for (const ex of customExerciseByName.values()) {
-    if (ex.name.toLowerCase() === lower) return true;
+    if (!isIgnored(ex.name) && ex.name.toLowerCase() === lower) return true;
   }
   return false;
 }
@@ -645,6 +659,7 @@ export function migrateCustomExercises(raw: unknown): CustomExercise[] {
             ? record.equipment
             : "Custom",
         repLabel: record.repLabel ?? "reps",
+        notes: typeof record.notes === "string" ? record.notes : "",
       },
     ];
   });

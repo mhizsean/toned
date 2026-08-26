@@ -22,17 +22,20 @@ import { useTheme } from "../context/ThemeContext";
 import { useWorkoutStore } from "../store/workoutStore";
 import {
   ensureRemoteCatalogue,
+  findExercise,
   getMergedCatalogue,
   hasRemoteCatalogue,
   subscribeCatalogue,
 } from "../utils/exerciseCatalogue";
 import type { ExerciseInfo } from "../data/exerciseCatalogue";
 import { formatExerciseDisplayName } from "../utils/formatExerciseDisplayName";
+import { confirmDeleteCustomExercise } from "../utils/alerts";
 import {
   EXERCISE_CATEGORIES,
   ExerciseCategory,
 } from "../data/exerciseTypes";
 import ExerciseInfoSheet from "./ExerciseInfoSheet";
+import CustomExerciseSheet from "./CustomExerciseSheet";
 import BottomSheet from "./BottomSheet";
 
 const COPPER = "#C1653F";
@@ -295,11 +298,15 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
   const libraryExercises = useWorkoutStore((state) => state.libraryExercises);
   const addToLibrary = useWorkoutStore((state) => state.addToLibrary);
   const removeFromLibrary = useWorkoutStore((state) => state.removeFromLibrary);
+  const deleteCustomExercise = useWorkoutStore(
+    (state) => state.deleteCustomExercise,
+  );
   const customExercises = useWorkoutStore((state) => state.customExercises);
   const [search, setSearch] = useState("");
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>(null);
   const [showFilter, setShowFilter] = useState(false);
   const [infoName, setInfoName] = useState<string | null>(null);
+  const [editName, setEditName] = useState<string | null>(null);
   const [catalogueRevision, setCatalogueRevision] = useState(0);
   const [catalogueStatus, setCatalogueStatus] = useState<
     "loading" | "ready" | "fallback"
@@ -370,12 +377,18 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
   const toggleSaved = useCallback(
     (name: string) => {
       if (savedSet.has(name)) {
+        if (findExercise(name)?.isCustom) {
+          confirmDeleteCustomExercise(name, () => {
+            void deleteCustomExercise(name);
+          });
+          return;
+        }
         void removeFromLibrary(name);
       } else {
         void addToLibrary(name);
       }
     },
-    [savedSet, addToLibrary, removeFromLibrary],
+    [savedSet, addToLibrary, removeFromLibrary, deleteCustomExercise],
   );
 
   const handleEndReached = useCallback(() => {
@@ -617,6 +630,15 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
       <ExerciseInfoSheet
         exerciseName={infoName}
         onClose={() => setInfoName(null)}
+        onEditCustom={(name) => {
+          setInfoName(null);
+          setEditName(name);
+        }}
+      />
+      <CustomExerciseSheet
+        visible={Boolean(editName)}
+        editName={editName}
+        onClose={() => setEditName(null)}
       />
 
       <BottomSheet

@@ -459,6 +459,7 @@ describe("workoutStore", () => {
           category: "Glutes & Legs",
           equipment: "Bodyweight",
           repLabel: "reps",
+          notes: "",
         },
       ]);
       expect(state.libraryExercises).toEqual([
@@ -499,6 +500,43 @@ describe("workoutStore", () => {
           repLabel: "reps",
         }),
       ).rejects.toThrow("duplicate_or_invalid_name");
+    });
+
+    it("updates a custom exercise including notes", async () => {
+      await useWorkoutStore.getState().addCustomExercise({
+        name: "Nordic Curl",
+        category: "Glutes & Legs",
+        equipment: "Bodyweight",
+        repLabel: "reps",
+      });
+
+      await useWorkoutStore.getState().updateCustomExercise("Nordic Curl", {
+        name: "Nordic Curl",
+        category: "Glutes & Legs",
+        equipment: "Ankle strap",
+        repLabel: "reps",
+        notes: "Keep hips high.",
+      });
+
+      const custom = useWorkoutStore.getState().customExercises[0];
+      expect(custom.equipment).toBe("Ankle strap");
+      expect(custom.notes).toBe("Keep hips high.");
+      expect(findExercise("Nordic Curl")?.steps).toEqual(["Keep hips high."]);
+    });
+
+    it("deletes a custom exercise from the library", async () => {
+      await useWorkoutStore.getState().addCustomExercise({
+        name: "Nordic Curl",
+        category: "Glutes & Legs",
+        equipment: "Bodyweight",
+        repLabel: "reps",
+      });
+
+      await useWorkoutStore.getState().deleteCustomExercise("Nordic Curl");
+
+      expect(useWorkoutStore.getState().customExercises).toEqual([]);
+      expect(useWorkoutStore.getState().libraryExercises).toEqual([]);
+      expect(findExercise("Nordic Curl")).toBeUndefined();
     });
   });
 

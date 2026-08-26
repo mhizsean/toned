@@ -20,3 +20,15 @@ export function confirmDestructive({
     { text: confirmLabel, style: "destructive", onPress: onConfirm },
   ]);
 }
+
+export function confirmDeleteCustomExercise(
+  name: string,
+  onConfirm: () => void,
+) {
+  confirmDestructive({
+    title: "Delete custom exercise?",
+    message: `“${name}” is a custom exercise. Removing it deletes it from your library for good. This cannot be undone.`,
+    confirmLabel: "Delete",
+    onConfirm,
+  });
+}

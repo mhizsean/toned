@@ -7,6 +7,8 @@ export type CustomExercise = {
   category: ExerciseCategory;
   equipment: string;
   repLabel: RepLabel;
+  /** Optional description shown in the info sheet and in session. */
+  notes?: string;
 };
 
 export type CustomExerciseInput = {
@@ -14,4 +16,5 @@ export type CustomExerciseInput = {
   category: ExerciseCategory;
   equipment?: string;
   repLabel: RepLabel;
+  notes?: string;
 };
