@@ -38,3 +38,10 @@ export {
   replaceLibrary,
 } from "./library";
 export type * from "./types/library";
+export {
+  clearDaySchedule,
+  getSchedule,
+  replaceSchedule,
+  upsertDaySchedule,
+} from "./schedule";
+export type * from "./types/schedule";

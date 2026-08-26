@@ -549,10 +549,10 @@ export function formatRepLabel(repLabel: RepLabel): string {
   }
 }
 
-export function filterPlannedExercisesByFocuses(
-  exercises: { name: string }[],
+export function filterPlannedExercisesByFocuses<T extends { name: string }>(
+  exercises: T[],
   focuses: ExerciseCategory[],
-): { name: string }[] {
+): T[] {
   if (focuses.length === 0) return [];
   return exercises.filter((ex) => {
     const category = findExercise(ex.name)?.category;

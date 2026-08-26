@@ -16,6 +16,7 @@ import { paramValue } from "../../utils/profile";
 import { resendOtp, verifyOtp } from "../../api/auth";
 import { getErrorMessage } from "../../api/errors";
 import { useProfileStore } from "../../store/profileStore";
+import { useWorkoutStore } from "../../store/workoutStore";
 import { syncLocalProfileFromMe } from "../../utils/sessionHydration";
 
 export default function VerifyScreen() {
@@ -64,6 +65,7 @@ export default function VerifyScreen() {
         if (hydrated.status === "unavailable") {
           await signInLocal({ email });
         }
+        void useWorkoutStore.getState().pullCloudLibraryAndCustoms();
         router.push({
           pathname: AUTH_ROUTES.getToKnowYou,
           params: { email },

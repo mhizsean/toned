@@ -13,6 +13,7 @@ import { canSubmitSignUp } from "../../utils/authForm";
 import { signUp as apiSignUp } from "../../api/auth";
 import { getErrorMessage } from "../../api/errors";
 import { useProfileStore } from "../../store/profileStore";
+import { useWorkoutStore } from "../../store/workoutStore";
 import { syncLocalProfileFromMe } from "../../utils/sessionHydration";
 
 export default function SignUpScreen() {
@@ -52,6 +53,7 @@ export default function SignUpScreen() {
           if (hydrated.status === "unavailable") {
             await signInLocal({ email: trimmed });
           }
+          void useWorkoutStore.getState().pullCloudLibraryAndCustoms();
           router.push({
             pathname: AUTH_ROUTES.getToKnowYou,
             params: { email: trimmed },

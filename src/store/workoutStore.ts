@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { DaySchedule, Session, WeeklySchedule, WorkoutSet } from '../types';
+import { DaySchedule, PlannedScheduleExercise, Session, WeeklySchedule, WorkoutSet } from '../types';
 import {
   CustomExercise,
   CustomExerciseInput,
@@ -22,6 +22,14 @@ import {
   removeLibraryItem as apiRemoveLibraryItem,
   getLibrary as apiGetLibrary,
 } from '../api/library';
+import {
+  clearDaySchedule as apiClearDaySchedule,
+  getSchedule as apiGetSchedule,
+  replaceSchedule as apiReplaceSchedule,
+  upsertDaySchedule as apiUpsertDaySchedule,
+} from '../api/schedule';
+import type { ApiDaySchedule, ScheduleResponse } from '../api/types/schedule';
+import { DAYS } from '../constants/planning';
 import {
   createCustomExercise as apiCreateCustomExercise,
   deleteCustomExercise as apiDeleteCustomExercise,
@@ -193,6 +201,90 @@ async function persistLibrary(items: LibraryItem[]) {
 
 async function persistCustomExercises(items: CustomExercise[]) {
   await AsyncStorage.setItem(CUSTOM_EXERCISES_KEY, JSON.stringify(items));
+}
+
+async function persistSchedule(schedule: WeeklySchedule) {
+  await AsyncStorage.setItem('toned_schedule', JSON.stringify(schedule));
+}
+
+function resolveScheduledExerciseId(
+  name: string,
+  existingId: string | null | undefined,
+  library: LibraryItem[],
+): string | null {
+  if (existingId) return existingId;
+  return library.find((item) => item.name === name)?.id ?? null;
+}
+
+function normalizeDayExercises(
+  exercises: PlannedScheduleExercise[],
+  library: LibraryItem[],
+): PlannedScheduleExercise[] {
+  return exercises.map((ex) => {
+    const name = toCanonicalName(ex.name);
+    const id = resolveScheduledExerciseId(name, ex.id, library);
+    return id ? { name, id } : { name };
+  });
+}
+
+function toApiDay(schedule: DaySchedule): ApiDaySchedule {
+  return {
+    type: schedule.type,
+    focuses: schedule.focuses,
+    exercises: schedule.exercises.map((ex) => ({
+      id: ex.id ?? null,
+      name: ex.name,
+    })),
+  };
+}
+
+function toApiSchedule(schedule: WeeklySchedule): Record<string, ApiDaySchedule> {
+  const body: Record<string, ApiDaySchedule> = {};
+  for (const day of DAYS) {
+    const daySchedule = schedule[day];
+    if (!daySchedule) continue;
+    body[day] = toApiDay(daySchedule);
+  }
+  return body;
+}
+
+function fromApiSchedule(
+  cloud: ScheduleResponse['schedule'],
+): WeeklySchedule {
+  const next: WeeklySchedule = {};
+  for (const [day, payload] of Object.entries(cloud)) {
+    if (!(DAYS as readonly string[]).includes(day)) continue;
+    next[day] = {
+      type: payload.type,
+      focuses: payload.focuses as DaySchedule['focuses'],
+      exercises: payload.exercises.map((ex) =>
+        ex.id ? { name: ex.name, id: ex.id } : { name: ex.name },
+      ),
+    };
+  }
+  return migrateSchedule(next);
+}
+
+function mergeSchedules(
+  local: WeeklySchedule,
+  cloud: WeeklySchedule,
+): WeeklySchedule {
+  return migrateSchedule({ ...cloud, ...local });
+}
+
+function pushScheduleSnapshot(schedule: WeeklySchedule) {
+  if (!isSignedIn()) return;
+  void apiReplaceSchedule({ schedule: toApiSchedule(schedule) }).catch(() => {});
+}
+
+function pushDayUpsert(day: string, schedule: DaySchedule) {
+  if (!isSignedIn()) return;
+  void apiUpsertDaySchedule(day, toApiDay(schedule)).catch(() => {});
+}
+
+function pushDayClear(day: string) {
+  if (!isSignedIn()) return;
+  void apiClearDaySchedule(day).catch(() => {});
 }
 
 function notesFromInput(notes?: string): string {
@@ -652,10 +744,8 @@ updateCustomExercise: async (currentName, input) => {
   await persistLibrary(updatedLibrary);
   if (name !== existing.name) {
     try {
-      await AsyncStorage.setItem(
-        'toned_schedule',
-        JSON.stringify(renamedSchedule),
-      );
+      await persistSchedule(renamedSchedule);
+      pushScheduleSnapshot(renamedSchedule);
     } catch (e) {
       console.error('Failed to persist schedule after custom rename', e);
     }
@@ -707,9 +797,10 @@ deleteCustomExercise: async (name) => {
 pullCloudLibraryAndCustoms: async () => {
   if (!isSignedIn()) return;
   try {
-    const [cloudLib, cloudCustoms] = await Promise.all([
+    const [cloudLib, cloudCustoms, cloudSchedule] = await Promise.all([
       apiGetLibrary().catch(() => null),
       apiListCustomExercises().catch(() => [] as import('../api/types/exercise').ApiExercise[]),
+      apiGetSchedule().catch(() => null),
     ]);
 
     // Merge custom exercises: cloud wins for duplicates (has server id)
@@ -745,10 +836,22 @@ pullCloudLibraryAndCustoms: async () => {
     }
     const mergedLib = Array.from(mergedLibMap.values());
 
+    const mergedSchedule = cloudSchedule
+      ? mergeSchedules(get().weeklySchedule, fromApiSchedule(cloudSchedule.schedule))
+      : get().weeklySchedule;
+
     syncCustomExercises(mergedCustoms);
-    set({ customExercises: mergedCustoms, libraryExercises: mergedLib });
+    set({
+      customExercises: mergedCustoms,
+      libraryExercises: mergedLib,
+      weeklySchedule: mergedSchedule,
+    });
     await persistCustomExercises(mergedCustoms);
     await persistLibrary(mergedLib);
+    await persistSchedule(mergedSchedule);
+    if (cloudSchedule) {
+      pushScheduleSnapshot(mergedSchedule);
+    }
   } catch {
     // Cloud pull failed; keep local state
   }
@@ -766,13 +869,10 @@ loadSchedule: async () => {
 },
 
 saveDaySchedule: async (day, schedule) => {
-  const { weeklySchedule } = get();
+  const { weeklySchedule, libraryExercises } = get();
   const normalized: DaySchedule = {
     ...schedule,
-    exercises: schedule.exercises.map((ex) => ({
-      ...ex,
-      name: toCanonicalName(ex.name),
-    })),
+    exercises: normalizeDayExercises(schedule.exercises, libraryExercises),
   };
   if (!isDayConfigured(normalized)) {
     await get().clearDaySchedule(day);
@@ -781,7 +881,8 @@ saveDaySchedule: async (day, schedule) => {
   const updated = { ...weeklySchedule, [day]: normalized };
   set({ weeklySchedule: updated });
   try {
-    await AsyncStorage.setItem('toned_schedule', JSON.stringify(updated));
+    await persistSchedule(updated);
+    pushDayUpsert(day, normalized);
   } catch (e) {
     console.error('Failed to save schedule', e);
     throw e;
@@ -794,7 +895,8 @@ clearDaySchedule: async (day) => {
   const { [day]: _removed, ...updated } = weeklySchedule;
   set({ weeklySchedule: updated });
   try {
-    await AsyncStorage.setItem('toned_schedule', JSON.stringify(updated));
+    await persistSchedule(updated);
+    pushDayClear(day);
   } catch (e) {
     console.error('Failed to clear day schedule', e);
     throw e;

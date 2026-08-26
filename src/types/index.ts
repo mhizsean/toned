@@ -40,8 +40,9 @@ export type DayPlan = {
 export type DayType = 'gym' | 'home' | 'rest';
 
 export type PlannedScheduleExercise = {
- name: string;
-}
+  name: string;
+  id?: string | null;
+};
 
 export type DaySchedule = {
   type: DayType;

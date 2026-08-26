@@ -8,8 +8,38 @@ import {
 } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useWorkoutStore } from "../workoutStore";
+import { useProfileStore } from "../profileStore";
 import { findExercise, syncCustomExercises } from "../../utils/exerciseCatalogue";
 import { libraryItemsFromNames } from "../../types/library";
+import {
+  clearDaySchedule as apiClearDaySchedule,
+  getSchedule as apiGetSchedule,
+  replaceSchedule as apiReplaceSchedule,
+  upsertDaySchedule as apiUpsertDaySchedule,
+} from "../../api/schedule";
+import { getLibrary as apiGetLibrary } from "../../api/library";
+import { listCustomExercises as apiListCustomExercises } from "../../api/exercises";
+
+jest.mock("../../api/schedule", () => ({
+  getSchedule: jest.fn(async () => ({ schedule: {}, updated_at: null })),
+  replaceSchedule: jest.fn(async () => ({ schedule: {}, updated_at: null })),
+  upsertDaySchedule: jest.fn(async () => ({ schedule: {}, updated_at: null })),
+  clearDaySchedule: jest.fn(async () => ({ schedule: {}, updated_at: null })),
+}));
+
+jest.mock("../../api/library", () => ({
+  addLibraryItem: jest.fn(async () => ({ items: [], updated_at: null })),
+  removeLibraryItem: jest.fn(async () => ({ items: [], updated_at: null })),
+  getLibrary: jest.fn(async () => ({ items: [], updated_at: null })),
+  replaceLibrary: jest.fn(async () => ({ items: [], updated_at: null })),
+}));
+
+jest.mock("../../api/exercises", () => ({
+  createCustomExercise: jest.fn(),
+  deleteCustomExercise: jest.fn(),
+  listCustomExercises: jest.fn(async () => []),
+  updateCustomExercise: jest.fn(),
+}));
 
 const ACTIVE_SESSION_KEY = "toned_active_session";
 const CUSTOM_EXERCISES_KEY = "toned_custom_exercises";
@@ -37,6 +67,32 @@ describe("workoutStore", () => {
     jest.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
     await AsyncStorage.clear();
     resetStore();
+    useProfileStore.setState({
+      profile: null,
+      loaded: true,
+      isSignedIn: false,
+    });
+    jest.mocked(apiGetSchedule).mockResolvedValue({
+      schedule: {},
+      updated_at: null,
+    });
+    jest.mocked(apiReplaceSchedule).mockResolvedValue({
+      schedule: {},
+      updated_at: null,
+    });
+    jest.mocked(apiUpsertDaySchedule).mockResolvedValue({
+      schedule: {},
+      updated_at: null,
+    });
+    jest.mocked(apiClearDaySchedule).mockResolvedValue({
+      schedule: {},
+      updated_at: null,
+    });
+    jest.mocked(apiGetLibrary).mockResolvedValue({
+      items: [],
+      updated_at: null,
+    });
+    jest.mocked(apiListCustomExercises).mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -640,6 +696,97 @@ describe("workoutStore", () => {
       });
 
       expect(useWorkoutStore.getState().weeklySchedule.Wed).toBeUndefined();
+    });
+
+    it("does not sync schedule to the API when signed out", async () => {
+      await useWorkoutStore.getState().saveDaySchedule("Mon", {
+        type: "gym",
+        focuses: ["Upper Body"],
+        exercises: [{ name: "Push-Up" }],
+      });
+
+      expect(apiUpsertDaySchedule).not.toHaveBeenCalled();
+    });
+
+    it("upserts a day to the API when signed in", async () => {
+      useProfileStore.setState({ isSignedIn: true });
+
+      await useWorkoutStore.getState().saveDaySchedule("Mon", {
+        type: "gym",
+        focuses: ["Upper Body"],
+        exercises: [{ name: "Push-Up" }],
+      });
+      await flushPromises();
+
+      expect(apiUpsertDaySchedule).toHaveBeenCalledWith("Mon", {
+        type: "gym",
+        focuses: ["Upper Body"],
+        exercises: [{ id: null, name: "Push-Up" }],
+      });
+    });
+
+    it("deletes a day from the API when signed in", async () => {
+      useProfileStore.setState({ isSignedIn: true });
+      await useWorkoutStore.getState().saveDaySchedule("Wed", {
+        type: "rest",
+        focuses: [],
+        exercises: [],
+      });
+      jest.mocked(apiUpsertDaySchedule).mockClear();
+
+      await useWorkoutStore.getState().clearDaySchedule("Wed");
+      await flushPromises();
+
+      expect(useWorkoutStore.getState().weeklySchedule.Wed).toBeUndefined();
+      expect(apiClearDaySchedule).toHaveBeenCalledWith("Wed");
+    });
+
+    it("merges cloud days the device does not have and uploads the result", async () => {
+      useProfileStore.setState({ isSignedIn: true });
+      useWorkoutStore.setState({
+        weeklySchedule: {
+          Mon: {
+            type: "gym",
+            focuses: ["Upper Body"],
+            exercises: [{ name: "Push-Up" }],
+          },
+        },
+      });
+      jest.mocked(apiGetSchedule).mockResolvedValue({
+        schedule: {
+          Fri: {
+            type: "home",
+            focuses: ["Core & Posture"],
+            exercises: [{ id: "0042", name: "Plank" }],
+          },
+        },
+        updated_at: "2026-08-18T00:00:00Z",
+      });
+
+      await useWorkoutStore.getState().pullCloudLibraryAndCustoms();
+      await flushPromises();
+
+      const { weeklySchedule } = useWorkoutStore.getState();
+      expect(weeklySchedule.Mon.exercises[0].name).toBe("Push-Up");
+      expect(weeklySchedule.Fri).toEqual({
+        type: "home",
+        focuses: ["Core & Posture"],
+        exercises: [{ name: "Plank", id: "0042" }],
+      });
+      expect(apiReplaceSchedule).toHaveBeenCalledWith({
+        schedule: {
+          Mon: {
+            type: "gym",
+            focuses: ["Upper Body"],
+            exercises: [{ id: null, name: "Push-Up" }],
+          },
+          Fri: {
+            type: "home",
+            focuses: ["Core & Posture"],
+            exercises: [{ id: "0042", name: "Plank" }],
+          },
+        },
+      });
     });
   });
 

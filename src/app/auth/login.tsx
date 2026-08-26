@@ -16,6 +16,7 @@ import { fonts } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import { canSubmitLogin } from "../../utils/authForm";
 import { useProfileStore } from "../../store/profileStore";
+import { useWorkoutStore } from "../../store/workoutStore";
 import { paramValue } from "../../utils/profile";
 import { signIn as apiSignIn } from "../../api/auth";
 import { getErrorMessage } from "../../api/errors";
@@ -52,6 +53,7 @@ export default function LoginScreen() {
         if (hydrated.status === "unavailable") {
           await signInLocal({ email: trimmed });
         }
+        void useWorkoutStore.getState().pullCloudLibraryAndCustoms();
         router.replace("/");
       } catch (err) {
         setError(getErrorMessage(err, "Could not sign in"));
