@@ -230,6 +230,7 @@ export default function SettingsScreen() {
             <ProfileAvatar
               name={profile.name}
               email={profile.email}
+              avatarId={profile.avatarId}
               testID="settings-profile-avatar"
             />
             <View style={s.accountText}>

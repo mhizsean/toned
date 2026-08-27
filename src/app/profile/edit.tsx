@@ -114,7 +114,12 @@ export default function ProfileScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <ProfilePhotoSection name={draft.name} email={draft.email} />
+          <ProfilePhotoSection
+            name={draft.name}
+            email={draft.email}
+            avatarId={draft.avatarId}
+            onChangeAvatar={(avatarId) => patchDraft({ avatarId })}
+          />
 
           <ProfilePersonalInfoSection
             name={draft.name}

@@ -1,10 +1,9 @@
-import { ReactNode, useMemo } from "react";
+import { ReactNode, useMemo, useState } from "react";
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  Alert,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -13,19 +12,29 @@ import {
 } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import ProfileAvatar from "../ProfileAvatar";
+import AvatarPickerSheet from "./AvatarPickerSheet";
 
 type Props = {
   name: string;
   email: string;
+  avatarId?: string | null;
+  onChangeAvatar?: (avatarId: string | null) => void;
   children?: ReactNode;
 };
 
-export default function ProfilePhotoSection({ name, email, children }: Props) {
+export default function ProfilePhotoSection({
+  name,
+  email,
+  avatarId = null,
+  onChangeAvatar,
+  children,
+}: Props) {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
+  const [showPicker, setShowPicker] = useState(false);
 
   const handleChangePhoto = () => {
-    Alert.alert("Change photo", "Photo upload is coming soon.");
+    setShowPicker(true);
   };
 
   return (
@@ -34,6 +43,7 @@ export default function ProfilePhotoSection({ name, email, children }: Props) {
         <ProfileAvatar
           name={name}
           email={email}
+          avatarId={avatarId}
           size={96}
           testID="profile-avatar"
         />
@@ -56,6 +66,15 @@ export default function ProfilePhotoSection({ name, email, children }: Props) {
         <Text style={s.changeLabel}>Change photo</Text>
       </TouchableOpacity>
       {children}
+      <AvatarPickerSheet
+        visible={showPicker}
+        selectedId={avatarId}
+        onClose={() => setShowPicker(false)}
+        onSelect={(id) => {
+          onChangeAvatar?.(id);
+          setShowPicker(false);
+        }}
+      />
     </View>
   );
 }

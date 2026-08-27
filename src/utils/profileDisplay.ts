@@ -7,6 +7,7 @@ import {
   WORKOUT_FREQUENCIES,
 } from "../constants/onboarding";
 import { UserProfile } from "../types/profile";
+import { formatImperialHeight } from "./metrics";
 
 export type ProfileViewRow = {
   label: string;
@@ -89,7 +90,15 @@ export function formatSessionLength(profile: UserProfile): string {
 export function formatHeight(profile: UserProfile): string {
   const height = (profile.height ?? "").trim();
   if (!height) return EMPTY_VALUE;
-  return `${height} ${profile.heightUnit || "cm"}`;
+  if ((profile.heightUnit || "cm") === "ft") {
+    if (height.includes("'")) return height;
+    const asDecimalFeet = Number(height);
+    if (Number.isFinite(asDecimalFeet)) {
+      return formatImperialHeight(asDecimalFeet * 12);
+    }
+    return height;
+  }
+  return `${height} cm`;
 }
 
 export function formatWeight(profile: UserProfile): string {

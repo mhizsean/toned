@@ -81,4 +81,13 @@ describe("profilesEqual", () => {
       }),
     ).toBe(false);
   });
+
+  it("compares avatar id", () => {
+    const base = {
+      ...EMPTY_PROFILE,
+      avatarId: "toned-avatar-01",
+    };
+    expect(profilesEqual(base, cloneProfile(base))).toBe(true);
+    expect(profilesEqual(base, { ...base, avatarId: null })).toBe(false);
+  });
 });

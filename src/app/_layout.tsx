@@ -19,7 +19,10 @@ import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { useProfileStore } from "../store/profileStore";
 import { restoreSession } from "../api/auth";
 import { getRefreshToken } from "../api/tokenStorage";
-import { syncLocalProfileFromMe } from "../utils/sessionHydration";
+import {
+  pullSignedInCloudData,
+  syncLocalProfileFromMe,
+} from "../utils/sessionHydration";
 import { ensureRemoteCatalogue } from "../utils/exerciseCatalogue";
 import { Ionicons } from "@expo/vector-icons";
 import { ThemeProvider, useTheme } from "../context/ThemeContext";
@@ -71,9 +74,6 @@ function AppLayout() {
     (state) => state.loadCustomExercises,
   );
   const loadSchedule = useWorkoutStore((state) => state.loadSchedule);
-  const pullCloudLibraryAndCustoms = useWorkoutStore(
-    (state) => state.pullCloudLibraryAndCustoms,
-  );
   const loadTemplateOverrides = useSessionTemplateStore(
     (state) => state.loadOverrides,
   );
@@ -97,12 +97,17 @@ function AppLayout() {
         (async () => {
           const refreshToken = await getRefreshToken();
           if (!refreshToken) return;
-          const session = await restoreSession();
-          if (!session) {
+          const restored = await restoreSession();
+          if (restored.status === "unauthorized") {
             await signOutLocal();
             return;
           }
+          if (restored.status !== "ok") {
+            // none / unavailable: keep the persisted local session
+            return;
+          }
 
+          const session = restored.session;
           const hydrated = await syncLocalProfileFromMe(
             session.user?.email ?? undefined,
           );
@@ -116,7 +121,7 @@ function AppLayout() {
             });
           }
           if (useProfileStore.getState().isSignedIn) {
-            void pullCloudLibraryAndCustoms();
+            void pullSignedInCloudData();
           }
         })(),
         shouldShowWelcome(),
@@ -126,6 +131,7 @@ function AppLayout() {
       await loadFinishedForToday();
 
       void ensureRemoteCatalogue();
+      void useProfileStore.getState().loadAvatars();
 
       const needsWelcome = results[7];
       setShowWelcome(needsWelcome);

@@ -98,7 +98,10 @@ describe("ForgotPasswordScreen", () => {
       });
       expect(router.push).toHaveBeenCalledWith({
         pathname: AUTH_ROUTES.resetVerify,
-        params: { email: "you@example.com" },
+        params: {
+          email: "you@example.com",
+          notice: "sent",
+        },
       });
     });
   });

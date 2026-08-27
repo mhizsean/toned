@@ -5,6 +5,7 @@ import {
   EMPTY_VALUE,
   formatBodyGoal,
   formatFrequency,
+  formatHeight,
   formatProfileDemographics,
   formatTrainLocation,
 } from "../profileDisplay";
@@ -73,5 +74,22 @@ describe("profileDisplay", () => {
         trainLocation: "commercial",
       }),
     ).toBe("🏋️ Commercial Gym");
+  });
+
+  it("formats height as feet-inches when unit is ft", () => {
+    expect(
+      formatHeight({
+        ...EMPTY_PROFILE,
+        height: "5'8",
+        heightUnit: "ft",
+      }),
+    ).toBe("5'8");
+    expect(
+      formatHeight({
+        ...EMPTY_PROFILE,
+        height: "175",
+        heightUnit: "cm",
+      }),
+    ).toBe("175 cm");
   });
 });

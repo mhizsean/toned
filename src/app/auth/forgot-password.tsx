@@ -32,10 +32,13 @@ export default function ForgotPasswordScreen() {
       setError(undefined);
       const trimmed = email.trim();
       try {
-        await forgotPassword({ email: trimmed });
+        const result = await forgotPassword({ email: trimmed });
         router.push({
           pathname: AUTH_ROUTES.resetVerify,
-          params: { email: trimmed },
+          params: {
+            email: trimmed,
+            notice: result.message,
+          },
         });
       } catch (err) {
         setError(getErrorMessage(err, "Could not send reset code"));

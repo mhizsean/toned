@@ -29,6 +29,7 @@ export type UserProfile = {
   bodyGoalDate: string;
   trainLocation: TrainLocationId | null;
   favouriteExercises: string[];
+  avatarId: string | null;
 };
 
 export const EMPTY_PROFILE: UserProfile = {
@@ -50,6 +51,7 @@ export const EMPTY_PROFILE: UserProfile = {
   bodyGoalDate: "",
   trainLocation: null,
   favouriteExercises: [],
+  avatarId: null,
 };
 
 export type SignInInput = {

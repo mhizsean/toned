@@ -60,6 +60,7 @@ export function profilesEqual(a: UserProfile, b: UserProfile): boolean {
     a.goals.length === b.goals.length &&
     a.goals.every((goal, index) => goal === b.goals[index]) &&
     aFavourites.length === bFavourites.length &&
-    aFavourites.every((name, index) => name === bFavourites[index])
+    aFavourites.every((name, index) => name === bFavourites[index]) &&
+    a.avatarId === b.avatarId
   );
 }

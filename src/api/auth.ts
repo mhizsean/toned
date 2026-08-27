@@ -23,6 +23,12 @@ export type HydrateSessionResult =
   | { status: "unauthorized" }
   | { status: "unavailable" };
 
+export type RestoreSessionResult =
+  | { status: "ok"; session: AuthSessionResponse }
+  | { status: "none" }
+  | { status: "unauthorized" }
+  | { status: "unavailable" };
+
 async function persistSession(session: AuthSessionResponse): Promise<AuthSessionResponse> {
   if (session.access_token) {
     await setAuthTokens({
@@ -87,15 +93,28 @@ export async function refreshSession(
   return persistSession(session);
 }
 
-/** Restore tokens via refresh; clears stored tokens if refresh fails. */
-export async function restoreSession(): Promise<AuthSessionResponse | null> {
+/**
+ * Restore tokens via refresh.
+ * - none: no refresh token stored
+ * - unauthorized: refresh rejected; tokens cleared
+ * - unavailable: network/server issue; tokens kept so the user stays signed in
+ */
+export async function restoreSession(): Promise<RestoreSessionResult> {
   const refreshToken = await getRefreshToken();
-  if (!refreshToken) return null;
+  if (!refreshToken) return { status: "none" };
   try {
-    return await refreshSession({ refresh_token: refreshToken });
-  } catch {
-    await clearAuthTokens();
-    return null;
+    const session = await refreshSession({ refresh_token: refreshToken });
+    if (!session.access_token) {
+      await clearAuthTokens();
+      return { status: "unauthorized" };
+    }
+    return { status: "ok", session };
+  } catch (err) {
+    if (isApiError(err) && (err.status === 400 || err.status === 401 || err.status === 403)) {
+      await clearAuthTokens();
+      return { status: "unauthorized" };
+    }
+    return { status: "unavailable" };
   }
 }
 

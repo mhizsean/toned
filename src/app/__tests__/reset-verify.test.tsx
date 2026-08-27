@@ -108,6 +108,18 @@ describe("ResetVerifyScreen", () => {
     });
   });
 
+  it("shows the backend notice including the dev OTP", () => {
+    mockUseLocalSearchParams.mockReturnValue({
+      email: "you@example.com",
+      notice: "Dev OTP enabled — email not sent. Enter code 000000.",
+    });
+    renderResetVerify();
+
+    expect(
+      screen.getByText("Dev OTP enabled — email not sent. Enter code 000000."),
+    ).toBeTruthy();
+  });
+
   it("shows an error for the wrong code", async () => {
     mockVerifyOtp.mockRejectedValue(new ApiError(400, "That code isn't right"));
     renderResetVerify();

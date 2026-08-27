@@ -83,6 +83,7 @@ export default function ProfileViewScreen() {
           <ProfileAvatar
             name={name}
             email={profile.email}
+            avatarId={profile.avatarId}
             size={96}
             testID="profile-view-avatar"
           />

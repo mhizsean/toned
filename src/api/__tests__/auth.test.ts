@@ -114,22 +114,35 @@ describe("auth api", () => {
       }),
     );
 
-    const session = await restoreSession();
-    expect(session?.access_token).toBe("new-access");
+    const result = await restoreSession();
+    expect(result.status).toBe("ok");
+    expect(result.status === "ok" && result.session.access_token).toBe("new-access");
     expect(await getAccessToken()).toBe("new-access");
     expect(String(fetchMock.mock.calls[0][0])).toContain("/auth/refresh");
   });
 
-  it("clears tokens when restoreSession refresh fails", async () => {
+  it("clears tokens when restoreSession refresh is rejected", async () => {
     await setAuthTokens({
       accessToken: "old",
       refreshToken: "bad",
     });
     fetchMock.mockResolvedValue(jsonResponse({ detail: "invalid" }, 401));
 
-    const session = await restoreSession();
-    expect(session).toBeNull();
+    const result = await restoreSession();
+    expect(result.status).toBe("unauthorized");
     expect(await getAccessToken()).toBeNull();
+  });
+
+  it("keeps tokens when restoreSession cannot reach the server", async () => {
+    await setAuthTokens({
+      accessToken: "old",
+      refreshToken: "refresh-me",
+    });
+    fetchMock.mockRejectedValue(new TypeError("Network request failed"));
+
+    const result = await restoreSession();
+    expect(result.status).toBe("unavailable");
+    expect(await getAccessToken()).toBe("old");
   });
 
   it("posts reset-data with the stored access token", async () => {

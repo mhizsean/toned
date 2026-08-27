@@ -3,6 +3,7 @@ import {
   type HydrateSessionResult,
 } from "../api/auth";
 import { useProfileStore } from "../store/profileStore";
+import { useWorkoutStore } from "../store/workoutStore";
 
 /**
  * Apply GET /auth/me to the local profile store.
@@ -27,4 +28,11 @@ export async function syncLocalProfileFromMe(
   }
 
   return result;
+}
+
+/** Pull library, schedule, and profile after a session is confirmed. */
+export function pullSignedInCloudData() {
+  void useWorkoutStore.getState().pullCloudLibraryAndCustoms();
+  void useProfileStore.getState().pullCloudProfile();
+  void useProfileStore.getState().loadAvatars();
 }

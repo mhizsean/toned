@@ -21,6 +21,7 @@ jest.mock("../../api/auth", () => ({
 jest.mock("../../utils/sessionHydration", () => ({
   syncLocalProfileFromMe: (...args: Parameters<typeof syncLocalProfileFromMe>) =>
     mockSyncLocalProfileFromMe(...args),
+  pullSignedInCloudData: jest.fn(),
 }));
 
 jest.mock("@expo/vector-icons", () => {

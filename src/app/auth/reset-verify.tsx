@@ -18,8 +18,13 @@ import { getErrorMessage } from "../../api/errors";
 
 export default function ResetVerifyScreen() {
   const { colors } = useTheme();
-  const { email: emailParam } = useLocalSearchParams<{ email?: string }>();
+  const { email: emailParam, notice: noticeParam } = useLocalSearchParams<{
+    email?: string;
+    notice?: string;
+  }>();
   const email = paramValue(emailParam)?.trim() || "";
+  const initialNotice = paramValue(noticeParam)?.trim() || "";
+  const [notice, setNotice] = useState(initialNotice);
 
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | undefined>();
@@ -71,7 +76,8 @@ export default function ResetVerifyScreen() {
       setError(undefined);
       setCode("");
       try {
-        await forgotPassword({ email });
+        const result = await forgotPassword({ email });
+        if (result.message) setNotice(result.message);
         setTimerKey((key) => key + 1);
       } catch (err) {
         setError(getErrorMessage(err, "Could not resend code"));
@@ -109,6 +115,13 @@ export default function ResetVerifyScreen() {
           >
             {error}
           </Text>
+        ) : notice ? (
+          <Text
+            style={[styles.notice, { color: colors.subtext }]}
+            testID="auth-reset-verify-notice"
+          >
+            {notice}
+          </Text>
         ) : null}
         <Text style={[styles.timer, { color: colors.muted }]}>
           {expired
@@ -142,6 +155,13 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 13,
     textAlign: "center",
+  },
+  notice: {
+    marginTop: 10,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    textAlign: "center",
+    lineHeight: 18,
   },
   timer: {
     marginTop: 16,

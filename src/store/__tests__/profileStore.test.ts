@@ -1,22 +1,77 @@
-import { beforeEach, describe, expect, it } from "@jest/globals";
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   PROFILE_STORAGE_KEY,
   useProfileStore,
 } from "../profileStore";
+import {
+  getProfile as apiGetProfile,
+  listAvatars as apiListAvatars,
+  updateProfile as apiUpdateProfile,
+} from "../../api/profile";
+import type { ProfileResponse } from "../../api/types/profile";
+
+jest.mock("../../api/profile", () => ({
+  getProfile: jest.fn(),
+  updateProfile: jest.fn(),
+  listAvatars: jest.fn(),
+}));
+
+function emptyCloudProfile(
+  overrides: Partial<ProfileResponse> = {},
+): ProfileResponse {
+  return {
+    name: "",
+    age: "",
+    gender: null,
+    goals: [],
+    frequency: null,
+    experience: null,
+    session_length: null,
+    limitations: "",
+    height: "",
+    height_unit: "cm",
+    weight: "",
+    weight_unit: "kg",
+    body_goal: "",
+    body_goal_date: "",
+    train_location: null,
+    favourite_exercises: [],
+    avatar_id: null,
+    updated_at: null,
+    ...overrides,
+  };
+}
 
 function resetStore() {
   useProfileStore.setState({
     profile: null,
     loaded: false,
     isSignedIn: false,
+    avatars: [],
   });
+}
+
+function flushPromises() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 describe("profileStore", () => {
   beforeEach(async () => {
     await AsyncStorage.clear();
     resetStore();
+    jest.mocked(apiGetProfile).mockReset();
+    jest.mocked(apiUpdateProfile).mockReset();
+    jest.mocked(apiListAvatars).mockReset();
+    jest.mocked(apiGetProfile).mockResolvedValue(emptyCloudProfile());
+    jest.mocked(apiUpdateProfile).mockResolvedValue(
+      emptyCloudProfile({ updated_at: "2026-08-27T00:00:00Z" }),
+    );
+    jest.mocked(apiListAvatars).mockResolvedValue({
+      avatars: [
+        { id: "toned-avatar-01", url: "/profile/avatars/toned-avatar-01" },
+      ],
+    });
   });
 
   it("starts signed out", () => {
@@ -72,6 +127,7 @@ describe("profileStore", () => {
       bodyGoalDate: "",
       trainLocation: null,
       favouriteExercises: [],
+      avatarId: null,
     });
   });
 
@@ -102,5 +158,50 @@ describe("profileStore", () => {
     expect(useProfileStore.getState().isSignedIn).toBe(false);
     expect(useProfileStore.getState().profile).toBeNull();
     await expect(AsyncStorage.getItem(PROFILE_STORAGE_KEY)).resolves.toBeNull();
+  });
+
+  it("loads avatars from the backend catalogue", async () => {
+    await useProfileStore.getState().loadAvatars();
+
+    expect(useProfileStore.getState().avatars).toEqual([
+      { id: "toned-avatar-01", url: "/profile/avatars/toned-avatar-01" },
+    ]);
+  });
+
+  it("pushes profile edits including avatar to the API", async () => {
+    await useProfileStore.getState().signIn({
+      email: "sean@example.com",
+      id: "user-1",
+    });
+    await useProfileStore.getState().updateProfile({
+      avatarId: "toned-avatar-01",
+    });
+    await flushPromises();
+
+    expect(useProfileStore.getState().profile?.avatarId).toBe("toned-avatar-01");
+    expect(apiUpdateProfile).toHaveBeenCalledWith(
+      expect.objectContaining({ avatar_id: "toned-avatar-01" }),
+    );
+  });
+
+  it("pulls cloud profile fields onto the local store", async () => {
+    await useProfileStore.getState().signIn({
+      email: "sean@example.com",
+      id: "user-1",
+    });
+    jest.mocked(apiGetProfile).mockResolvedValue(
+      emptyCloudProfile({
+        name: "Sam",
+        age: "28",
+        avatar_id: "toned-avatar-02",
+        updated_at: "2026-08-27T00:00:00Z",
+      }),
+    );
+
+    await useProfileStore.getState().pullCloudProfile();
+
+    expect(useProfileStore.getState().profile?.name).toBe("Sam");
+    expect(useProfileStore.getState().profile?.age).toBe("28");
+    expect(useProfileStore.getState().profile?.avatarId).toBe("toned-avatar-02");
   });
 });

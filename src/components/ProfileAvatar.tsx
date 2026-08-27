@@ -1,13 +1,15 @@
-import { useMemo } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { View, Text, StyleSheet, Image } from "react-native";
 import { fonts, ColorScheme, primaryButtonLabelDark } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { getAvatarInitial } from "../utils/profile";
+import { avatarImageUrl } from "../utils/avatarUrl";
 
 type Props = {
   name: string;
   email?: string;
   size?: number;
+  avatarId?: string | null;
   testID?: string;
 };
 
@@ -15,11 +17,30 @@ export default function ProfileAvatar({
   name,
   email = "",
   size = 48,
+  avatarId,
   testID,
 }: Props) {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors, size), [colors, size]);
   const initial = getAvatarInitial(name, email);
+  const [imageFailed, setImageFailed] = useState(false);
+  const showImage = Boolean(avatarId) && !imageFailed;
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [avatarId]);
+
+  if (showImage && avatarId) {
+    return (
+      <Image
+        source={{ uri: avatarImageUrl(avatarId) }}
+        style={s.avatar}
+        testID={testID}
+        accessibilityLabel="Profile photo"
+        onError={() => setImageFailed(true)}
+      />
+    );
+  }
 
   return (
     <View style={s.avatar} testID={testID} accessibilityLabel={`Avatar ${initial}`}>

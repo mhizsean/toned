@@ -1,6 +1,5 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
-import { Alert } from "react-native";
 import {
   render,
   screen,
@@ -29,6 +28,35 @@ jest.mock("expo-router", () => ({
     back: jest.fn(),
     replace: jest.fn(),
   },
+}));
+
+jest.mock("../../api/profile", () => ({
+  getProfile: jest.fn(async () => ({
+    name: "",
+    age: "",
+    gender: null,
+    goals: [],
+    frequency: null,
+    experience: null,
+    session_length: null,
+    limitations: "",
+    height: "",
+    height_unit: "cm",
+    weight: "",
+    weight_unit: "kg",
+    body_goal: "",
+    body_goal_date: "",
+    train_location: null,
+    favourite_exercises: [],
+    avatar_id: null,
+    updated_at: null,
+  })),
+  updateProfile: jest.fn(async () => ({})),
+  listAvatars: jest.fn(async () => ({
+    avatars: [
+      { id: "toned-avatar-01", url: "/profile/avatars/toned-avatar-01" },
+    ],
+  })),
 }));
 
 jest.mock("../../components/TemplateExercisePicker", () => {
@@ -99,6 +127,7 @@ describe("ProfileScreen", () => {
     useProfileStore.setState({
       isSignedIn: true,
       loaded: true,
+      avatars: [],
       profile: {
         ...SIGNED_IN_PROFILE,
         goals: [...SIGNED_IN_PROFILE.goals],
@@ -222,17 +251,24 @@ describe("ProfileScreen", () => {
     expect(router.back).toHaveBeenCalled();
   });
 
-  it("shows a coming soon alert for change photo", () => {
-    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  it("opens the avatar picker and saves the selected portrait", async () => {
+    useProfileStore.setState({
+      avatars: [
+        { id: "toned-avatar-01", url: "/profile/avatars/toned-avatar-01" },
+      ],
+    });
     renderProfile();
 
     fireEvent.press(screen.getByTestId("profile-change-photo"));
 
-    expect(alert).toHaveBeenCalledWith(
-      "Change photo",
-      "Photo upload is coming soon.",
-    );
-    alert.mockRestore();
+    expect(screen.getByTestId("avatar-picker-sheet")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("avatar-picker-toned-avatar-01"));
+    fireEvent.press(screen.getByTestId("profile-save-footer"));
+
+    await waitFor(() => {
+      expect(router.back).toHaveBeenCalled();
+    });
+    expect(useProfileStore.getState().profile?.avatarId).toBe("toned-avatar-01");
   });
 
   it("redirects signed-out users to settings", () => {

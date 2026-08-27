@@ -7,19 +7,46 @@ import {
   UserProfile,
 } from "../types/profile";
 import { displayNameFromEmail } from "../utils/profile";
+import {
+  getProfile as apiGetProfile,
+  listAvatars as apiListAvatars,
+  updateProfile as apiUpdateProfile,
+} from "../api/profile";
+import type {
+  ProfileAvatarOption,
+  ProfileResponse,
+  ProfileUpdateRequest,
+} from "../api/types/profile";
+import {
+  ExperienceLevelId,
+  GenderId,
+  SessionLengthId,
+  TrainingGoalId,
+  TrainLocationId,
+  WorkoutFrequencyId,
+} from "../constants/onboarding";
+import type { HeightUnit, WeightUnit } from "../types/profile";
 
 export const PROFILE_STORAGE_KEY = "toned_user_profile";
+const AVATARS_CACHE_KEY = "toned_profile_avatars";
 
 type ProfileStore = {
   profile: UserProfile | null;
   loaded: boolean;
   isSignedIn: boolean;
+  avatars: ProfileAvatarOption[];
   loadProfile: () => Promise<void>;
+  loadAvatars: () => Promise<void>;
   signIn: (input: SignInInput) => Promise<void>;
   completeOnboarding: (input: CompleteOnboardingInput) => Promise<void>;
   updateProfile: (patch: Partial<UserProfile>) => Promise<void>;
+  pullCloudProfile: () => Promise<void>;
   signOut: () => Promise<void>;
 };
+
+function isSignedInUser(): boolean {
+  return useProfileStore.getState().isSignedIn;
+}
 
 async function persist(profile: UserProfile | null) {
   if (!profile) {
@@ -29,10 +56,75 @@ async function persist(profile: UserProfile | null) {
   await AsyncStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
 }
 
+function fromApiProfile(api: ProfileResponse, current: UserProfile): UserProfile {
+  return {
+    ...current,
+    name: api.name || current.name,
+    age: api.age ?? "",
+    gender: (api.gender as GenderId | null) ?? null,
+    goals: Array.isArray(api.goals) ? (api.goals as TrainingGoalId[]) : [],
+    frequency: (api.frequency as WorkoutFrequencyId | null) ?? null,
+    experience: (api.experience as ExperienceLevelId | null) ?? null,
+    sessionLength: (api.session_length as SessionLengthId | null) ?? null,
+    limitations: api.limitations ?? "",
+    height: api.height ?? "",
+    heightUnit: (api.height_unit as HeightUnit) ?? "cm",
+    weight: api.weight ?? "",
+    weightUnit: (api.weight_unit as WeightUnit) ?? "kg",
+    bodyGoal: api.body_goal ?? "",
+    bodyGoalDate: api.body_goal_date ?? "",
+    trainLocation: (api.train_location as TrainLocationId | null) ?? null,
+    favouriteExercises: Array.isArray(api.favourite_exercises)
+      ? api.favourite_exercises
+      : [],
+    avatarId: api.avatar_id ?? null,
+  };
+}
+
+function toApiProfile(profile: UserProfile): ProfileUpdateRequest {
+  return {
+    name: profile.name,
+    age: profile.age,
+    gender: profile.gender,
+    goals: profile.goals,
+    frequency: profile.frequency,
+    experience: profile.experience,
+    session_length: profile.sessionLength,
+    limitations: profile.limitations,
+    height: profile.height,
+    height_unit: profile.heightUnit,
+    weight: profile.weight,
+    weight_unit: profile.weightUnit,
+    body_goal: profile.bodyGoal,
+    body_goal_date: profile.bodyGoalDate,
+    train_location: profile.trainLocation,
+    favourite_exercises: profile.favouriteExercises,
+    avatar_id: profile.avatarId,
+  };
+}
+
+function pushProfile(profile: UserProfile) {
+  if (!isSignedInUser()) return;
+  void apiUpdateProfile(toApiProfile(profile)).catch(() => {});
+}
+
+function hydrateLocal(parsed: Partial<UserProfile>): UserProfile {
+  return {
+    ...EMPTY_PROFILE,
+    ...parsed,
+    goals: Array.isArray(parsed.goals) ? parsed.goals : [],
+    favouriteExercises: Array.isArray(parsed.favouriteExercises)
+      ? parsed.favouriteExercises
+      : [],
+    avatarId: parsed.avatarId ?? null,
+  };
+}
+
 export const useProfileStore = create<ProfileStore>((set, get) => ({
   profile: null,
   loaded: false,
   isSignedIn: false,
+  avatars: [],
 
   loadProfile: async () => {
     try {
@@ -43,19 +135,34 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
       }
       const parsed = JSON.parse(raw) as Partial<UserProfile>;
       set({
-        profile: {
-          ...EMPTY_PROFILE,
-          ...parsed,
-          goals: Array.isArray(parsed.goals) ? parsed.goals : [],
-          favouriteExercises: Array.isArray(parsed.favouriteExercises)
-            ? parsed.favouriteExercises
-            : [],
-        },
+        profile: hydrateLocal(parsed),
         isSignedIn: Boolean(parsed?.email),
         loaded: true,
       });
     } catch {
       set({ profile: null, isSignedIn: false, loaded: true });
+    }
+  },
+
+  loadAvatars: async () => {
+    try {
+      const cached = await AsyncStorage.getItem(AVATARS_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached) as ProfileAvatarOption[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          set({ avatars: parsed });
+        }
+      }
+    } catch {
+      // keep current
+    }
+    try {
+      const result = await apiListAvatars();
+      const avatars = result.avatars ?? [];
+      set({ avatars });
+      await AsyncStorage.setItem(AVATARS_CACHE_KEY, JSON.stringify(avatars));
+    } catch {
+      // keep cache
     }
   },
 
@@ -78,6 +185,7 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
     const next: UserProfile = {
       ...EMPTY_PROFILE,
       id: existing?.id ?? null,
+      avatarId: existing?.avatarId ?? null,
       email: input.email.trim(),
       name: input.name.trim(),
       age: input.age?.trim() ?? "",
@@ -88,6 +196,7 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
     };
     set({ profile: next, isSignedIn: true, loaded: true });
     await persist(next);
+    pushProfile(next);
   },
 
   updateProfile: async (patch) => {
@@ -96,6 +205,27 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
     const next = { ...current, ...patch };
     set({ profile: next, isSignedIn: true });
     await persist(next);
+    pushProfile(next);
+  },
+
+  pullCloudProfile: async () => {
+    if (!get().isSignedIn) return;
+    try {
+      const cloud = await apiGetProfile();
+      const current = get().profile;
+      if (!current) return;
+      if (cloud.updated_at) {
+        const next = fromApiProfile(cloud, current);
+        set({ profile: next });
+        await persist(next);
+        return;
+      }
+      if (current.name.trim()) {
+        pushProfile(current);
+      }
+    } catch {
+      // keep local
+    }
   },
 
   signOut: async () => {

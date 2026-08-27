@@ -7,6 +7,7 @@ import { useTheme } from "../../context/ThemeContext";
 import {
   convertHeight,
   convertWeight,
+  sanitizeHeightInput,
   sanitizeMetricInput,
 } from "../../utils/metrics";
 
@@ -52,11 +53,13 @@ export default function ProfileBodyMetricsSection({
               style={s.input}
               value={height}
               onChangeText={(value) =>
-                onChangeHeight(sanitizeMetricInput(value))
+                onChangeHeight(sanitizeHeightInput(value, heightUnit))
               }
-              placeholder="—"
+              placeholder={heightUnit === "ft" ? "5'8" : "—"}
               placeholderTextColor={colors.muted}
-              keyboardType="decimal-pad"
+              keyboardType={
+                heightUnit === "ft" ? "numbers-and-punctuation" : "decimal-pad"
+              }
               selectionColor={colors.amber}
               testID="profile-height-input"
               accessibilityLabel="Height"

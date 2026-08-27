@@ -45,3 +45,5 @@ export {
   upsertDaySchedule,
 } from "./schedule";
 export type * from "./types/schedule";
+export { getProfile, listAvatars, updateProfile } from "./profile";
+export type * from "./types/profile";

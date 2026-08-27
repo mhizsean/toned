@@ -30,7 +30,11 @@ export async function refreshAccessToken(): Promise<string | null> {
       });
 
       if (!response.ok) {
-        await clearAuthTokens();
+        // Only drop the session when the refresh token is actually rejected.
+        // Network / 5xx must not sign the user out.
+        if (response.status === 400 || response.status === 401 || response.status === 403) {
+          await clearAuthTokens();
+        }
         return null;
       }
 
