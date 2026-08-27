@@ -1,38 +1,41 @@
 import { describe, expect, it } from "@jest/globals";
-import { SESSION_TEMPLATES } from "../../data/sessionTemplates";
+import {
+  FULL_BODY_RECOVERY,
+  GLUTES_LEGS_WARMUP,
+  HIIT_BIKE,
+  TEST_SESSION_TEMPLATES,
+  UPPER_BODY_COOLDOWN,
+  UPPER_BODY_WARMUP,
+} from "../../test-utils/sessionTemplateFixtures";
 import {
   exerciseNamesFromTemplate,
   groupTemplatesForDaySetup,
   templateMatchesDayFocuses,
 } from "../daySetupTemplates";
 
-const upperWarmup = SESSION_TEMPLATES.find(
-  (template) => template.id === "upper-body-warmup",
-)!;
-const glutesWarmup = SESSION_TEMPLATES.find(
-  (template) => template.id === "glutes-legs-warmup",
-)!;
-const fullBody = SESSION_TEMPLATES.find(
-  (template) => template.id === "full-body-recovery",
-)!;
-const cardio = SESSION_TEMPLATES.find(
-  (template) => template.id === "hiit-bike",
-)!;
-
 describe("daySetupTemplates", () => {
   it("matches templates by day focus, including full-body templates", () => {
-    expect(templateMatchesDayFocuses(upperWarmup, ["Upper Body"])).toBe(true);
-    expect(templateMatchesDayFocuses(glutesWarmup, ["Upper Body"])).toBe(false);
-    expect(templateMatchesDayFocuses(fullBody, ["Upper Body"])).toBe(true);
-    expect(templateMatchesDayFocuses(cardio, ["Upper Body"])).toBe(false);
-    expect(templateMatchesDayFocuses(glutesWarmup, ["Full Body"])).toBe(true);
-    expect(templateMatchesDayFocuses(upperWarmup, [])).toBe(false);
+    expect(templateMatchesDayFocuses(UPPER_BODY_WARMUP, ["Upper Body"])).toBe(
+      true,
+    );
+    expect(templateMatchesDayFocuses(GLUTES_LEGS_WARMUP, ["Upper Body"])).toBe(
+      false,
+    );
+    expect(templateMatchesDayFocuses(FULL_BODY_RECOVERY, ["Upper Body"])).toBe(
+      true,
+    );
+    expect(templateMatchesDayFocuses(HIIT_BIKE, ["Upper Body"])).toBe(false);
+    expect(templateMatchesDayFocuses(GLUTES_LEGS_WARMUP, ["Full Body"])).toBe(
+      true,
+    );
+    expect(templateMatchesDayFocuses(UPPER_BODY_WARMUP, [])).toBe(false);
   });
 
   it("groups matching templates first", () => {
-    const { matching, other } = groupTemplatesForDaySetup(SESSION_TEMPLATES, [
-      "Upper Body",
-    ]);
+    const { matching, other } = groupTemplatesForDaySetup(
+      TEST_SESSION_TEMPLATES,
+      ["Upper Body"],
+    );
 
     expect(matching.map((template) => template.id)).toEqual(
       expect.arrayContaining([
@@ -47,10 +50,11 @@ describe("daySetupTemplates", () => {
     expect(other.map((template) => template.id)).toEqual(
       expect.arrayContaining(["glutes-legs-warmup", "hiit-bike"]),
     );
+    expect(matching).toContainEqual(UPPER_BODY_COOLDOWN);
   });
 
   it("copies unique canonical names and ignores sets/reps", () => {
-    expect(exerciseNamesFromTemplate(glutesWarmup)).toEqual([
+    expect(exerciseNamesFromTemplate(GLUTES_LEGS_WARMUP)).toEqual([
       "Glute Bridge (Bodyweight)",
       "Banded Lateral Walk",
       "Bodyweight Squat",
@@ -62,7 +66,7 @@ describe("daySetupTemplates", () => {
   it("dedupes aliases to one catalogue name", () => {
     expect(
       exerciseNamesFromTemplate({
-        ...glutesWarmup,
+        ...GLUTES_LEGS_WARMUP,
         exercises: [
           { name: "RDL", sets: 3, reps: 12 },
           { name: "Romanian Deadlift (RDL)", sets: 1, reps: 8 },

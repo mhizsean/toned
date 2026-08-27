@@ -37,15 +37,11 @@ export default function SessionsScreen() {
   const { tab } = useLocalSearchParams<{ tab?: string }>();
   const getTemplates = useSessionTemplateStore((state) => state.getTemplates);
   const overrides = useSessionTemplateStore((state) => state.overrides);
-  const removedIds = useSessionTemplateStore((state) => state.removedIds);
+  const catalogue = useSessionTemplateStore((state) => state.catalogue);
   const [filter, setFilter] = useState<SessionTemplateFilter>(() =>
     parseSessionTemplateFilter(tab),
   );
   const [sort, setSort] = useState<SessionTemplateSort>("default");
-
-  useEffect(() => {
-    void useSessionTemplateStore.getState().pullCloudTemplates();
-  }, []);
 
   useEffect(() => {
     setFilter(parseSessionTemplateFilter(tab));
@@ -57,7 +53,7 @@ export default function SessionsScreen() {
         filterSessionTemplates(getTemplates(), filter),
         sort,
       ),
-    [filter, sort, getTemplates, overrides, removedIds],
+    [filter, sort, getTemplates, overrides, catalogue],
   );
 
   const sortActive = sort !== "default";

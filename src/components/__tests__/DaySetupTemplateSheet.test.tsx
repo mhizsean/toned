@@ -5,7 +5,7 @@ import DaySetupTemplateSheet from "../DaySetupTemplateSheet";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useSessionTemplateStore } from "../../store/sessionTemplateStore";
-import { SESSION_TEMPLATES } from "../../data/sessionTemplates";
+import { TEST_SESSION_TEMPLATES } from "../../test-utils/sessionTemplateFixtures";
 
 const TEST_SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -49,15 +49,15 @@ describe("DaySetupTemplateSheet", () => {
   afterEach(() => {
     cleanup();
     useSessionTemplateStore.setState({
+      catalogue: TEST_SESSION_TEMPLATES,
       overrides: {},
-      removedIds: [],
       loaded: true,
     });
   });
   it("groups matching templates and reports a selection", () => {
     useSessionTemplateStore.setState({
+      catalogue: TEST_SESSION_TEMPLATES,
       overrides: {},
-      removedIds: [],
       loaded: true,
     });
     const { onSelectTemplate, onClose } = renderSheet();
@@ -76,8 +76,8 @@ describe("DaySetupTemplateSheet", () => {
 
   it("shows an empty state when every template has been removed", () => {
     useSessionTemplateStore.setState({
+      catalogue: [],
       overrides: {},
-      removedIds: SESSION_TEMPLATES.map((template) => template.id),
       loaded: true,
     });
 

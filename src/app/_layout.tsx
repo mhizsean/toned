@@ -74,9 +74,7 @@ function AppLayout() {
     (state) => state.loadCustomExercises,
   );
   const loadSchedule = useWorkoutStore((state) => state.loadSchedule);
-  const loadTemplateOverrides = useSessionTemplateStore(
-    (state) => state.loadOverrides,
-  );
+  const loadTemplates = useSessionTemplateStore((state) => state.loadTemplates);
   const loadProfile = useProfileStore((state) => state.loadProfile);
   const signInLocal = useProfileStore((state) => state.signIn);
   const signOutLocal = useProfileStore((state) => state.signOut);
@@ -91,7 +89,7 @@ function AppLayout() {
         loadCustomExercises(),
         loadLibrary(),
         loadSchedule(),
-        loadTemplateOverrides(),
+        loadTemplates(),
         loadSessions(),
         loadProfile(),
         (async () => {

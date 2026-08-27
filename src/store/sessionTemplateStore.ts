@@ -12,22 +12,19 @@ import {
   templateToCreateBody,
   templateToUpdateBody,
 } from "../api/types/templates";
-import {
-  SESSION_TEMPLATES,
-  SessionTemplate,
-  getSessionTemplateById as getBuiltInTemplate,
-} from "../data/sessionTemplates";
+import { SessionTemplate } from "../data/sessionTemplates";
 import { useProfileStore } from "./profileStore";
 
-const OVERRIDES_KEY = "toned_session_template_overrides";
-const REMOVED_KEY = "toned_session_template_removed";
-const CLOUD_IDS_KEY = "toned_session_template_cloud_ids";
+const LEGACY_OVERRIDES_KEY = "toned_session_template_overrides";
+const LEGACY_REMOVED_KEY = "toned_session_template_removed";
+const LEGACY_CLOUD_IDS_KEY = "toned_session_template_cloud_ids";
 
 type SessionTemplateStore = {
+  catalogue: SessionTemplate[];
   overrides: Record<string, SessionTemplate>;
-  removedIds: string[];
   cloudIds: Record<string, string>;
   loaded: boolean;
+  loadTemplates: () => Promise<void>;
   loadOverrides: () => Promise<void>;
   pullCloudTemplates: () => Promise<void>;
   saveTemplate: (template: SessionTemplate) => Promise<void>;
@@ -45,21 +42,14 @@ function isSignedIn(): boolean {
   return useProfileStore.getState().isSignedIn;
 }
 
-function persistLocal(
-  overrides: Record<string, SessionTemplate>,
-  removedIds: string[],
-  cloudIds: Record<string, string>,
-) {
-  return Promise.all([
-    AsyncStorage.setItem(OVERRIDES_KEY, JSON.stringify(overrides)),
-    AsyncStorage.setItem(REMOVED_KEY, JSON.stringify(removedIds)),
-    AsyncStorage.setItem(CLOUD_IDS_KEY, JSON.stringify(cloudIds)),
-  ]);
+function isSystemTemplate(id: string, catalogue: SessionTemplate[]): boolean {
+  return catalogue.some((template) => template.id === id);
 }
 
 async function persistCloudSave(
   template: SessionTemplate,
   cloudIds: Record<string, string>,
+  catalogue: SessionTemplate[],
 ): Promise<string | null> {
   const existingCloudId = cloudIds[template.id];
   if (existingCloudId) {
@@ -70,8 +60,7 @@ async function persistCloudSave(
     return updated.id;
   }
 
-  const builtIn = getBuiltInTemplate(template.id);
-  if (builtIn) {
+  if (isSystemTemplate(template.id, catalogue)) {
     const copy = await saveTemplateCopy(template.id);
     const updated = await updateTemplate(
       copy.id,
@@ -86,125 +75,116 @@ async function persistCloudSave(
 
 export const useSessionTemplateStore = create<SessionTemplateStore>(
   (set, get) => ({
+    catalogue: [],
     overrides: {},
-    removedIds: [],
     cloudIds: {},
     loaded: false,
 
-    loadOverrides: async () => {
-      try {
-        const [overridesData, removedData, cloudIdsData] = await Promise.all([
-          AsyncStorage.getItem(OVERRIDES_KEY),
-          AsyncStorage.getItem(REMOVED_KEY),
-          AsyncStorage.getItem(CLOUD_IDS_KEY),
-        ]);
-        const overrides = overridesData
-          ? (JSON.parse(overridesData) as Record<string, SessionTemplate>)
-          : {};
-        const removedIds = removedData
-          ? (JSON.parse(removedData) as string[])
-          : [];
-        const cloudIds = cloudIdsData
-          ? (JSON.parse(cloudIdsData) as Record<string, string>)
-          : {};
-        set({
-          overrides: overrides ?? {},
-          removedIds: Array.isArray(removedIds) ? removedIds : [],
-          cloudIds: cloudIds ?? {},
-          loaded: true,
-        });
-      } catch {
-        set({ loaded: true, overrides: {}, removedIds: [], cloudIds: {} });
-      }
-    },
+    loadTemplates: async () => {
+      await AsyncStorage.multiRemove([
+        LEGACY_OVERRIDES_KEY,
+        LEGACY_REMOVED_KEY,
+        LEGACY_CLOUD_IDS_KEY,
+      ]).catch(() => {});
 
-    pullCloudTemplates: async () => {
-      if (!isSignedIn()) return;
       try {
-        const { items } = await listTemplates({ auth: true });
-        const nextOverrides = { ...get().overrides };
-        const nextCloudIds = { ...get().cloudIds };
+        const { items } = await listTemplates({ auth: isSignedIn() });
+        const system = items
+          .filter((item) => item.source === "system")
+          .map(templateFromApi);
+        const overrides: Record<string, SessionTemplate> = {};
+        const cloudIds: Record<string, string> = {};
         for (const item of items) {
           if (item.source !== "user") continue;
           const mapped = templateFromApi(item);
-          nextOverrides[mapped.id] = mapped;
-          nextCloudIds[mapped.id] = item.id;
+          overrides[mapped.id] = mapped;
+          cloudIds[mapped.id] = item.id;
         }
-        set({ overrides: nextOverrides, cloudIds: nextCloudIds });
-        await persistLocal(nextOverrides, get().removedIds, nextCloudIds);
+        set({
+          catalogue: system,
+          overrides,
+          cloudIds,
+          loaded: true,
+        });
       } catch {
-        // Keep local copies if the pull fails.
+        set({ loaded: true });
       }
+    },
+
+    loadOverrides: async () => {
+      await get().loadTemplates();
+    },
+
+    pullCloudTemplates: async () => {
+      await get().loadTemplates();
     },
 
     saveTemplate: async (template) => {
-      const toSave = withSavedSource(template);
-      const removedIds = get().removedIds.filter((id) => id !== toSave.id);
-      const overrides = { ...get().overrides, [toSave.id]: toSave };
-      const cloudIds = get().cloudIds;
-      set({ overrides, removedIds });
-      await persistLocal(overrides, removedIds, cloudIds);
-
       if (!isSignedIn()) return;
-      void persistCloudSave(toSave, cloudIds)
-        .then(async (cloudId) => {
-          if (!cloudId) return;
-          const latest = get();
-          if (latest.cloudIds[toSave.id] === cloudId) return;
-          const nextCloudIds = { ...latest.cloudIds, [toSave.id]: cloudId };
-          set({ cloudIds: nextCloudIds });
-          await persistLocal(latest.overrides, latest.removedIds, nextCloudIds);
-        })
-        .catch(() => {});
+      const toSave = withSavedSource(template);
+      const overrides = { ...get().overrides, [toSave.id]: toSave };
+      set({ overrides });
+
+      try {
+        const cloudId = await persistCloudSave(
+          toSave,
+          get().cloudIds,
+          get().catalogue,
+        );
+        if (cloudId && get().cloudIds[toSave.id] !== cloudId) {
+          set({ cloudIds: { ...get().cloudIds, [toSave.id]: cloudId } });
+        }
+      } catch {
+        // Keep the in-memory copy for this session if the network call fails.
+      }
     },
 
     removeTemplate: async (id) => {
-      const builtIn = getBuiltInTemplate(id);
+      if (!isSignedIn()) return;
       const { [id]: _removed, ...rest } = get().overrides;
       const { [id]: cloudId, ...restCloudIds } = get().cloudIds;
 
-      if (isSignedIn() && cloudId) {
-        void deleteTemplate(cloudId).catch(() => {});
+      if (cloudId) {
+        try {
+          await deleteTemplate(cloudId);
+        } catch {
+          // Continue with the local unsave.
+        }
       }
 
-      if (builtIn?.source === "system") {
-        set({ overrides: rest, cloudIds: restCloudIds });
-        await persistLocal(rest, get().removedIds, restCloudIds);
-        return;
-      }
-
-      const removedIds = Array.from(new Set([...get().removedIds, id]));
-      set({ overrides: rest, removedIds, cloudIds: restCloudIds });
-      await persistLocal(rest, removedIds, restCloudIds);
+      set({ overrides: rest, cloudIds: restCloudIds });
     },
 
     resetAllTemplates: async () => {
-      set({ overrides: {}, removedIds: [], cloudIds: {}, loaded: true });
+      set({
+        catalogue: [],
+        overrides: {},
+        cloudIds: {},
+        loaded: true,
+      });
       await AsyncStorage.multiRemove([
-        OVERRIDES_KEY,
-        REMOVED_KEY,
-        CLOUD_IDS_KEY,
-      ]);
+        LEGACY_OVERRIDES_KEY,
+        LEGACY_REMOVED_KEY,
+        LEGACY_CLOUD_IDS_KEY,
+      ]).catch(() => {});
     },
 
     getTemplate: (id) => {
       if (!id) return undefined;
-      if (get().removedIds.includes(id)) return undefined;
-      return get().overrides[id] ?? getBuiltInTemplate(id);
+      return (
+        get().overrides[id] ??
+        get().catalogue.find((template) => template.id === id)
+      );
     },
 
     getTemplates: () => {
-      const { overrides, removedIds } = get();
-      const removed = new Set(removedIds);
-      const catalogueIds = new Set(
-        SESSION_TEMPLATES.map((template) => template.id),
+      const { catalogue, overrides } = get();
+      const catalogueIds = new Set(catalogue.map((template) => template.id));
+      const fromCatalogue = catalogue.map(
+        (template) => overrides[template.id] ?? template,
       );
-      const fromCatalogue = SESSION_TEMPLATES.filter(
-        (template) => !removed.has(template.id),
-      ).map((template) => overrides[template.id] ?? template);
       const extras = Object.values(overrides).filter(
-        (template) =>
-          !catalogueIds.has(template.id) && !removed.has(template.id),
+        (template) => !catalogueIds.has(template.id),
       );
       return [...fromCatalogue, ...extras];
     },

@@ -36,11 +36,11 @@ export default function DaySetupTemplateSheet({
   const s = useMemo(() => createStyles(colors), [colors]);
   const getTemplates = useSessionTemplateStore((state) => state.getTemplates);
   const overrides = useSessionTemplateStore((state) => state.overrides);
-  const removedIds = useSessionTemplateStore((state) => state.removedIds);
+  const catalogue = useSessionTemplateStore((state) => state.catalogue);
 
   const { matching, other } = useMemo(
     () => groupTemplatesForDaySetup(getTemplates(), dayFocuses),
-    [dayFocuses, getTemplates, overrides, removedIds],
+    [dayFocuses, getTemplates, overrides, catalogue],
   );
 
   const handleSelect = (template: SessionTemplate) => {

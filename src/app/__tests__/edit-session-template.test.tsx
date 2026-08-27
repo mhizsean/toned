@@ -16,6 +16,8 @@ import { libraryItemsFromNames } from "../../types/library";
 import { useSessionTemplateStore } from "../../store/sessionTemplateStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { TEST_SESSION_TEMPLATES } from "../../test-utils/sessionTemplateFixtures";
+import * as templatesApi from "../../api/templates";
 
 const TEST_SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -95,16 +97,50 @@ describe("EditSessionTemplateScreen", () => {
       ]),
     });
     useSessionTemplateStore.setState({
+      catalogue: TEST_SESSION_TEMPLATES,
       overrides: {},
-      removedIds: [],
       cloudIds: {},
       loaded: true,
     });
     useProfileStore.setState({ isSignedIn: true });
+    jest.spyOn(templatesApi, "saveTemplateCopy").mockResolvedValue({
+      id: "cloud-copy-1",
+      title: "Glutes & Legs – Full Warmup",
+      emoji: "🍑",
+      description: "",
+      focus: "Glutes & Legs",
+      category: "pre-workout",
+      source: "user",
+      duration_min: 10,
+      sort_order: 10,
+      exercises: [],
+      user_id: "user-1",
+      origin_id: "glutes-legs-warmup",
+      created_at: "2026-08-27T00:00:00.000Z",
+      updated_at: "2026-08-27T00:00:00.000Z",
+    });
+    jest.spyOn(templatesApi, "updateTemplate").mockImplementation(
+      async (id, body) => ({
+        id,
+        title: body.title ?? "Updated",
+        emoji: body.emoji ?? "🍑",
+        description: body.description ?? "",
+        focus: body.focus ?? "Glutes & Legs",
+        category: body.category ?? "pre-workout",
+        source: "user",
+        duration_min: body.duration_min ?? 10,
+        sort_order: 10,
+        exercises: body.exercises ?? [],
+        user_id: "user-1",
+        origin_id: "glutes-legs-warmup",
+        created_at: "2026-08-27T00:00:00.000Z",
+        updated_at: "2026-08-27T00:00:00.000Z",
+      }),
+    );
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    jest.restoreAllMocks();
   });
 
   it("renders the edit form", () => {

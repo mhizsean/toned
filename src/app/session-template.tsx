@@ -20,7 +20,6 @@ import StartSessionModal from "../components/StartSessionModal";
 import PrimaryButton from "../components/PrimaryButton";
 import {
   formatSessionTemplateSetReps,
-  getSessionTemplateById,
   groupSessionTemplateExercises,
   hasCardioBlocks,
   uniqueTemplateExerciseNames,
@@ -33,13 +32,14 @@ export default function SessionTemplateScreen() {
   const s = useMemo(() => createStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id?: string }>();
   const overrides = useSessionTemplateStore((state) => state.overrides);
-  const removedIds = useSessionTemplateStore((state) => state.removedIds);
+  const catalogue = useSessionTemplateStore((state) => state.catalogue);
+  const getTemplate = useSessionTemplateStore((state) => state.getTemplate);
   const saveTemplate = useSessionTemplateStore((state) => state.saveTemplate);
   const removeTemplate = useSessionTemplateStore((state) => state.removeTemplate);
-  const template = useMemo(() => {
-    if (!id || removedIds.includes(id)) return undefined;
-    return overrides[id] ?? getSessionTemplateById(id);
-  }, [id, overrides, removedIds]);
+  const template = useMemo(
+    () => getTemplate(id),
+    [id, getTemplate, overrides, catalogue],
+  );
   const { startSession } = useWorkoutStore();
   const [showRemoveModal, setShowRemoveModal] = useState(false);
   const [showStartModal, setShowStartModal] = useState(false);
@@ -147,12 +147,6 @@ export default function SessionTemplateScreen() {
           <View style={s.chip}>
             <Text style={s.chipText}>{template.focus}</Text>
           </View>
-        </View>
-
-        <View style={s.sourceBadge}>
-          <Text style={s.sourceBadgeText}>
-            {isSaved ? "YOUR SAVED" : "SYSTEM TEMPLATE"}
-          </Text>
         </View>
 
         <Text style={s.sectionLabel}>
@@ -304,7 +298,7 @@ function createStyles(colors: ColorScheme) {
       flexDirection: "row",
       flexWrap: "wrap",
       gap: 8,
-      marginBottom: 10,
+      marginBottom: 24,
     },
     chip: {
       flexDirection: "row",
@@ -321,22 +315,6 @@ function createStyles(colors: ColorScheme) {
       fontFamily: fonts.body,
       fontSize: 12,
       color: colors.subtext,
-    },
-    sourceBadge: {
-      alignSelf: "flex-start",
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 8,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      marginBottom: 24,
-    },
-    sourceBadgeText: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 10,
-      letterSpacing: 1,
-      color: colors.muted,
     },
     sectionLabel: {
       fontFamily: fonts.bodyMedium,

@@ -16,10 +16,10 @@ import { useSessionTemplateStore } from "../../store/sessionTemplateStore";
 import { useProfileStore } from "../../store/profileStore";
 import { lightColors } from "../../constants/theme";
 import {
-  SESSION_TEMPLATES,
-  getSessionTemplateById,
-  sortSessionTemplates,
-} from "../../data/sessionTemplates";
+  TEST_SESSION_TEMPLATES,
+  getTestTemplate,
+} from "../../test-utils/sessionTemplateFixtures";
+import { sortSessionTemplates } from "../../data/sessionTemplates";
 
 const TEST_SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -66,8 +66,8 @@ describe("SessionsScreen", () => {
     mockUseLocalSearchParams.mockReturnValue({});
     useProfileStore.setState({ isSignedIn: false, profile: null });
     useSessionTemplateStore.setState({
+      catalogue: TEST_SESSION_TEMPLATES,
       overrides: {},
-      removedIds: [],
       cloudIds: {},
       loaded: true,
     });
@@ -107,7 +107,7 @@ describe("SessionsScreen", () => {
   });
 
   it("filters to saved templates and hides redundant saved marks", () => {
-    const base = getSessionTemplateById("hiit-bike")!;
+    const base = getTestTemplate("hiit-bike")!;
     useSessionTemplateStore.setState({
       overrides: {
         "hiit-bike": { ...base, source: "saved" },
@@ -177,7 +177,7 @@ describe("SessionsScreen", () => {
     renderSessions();
 
     const firstId = (sort: Parameters<typeof sortSessionTemplates>[1]) =>
-      `session-template-${sortSessionTemplates(SESSION_TEMPLATES, sort)[0]?.id}`;
+      `session-template-${sortSessionTemplates(TEST_SESSION_TEMPLATES, sort)[0]?.id}`;
 
     fireEvent.press(screen.getByTestId("sessions-sort"));
     expect(screen.getAllByTestId(/session-template-/)[0]).toHaveProp(
