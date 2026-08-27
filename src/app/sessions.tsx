@@ -44,6 +44,10 @@ export default function SessionsScreen() {
   const [sort, setSort] = useState<SessionTemplateSort>("default");
 
   useEffect(() => {
+    void useSessionTemplateStore.getState().pullCloudTemplates();
+  }, []);
+
+  useEffect(() => {
     setFilter(parseSessionTemplateFilter(tab));
   }, [tab]);
 
@@ -317,7 +321,7 @@ function createStyles(colors: ColorScheme) {
     },
     savedEmptyCard: {
       marginTop: 8,
-      backgroundColor: "#14110F",
+      backgroundColor: colors.surface,
       borderRadius: 22,
       borderWidth: 1.5,
       borderColor: COPPER,

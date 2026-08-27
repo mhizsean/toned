@@ -14,6 +14,11 @@ export type SessionTemplateExercise = {
   name: string;
   sets: number;
   reps: number;
+  phase?: string;
+  durationMin?: number;
+  level?: number;
+  effortLabel?: string;
+  note?: string;
 };
 
 export type SessionTemplate = {
@@ -39,128 +44,205 @@ export const SESSION_TEMPLATE_FILTERS: {
   { id: "post-workout", label: "Post-Workout" },
 ];
 
+const TEMPLATE_FILTER_IDS = new Set(
+  SESSION_TEMPLATE_FILTERS.map((item) => item.id),
+);
+
+function cardioBlock(
+  name: string,
+  phase: string,
+  durationMin: number,
+  level: number,
+  extra?: Pick<SessionTemplateExercise, "effortLabel" | "note">,
+): SessionTemplateExercise {
+  return {
+    name,
+    phase,
+    durationMin,
+    level,
+    sets: 1,
+    reps: durationMin,
+    ...extra,
+  };
+}
+
 export const SESSION_TEMPLATES: SessionTemplate[] = [
   {
-    id: "glutes-legs-full-warmup",
+    id: "glutes-legs-warmup",
     title: "Glutes & Legs – Full Warmup",
     emoji: "🍑",
     description:
-      "Wakes up the glutes and hamstrings before heavy compound lifts.",
+      "Activate the glutes, open the hips and prepare your legs for heavy lower-body training.",
     focus: "Glutes & Legs",
     category: "pre-workout",
     source: "system",
     durationMin: 10,
     exercises: [
-      { name: "Hip Thrust (Smith Machine)", sets: 3, reps: 10 },
-      { name: "Romanian Deadlift", sets: 3, reps: 12 },
-      { name: "Cable Kickback", sets: 3, reps: 15 },
-      { name: "Bulgarian Split Squat", sets: 3, reps: 10 },
-      { name: "Walking Lunge", sets: 3, reps: 12 },
-    ],
-  },
-  {
-    id: "full-body-activation",
-    title: "Full Body Activation",
-    emoji: "🤸",
-    description: "Prime the whole body so your first working set feels ready.",
-    focus: "Full Body",
-    category: "pre-workout",
-    source: "system",
-    durationMin: 10,
-    exercises: [
-      { name: "World's Greatest Stretch", sets: 2, reps: 8 },
-      { name: "Cat-Cow", sets: 2, reps: 10 },
-      { name: "Hip Flexor Stretch", sets: 2, reps: 8 },
-      { name: "Arm Circles", sets: 2, reps: 12 },
+      { name: "Glute Bridge", sets: 2, reps: 12 },
+      { name: "Banded Lateral Walk", sets: 2, reps: 12 },
       { name: "Bodyweight Squat", sets: 2, reps: 10 },
+      { name: "Leg Swings", sets: 2, reps: 10 },
+      { name: "Hip Flexor Stretch", sets: 2, reps: 8 },
     ],
   },
   {
-    id: "leg-day-prep",
-    title: "Leg Day Prep",
-    emoji: "💪",
-    description: "Open the hips and fire up the posterior chain before squats.",
-    focus: "Glutes & Legs",
+    id: "upper-body-warmup",
+    title: "Upper Body – Full Warmup",
+    emoji: "🙆‍♀️",
+    description:
+      "Loosen the shoulders and activate the upper body before pressing, pulling or lifting.",
+    focus: "Upper Body",
     category: "pre-workout",
     source: "system",
     durationMin: 8,
     exercises: [
-      { name: "Glute Bridge", sets: 2, reps: 12 },
-      { name: "Bodyweight Squat", sets: 2, reps: 10 },
-      { name: "Hip Flexor Stretch", sets: 2, reps: 8 },
-      { name: "Leg Swings", sets: 2, reps: 10 },
+      { name: "Arm Circles", sets: 2, reps: 10 },
+      { name: "Band Pull Apart", sets: 2, reps: 12 },
+      { name: "Scapular Push-Up", sets: 2, reps: 10 },
+      { name: "Wall Slides", sets: 2, reps: 10 },
     ],
   },
   {
-    id: "upper-body-mobility",
-    title: "Upper Body Mobility",
-    emoji: "🙆",
-    description: "Loosen shoulders and thoracic spine before pressing or pulling.",
-    focus: "Upper Body",
+    id: "core-activation",
+    title: "Core & Posture Activation",
+    emoji: "🧘‍♀️",
+    description: "Wake up your core and stabilising muscles before strength training.",
+    focus: "Core & Posture",
     category: "pre-workout",
     source: "system",
-    durationMin: 6,
+    durationMin: 8,
     exercises: [
-      { name: "Arm Circles", sets: 2, reps: 12 },
-      { name: "Cat-Cow", sets: 2, reps: 10 },
-      { name: "Thread the Needle", sets: 2, reps: 8 },
-      { name: "Shoulder Opener", sets: 2, reps: 8 },
+      { name: "Dead Bug", sets: 2, reps: 10 },
+      { name: "Bird Dog", sets: 2, reps: 10 },
+      { name: "Glute Bridge", sets: 2, reps: 12 },
+      { name: "Plank", sets: 2, reps: 30 },
+    ],
+  },
+  {
+    id: "lower-body-cooldown",
+    title: "Lower Body Cooldown",
+    emoji: "🧘",
+    description:
+      "Release tension from the hips, glutes and legs after lower-body training.",
+    focus: "Glutes & Legs",
+    category: "post-workout",
+    source: "system",
+    durationMin: 7,
+    exercises: [
+      { name: "Standing Quad Stretch", sets: 1, reps: 30 },
+      { name: "Seated Hamstring Stretch", sets: 1, reps: 30 },
+      { name: "Figure Four Stretch", sets: 1, reps: 30 },
+      { name: "Hip Flexor Stretch", sets: 1, reps: 30 },
+    ],
+  },
+  {
+    id: "upper-body-cooldown",
+    title: "Upper Body Cooldown",
+    emoji: "🙆",
+    description:
+      "Relax the shoulders, chest and upper back after an upper-body session.",
+    focus: "Upper Body",
+    category: "post-workout",
+    source: "system",
+    durationMin: 7,
+    exercises: [
+      { name: "Cross Body Shoulder Stretch", sets: 1, reps: 30 },
+      { name: "Doorway Chest Stretch", sets: 1, reps: 30 },
+      { name: "Child's Pose", sets: 1, reps: 45 },
+      { name: "Neck Side Stretch", sets: 1, reps: 30 },
+    ],
+  },
+  {
+    id: "full-body-recovery",
+    title: "Full Body Recovery",
+    emoji: "🧘‍♂️",
+    description:
+      "A gentle full-body cooldown to reduce tension and bring your heart rate down.",
+    focus: "Full Body",
+    category: "post-workout",
+    source: "system",
+    durationMin: 10,
+    exercises: [
+      { name: "Child's Pose", sets: 1, reps: 45 },
+      { name: "Cat Cow", sets: 1, reps: 10 },
+      { name: "Seated Forward Fold", sets: 1, reps: 45 },
+      { name: "Figure Four Stretch", sets: 1, reps: 30 },
+      { name: "Chest Opener", sets: 1, reps: 30 },
+      { name: "Deep Breathing", sets: 1, reps: 60 },
     ],
   },
   {
     id: "steady-state-treadmill",
     title: "20-min Steady State Treadmill",
     emoji: "🏃",
-    description: "Easy aerobic work to build base fitness without frying recovery.",
+    description:
+      "An easy walk at a pace you can talk through. Stay here the whole time — no jogging.",
     focus: "Cardio",
     category: "cardio",
     source: "system",
     durationMin: 20,
-    exercises: [{ name: "Treadmill", sets: 1, reps: 20 }],
+    exercises: [
+      cardioBlock("Treadmill", "Warmup", 2, 3, { effortLabel: "Speed" }),
+      cardioBlock("Treadmill", "Steady", 16, 4, { effortLabel: "Speed" }),
+      cardioBlock("Treadmill", "Cool down", 2, 3, { effortLabel: "Speed" }),
+    ],
+  },
+  {
+    id: "incline-walk",
+    title: "20-min Incline Walk",
+    emoji: "🚶‍♀️",
+    description:
+      "A gentle incline walk. Keep the hill small so you can hold a conversation.",
+    focus: "Cardio",
+    category: "cardio",
+    source: "system",
+    durationMin: 20,
+    exercises: [
+      cardioBlock("Incline Treadmill Walk", "Warmup", 3, 2, {
+        effortLabel: "Incline",
+      }),
+      cardioBlock("Incline Treadmill Walk", "Climb", 14, 4, {
+        effortLabel: "Incline",
+      }),
+      cardioBlock("Incline Treadmill Walk", "Cool down", 3, 2, {
+        effortLabel: "Incline",
+      }),
+    ],
   },
   {
     id: "hiit-bike",
     title: "10-min HIIT Bike",
     emoji: "🚴",
-    description: "Short, sharp intervals when you want cardio done fast.",
+    description:
+      "Beginner intervals: short pick-ups with plenty of easy spinning in between.",
     focus: "Cardio",
     category: "cardio",
     source: "system",
     durationMin: 10,
-    exercises: [{ name: "Assault Bike", sets: 8, reps: 20 }],
-  },
-  {
-    id: "lower-body-cooldown",
-    title: "Lower Body Cooldown",
-    emoji: "🧘",
-    description: "Downshift the legs and restore range after lower-body work.",
-    focus: "Glutes & Legs",
-    category: "post-workout",
-    source: "system",
-    durationMin: 7,
     exercises: [
-      { name: "Figure-Four Stretch", sets: 2, reps: 30 },
-      { name: "Seated Forward Fold", sets: 2, reps: 30 },
-      { name: "Hip Flexor Stretch", sets: 2, reps: 30 },
-      { name: "Child's Pose", sets: 2, reps: 40 },
+      cardioBlock("Assault Bike", "Warmup", 2, 3),
+      cardioBlock("Assault Bike", "Intervals", 6, 6, {
+        note: "15s pick-up / 45s easy × 6",
+      }),
+      cardioBlock("Assault Bike", "Cool down", 2, 3),
     ],
   },
   {
-    id: "full-body-recovery",
-    title: "Full Body Recovery",
-    emoji: "🌬️",
-    description: "Gentle mobility and breathing to close out a hard session.",
-    focus: "Full Body",
-    category: "post-workout",
+    id: "stairmaster",
+    title: "20-min Stairmaster",
+    emoji: "🪜",
+    description:
+      "Easy climbing with a small bump in the middle. If you can talk, the pace is right.",
+    focus: "Cardio",
+    category: "cardio",
     source: "system",
-    durationMin: 12,
+    durationMin: 20,
     exercises: [
-      { name: "Child's Pose", sets: 2, reps: 40 },
-      { name: "Cat-Cow", sets: 2, reps: 10 },
-      { name: "Seated Forward Fold", sets: 2, reps: 30 },
-      { name: "Figure-Four Stretch", sets: 2, reps: 30 },
-      { name: "Thread the Needle", sets: 2, reps: 8 },
-      { name: "Dead Hang", sets: 2, reps: 20 },
+      cardioBlock("Stairmaster", "Warmup", 3, 3),
+      cardioBlock("Stairmaster", "Work", 7, 4),
+      cardioBlock("Stairmaster", "Work", 3, 5),
+      cardioBlock("Stairmaster", "Work", 4, 4),
+      cardioBlock("Stairmaster", "Cool down", 3, 3),
     ],
   },
 ];
@@ -175,13 +257,8 @@ export function getSessionTemplateById(
 export function parseSessionTemplateFilter(
   value: string | undefined,
 ): SessionTemplateFilter {
-  if (
-    value === "pre-workout" ||
-    value === "cardio" ||
-    value === "post-workout" ||
-    value === "saved"
-  ) {
-    return value;
+  if (value && TEMPLATE_FILTER_IDS.has(value as SessionTemplateFilter)) {
+    return value as SessionTemplateFilter;
   }
   return "all";
 }
@@ -197,17 +274,65 @@ export function filterSessionTemplates(
   return templates.filter((template) => template.category === filter);
 }
 
+export function hasCardioBlocks(template: SessionTemplate): boolean {
+  return (
+    template.exercises.length > 0 &&
+    template.exercises.every((exercise) => exercise.durationMin != null)
+  );
+}
+
+export function uniqueTemplateExerciseNames(
+  template: SessionTemplate,
+): string[] {
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const exercise of template.exercises) {
+    if (seen.has(exercise.name)) continue;
+    seen.add(exercise.name);
+    names.push(exercise.name);
+  }
+  return names;
+}
+
+export function groupSessionTemplateExercises(
+  exercises: SessionTemplateExercise[],
+): { phase: string | null; items: SessionTemplateExercise[] }[] {
+  const groups: { phase: string | null; items: SessionTemplateExercise[] }[] =
+    [];
+  for (const exercise of exercises) {
+    const phase = exercise.phase ?? null;
+    const last = groups[groups.length - 1];
+    if (last && last.phase === phase) {
+      last.items.push(exercise);
+    } else {
+      groups.push({ phase, items: [exercise] });
+    }
+  }
+  return groups;
+}
+
 export function formatSessionTemplateMeta(template: SessionTemplate): string {
-  const exerciseLabel =
-    template.exercises.length === 1
+  const count = template.exercises.length;
+  const noun = hasCardioBlocks(template)
+    ? count === 1
+      ? "1 block"
+      : `${count} blocks`
+    : count === 1
       ? "1 exercise"
-      : `${template.exercises.length} exercises`;
-  return `${template.durationMin} min · ${exerciseLabel}`;
+      : `${count} exercises`;
+  return `${template.durationMin} min · ${noun}`;
 }
 
 export function formatSessionTemplateSetReps(
   exercise: SessionTemplateExercise,
 ): string {
+  if (exercise.durationMin != null && exercise.level != null) {
+    const label = exercise.effortLabel ?? "Level";
+    return `${exercise.durationMin} min · ${label} ${exercise.level}`;
+  }
+  if (exercise.durationMin != null) {
+    return `${exercise.durationMin} min`;
+  }
   return `${exercise.sets} × ${exercise.reps}`;
 }
 

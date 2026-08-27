@@ -47,3 +47,12 @@ export {
 export type * from "./types/schedule";
 export { getProfile, listAvatars, updateProfile } from "./profile";
 export type * from "./types/profile";
+export {
+  createTemplate,
+  deleteTemplate,
+  getTemplate,
+  listTemplates,
+  saveTemplateCopy,
+  updateTemplate,
+} from "./templates";
+export type * from "./types/templates";

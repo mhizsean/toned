@@ -4,7 +4,7 @@ import { TEMPLATE_PASTELS, pastelForId } from "../pastelColors";
 describe("pastelForId", () => {
   it("returns a pastel from the palette", () => {
     expect(TEMPLATE_PASTELS).toHaveLength(6);
-    expect(TEMPLATE_PASTELS).toContain(pastelForId("glutes-legs-full-warmup"));
+    expect(TEMPLATE_PASTELS).toContain(pastelForId("glutes-legs-warmup"));
   });
 
   it("is stable for the same id", () => {

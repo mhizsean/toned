@@ -491,15 +491,15 @@ describe("DaySetupScreen", () => {
     expect(screen.getByText("MATCHES YOUR FOCUS")).toBeTruthy();
     expect(screen.getByText("OTHER TEMPLATES")).toBeTruthy();
     expect(
-      screen.getByTestId("day-setup-template-upper-body-mobility"),
+      screen.getByTestId("day-setup-template-upper-body-warmup"),
     ).toBeTruthy();
 
-    fireEvent.press(screen.getByTestId("day-setup-template-upper-body-mobility"));
+    fireEvent.press(screen.getByTestId("day-setup-template-upper-body-warmup"));
 
     expect(screen.queryByTestId("day-setup-template-sheet")).toBeNull();
     expect(screen.getAllByText("Arm Circles")).toHaveLength(1);
-    expect(screen.getByText("Cat-Cow")).toBeTruthy();
-    expect(screen.getByText("Thread the Needle")).toBeTruthy();
-    expect(screen.getByText("Shoulder Opener")).toBeTruthy();
+    expect(screen.getByText("Band Pull Apart")).toBeTruthy();
+    expect(screen.getByText("Scapular Push-Up")).toBeTruthy();
+    expect(screen.getByText("Wall Slides")).toBeTruthy();
   });
 });

@@ -6,12 +6,20 @@ import {
   jest,
 } from "@jest/globals";
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react-native";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useLocalSearchParams } from "expo-router";
 import SessionsScreen from "../sessions";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useSessionTemplateStore } from "../../store/sessionTemplateStore";
+import { useProfileStore } from "../../store/profileStore";
+import { lightColors } from "../../constants/theme";
+import {
+  SESSION_TEMPLATES,
+  getSessionTemplateById,
+  sortSessionTemplates,
+} from "../../data/sessionTemplates";
 
 const TEST_SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -52,12 +60,15 @@ function renderSessions() {
 }
 
 describe("SessionsScreen", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    await AsyncStorage.clear();
     mockUseLocalSearchParams.mockReturnValue({});
+    useProfileStore.setState({ isSignedIn: false, profile: null });
     useSessionTemplateStore.setState({
       overrides: {},
       removedIds: [],
+      cloudIds: {},
       loaded: true,
     });
   });
@@ -66,16 +77,17 @@ describe("SessionsScreen", () => {
     renderSessions();
 
     expect(screen.getByText("SESSIONS")).toBeTruthy();
-    expect(screen.getByText("Full Body Activation")).toBeTruthy();
+    expect(screen.getByText("Core & Posture Activation")).toBeTruthy();
     expect(screen.getByText("20-min Steady State Treadmill")).toBeTruthy();
     expect(screen.getByText("Lower Body Cooldown")).toBeTruthy();
-    expect(screen.getByTestId("session-saved-mark-leg-day-prep")).toBeTruthy();
-    expect(screen.getByTestId("session-saved-mark-hiit-bike")).toBeTruthy();
+    expect(screen.getByText("20-min Stairmaster")).toBeTruthy();
+    expect(screen.queryByText("Glute Strength")).toBeNull();
+    expect(screen.queryByText("20-min Easy Elliptical")).toBeNull();
     expect(
-      screen.queryByTestId("session-saved-mark-full-body-activation"),
+      screen.queryByTestId("session-saved-mark-glutes-legs-warmup"),
     ).toBeNull();
     expect(
-      screen.getByTestId("session-icon-full-body-activation").props.style,
+      screen.getByTestId("session-icon-core-activation").props.style,
     ).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ backgroundColor: expect.any(String) }),
@@ -87,29 +99,29 @@ describe("SessionsScreen", () => {
     mockUseLocalSearchParams.mockReturnValue({ tab: "pre-workout" });
     renderSessions();
 
-    expect(screen.getByText("Full Body Activation")).toBeTruthy();
-    expect(screen.getByText("Leg Day Prep")).toBeTruthy();
+    expect(screen.getByText("Glutes & Legs – Full Warmup")).toBeTruthy();
+    expect(screen.getByText("Upper Body – Full Warmup")).toBeTruthy();
+    expect(screen.getByText("Core & Posture Activation")).toBeTruthy();
     expect(screen.queryByText("20-min Steady State Treadmill")).toBeNull();
     expect(screen.queryByText("Lower Body Cooldown")).toBeNull();
   });
 
   it("filters to saved templates and hides redundant saved marks", () => {
+    const base = getSessionTemplateById("hiit-bike")!;
+    useSessionTemplateStore.setState({
+      overrides: {
+        "hiit-bike": { ...base, source: "saved" },
+      },
+    });
     renderSessions();
     fireEvent.press(screen.getByTestId("sessions-filter-saved"));
 
-    expect(screen.getByText("Leg Day Prep")).toBeTruthy();
     expect(screen.getByText("10-min HIIT Bike")).toBeTruthy();
-    expect(screen.queryByText("Full Body Activation")).toBeNull();
-    expect(screen.queryByTestId("session-saved-mark-leg-day-prep")).toBeNull();
+    expect(screen.queryByText("Core & Posture Activation")).toBeNull();
     expect(screen.queryByTestId("session-saved-mark-hiit-bike")).toBeNull();
   });
 
   it("shows the saved empty card and browses all templates", () => {
-    useSessionTemplateStore.setState({
-      overrides: {},
-      removedIds: ["leg-day-prep", "hiit-bike"],
-      loaded: true,
-    });
     renderSessions();
     fireEvent.press(screen.getByTestId("sessions-filter-saved"));
 
@@ -123,48 +135,78 @@ describe("SessionsScreen", () => {
 
     fireEvent.press(screen.getByTestId("sessions-browse-all"));
 
-    expect(screen.getByText("Full Body Activation")).toBeTruthy();
+    expect(screen.getByText("Core & Posture Activation")).toBeTruthy();
     expect(screen.queryByTestId("sessions-saved-empty")).toBeNull();
+  });
+
+  it("uses light surface colors on the saved empty card", async () => {
+    await AsyncStorage.setItem("toned_theme", "light");
+    renderSessions();
+    fireEvent.press(screen.getByTestId("sessions-filter-saved"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("sessions-saved-empty")).toHaveStyle({
+        backgroundColor: lightColors.surface,
+      });
+    });
+    expect(screen.getByText("NO TEMPLATES FOUND")).toHaveStyle({
+      color: lightColors.text,
+    });
+    expect(
+      screen.getByText(
+        "You haven't saved any templates yet. Save one from a workout you like, or browse system templates to get started.",
+      ),
+    ).toHaveStyle({
+      color: lightColors.subtext,
+    });
   });
 
   it("opens a template detail from the list", () => {
     renderSessions();
     fireEvent.press(
-      screen.getByTestId("session-template-glutes-legs-full-warmup"),
+      screen.getByTestId("session-template-glutes-legs-warmup"),
     );
 
     expect(router.push).toHaveBeenCalledWith({
       pathname: "/session-template",
-      params: { id: "glutes-legs-full-warmup" },
+      params: { id: "glutes-legs-warmup" },
     });
   });
 
   it("cycles sort modes from the sort button", () => {
     renderSessions();
 
-    fireEvent.press(screen.getByTestId("sessions-sort"));
-    expect(
-      screen.getAllByTestId(/session-template-/)[0],
-    ).toHaveProp("testID", "session-template-upper-body-mobility");
+    const firstId = (sort: Parameters<typeof sortSessionTemplates>[1]) =>
+      `session-template-${sortSessionTemplates(SESSION_TEMPLATES, sort)[0]?.id}`;
 
     fireEvent.press(screen.getByTestId("sessions-sort"));
-    expect(
-      screen.getAllByTestId(/session-template-/)[0],
-    ).toHaveProp("testID", "session-template-steady-state-treadmill");
+    expect(screen.getAllByTestId(/session-template-/)[0]).toHaveProp(
+      "testID",
+      firstId("duration-asc"),
+    );
 
     fireEvent.press(screen.getByTestId("sessions-sort"));
-    expect(
-      screen.getAllByTestId(/session-template-/)[0],
-    ).toHaveProp("testID", "session-template-hiit-bike");
+    expect(screen.getAllByTestId(/session-template-/)[0]).toHaveProp(
+      "testID",
+      firstId("duration-desc"),
+    );
 
     fireEvent.press(screen.getByTestId("sessions-sort"));
-    expect(
-      screen.getAllByTestId(/session-template-/)[0],
-    ).toHaveProp("testID", "session-template-upper-body-mobility");
+    expect(screen.getAllByTestId(/session-template-/)[0]).toHaveProp(
+      "testID",
+      firstId("title-asc"),
+    );
 
     fireEvent.press(screen.getByTestId("sessions-sort"));
-    expect(
-      screen.getAllByTestId(/session-template-/)[0],
-    ).toHaveProp("testID", "session-template-glutes-legs-full-warmup");
+    expect(screen.getAllByTestId(/session-template-/)[0]).toHaveProp(
+      "testID",
+      firstId("title-desc"),
+    );
+
+    fireEvent.press(screen.getByTestId("sessions-sort"));
+    expect(screen.getAllByTestId(/session-template-/)[0]).toHaveProp(
+      "testID",
+      firstId("default"),
+    );
   });
 });

@@ -3,6 +3,7 @@ import {
   type HydrateSessionResult,
 } from "../api/auth";
 import { useProfileStore } from "../store/profileStore";
+import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { useWorkoutStore } from "../store/workoutStore";
 
 /**
@@ -30,9 +31,10 @@ export async function syncLocalProfileFromMe(
   return result;
 }
 
-/** Pull library, schedule, and profile after a session is confirmed. */
+/** Pull library, schedule, profile, and saved templates after a session is confirmed. */
 export function pullSignedInCloudData() {
   void useWorkoutStore.getState().pullCloudLibraryAndCustoms();
   void useProfileStore.getState().pullCloudProfile();
   void useProfileStore.getState().loadAvatars();
+  void useSessionTemplateStore.getState().pullCloudTemplates();
 }

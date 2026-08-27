@@ -264,7 +264,7 @@ export default function EditSessionTemplateScreen() {
                 </View>
 
                 <Text style={s.exerciseName} numberOfLines={1}>
-                  {exercise.name}
+                  {exercise.phase ?? exercise.name}
                 </Text>
 
                 <TouchableOpacity

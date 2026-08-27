@@ -86,7 +86,7 @@ describe("EditSessionTemplateScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseLocalSearchParams.mockReturnValue({
-      id: "glutes-legs-full-warmup",
+      id: "glutes-legs-warmup",
     });
     useWorkoutStore.setState({
       libraryExercises: libraryItemsFromNames([
@@ -97,6 +97,7 @@ describe("EditSessionTemplateScreen", () => {
     useSessionTemplateStore.setState({
       overrides: {},
       removedIds: [],
+      cloudIds: {},
       loaded: true,
     });
     useProfileStore.setState({ isSignedIn: true });
@@ -113,7 +114,7 @@ describe("EditSessionTemplateScreen", () => {
     expect(screen.getByTestId("edit-template-name").props.value).toBe(
       "Glutes & Legs – Full Warmup",
     );
-    expect(screen.getByText("Hip Thrust (Smith Machine)")).toBeTruthy();
+    expect(screen.getByText("Glute Bridge")).toBeTruthy();
     expect(screen.getByText("5")).toBeTruthy();
     expect(screen.queryByTestId("edit-template-unsaved")).toBeTruthy();
   });
@@ -133,23 +134,23 @@ describe("EditSessionTemplateScreen", () => {
     renderEdit();
 
     fireEvent.press(screen.getByTestId("edit-template-remove-0"));
-    expect(screen.queryByText("Hip Thrust (Smith Machine)")).toBeNull();
+    expect(screen.queryByText("Glute Bridge")).toBeNull();
     expect(screen.getByText("Unsaved")).toBeTruthy();
 
     fireEvent.press(screen.getByTestId("edit-template-save"));
     await flushPromises();
 
     expect(
-      useSessionTemplateStore.getState().overrides["glutes-legs-full-warmup"]
+      useSessionTemplateStore.getState().overrides["glutes-legs-warmup"]
         ?.exercises[0]?.name,
-    ).toBe("Romanian Deadlift");
+    ).toBe("Banded Lateral Walk");
     expect(
-      useSessionTemplateStore.getState().overrides["glutes-legs-full-warmup"]
+      useSessionTemplateStore.getState().overrides["glutes-legs-warmup"]
         ?.source,
     ).toBe("saved");
     expect(router.replace).toHaveBeenCalledWith({
       pathname: "/session-template",
-      params: { id: "glutes-legs-full-warmup" },
+      params: { id: "glutes-legs-warmup" },
     });
   });
 

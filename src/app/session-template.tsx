@@ -21,6 +21,9 @@ import PrimaryButton from "../components/PrimaryButton";
 import {
   formatSessionTemplateSetReps,
   getSessionTemplateById,
+  groupSessionTemplateExercises,
+  hasCardioBlocks,
+  uniqueTemplateExerciseNames,
 } from "../data/sessionTemplates";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { promptSignIn, SIGN_IN_TO_EDIT_TEMPLATE, SIGN_IN_TO_SAVE_TEMPLATE } from "../utils/alerts";
@@ -65,8 +68,8 @@ export default function SessionTemplateScreen() {
 
   const confirmStart = async () => {
     setShowStartModal(false);
-    const exercises = template.exercises.map((exercise) => ({
-      name: exercise.name,
+    const exercises = uniqueTemplateExerciseNames(template).map((name) => ({
+      name,
       sets: [] as WorkoutSet[],
     }));
     await startSession(exercises);
@@ -135,7 +138,10 @@ export default function SessionTemplateScreen() {
           </View>
           <View style={s.chip}>
             <Text style={s.chipText}>
-              {pluralize(template.exercises.length, "exercise")}
+              {pluralize(
+                template.exercises.length,
+                hasCardioBlocks(template) ? "block" : "exercise",
+              )}
             </Text>
           </View>
           <View style={s.chip}>
@@ -149,14 +155,37 @@ export default function SessionTemplateScreen() {
           </Text>
         </View>
 
-        <Text style={s.sectionLabel}>EXERCISES</Text>
+        <Text style={s.sectionLabel}>
+          {hasCardioBlocks(template) ? "PROTOCOL" : "EXERCISES"}
+        </Text>
         <View style={s.exerciseList}>
-          {template.exercises.map((exercise) => (
-            <View key={exercise.name} style={s.exerciseCard}>
-              <Text style={s.exerciseName}>{exercise.name}</Text>
-              <Text style={s.exerciseSets}>
-                {formatSessionTemplateSetReps(exercise)}
-              </Text>
+          {groupSessionTemplateExercises(template.exercises).map((group) => (
+            <View key={group.phase ?? "exercises"} style={s.phaseGroup}>
+              {group.phase ? (
+                <Text style={s.phaseLabel}>{group.phase.toUpperCase()}</Text>
+              ) : null}
+              {group.items.map((exercise, index) => (
+                <View
+                  key={`${exercise.phase ?? exercise.name}-${exercise.durationMin ?? ""}-${exercise.level ?? ""}-${index}`}
+                  style={s.exerciseCard}
+                >
+                  <View style={s.exerciseCopy}>
+                    <Text style={s.exerciseName}>
+                      {group.phase
+                        ? formatSessionTemplateSetReps(exercise)
+                        : exercise.name}
+                    </Text>
+                    {exercise.note ? (
+                      <Text style={s.exerciseNote}>{exercise.note}</Text>
+                    ) : null}
+                  </View>
+                  {group.phase ? null : (
+                    <Text style={s.exerciseSets}>
+                      {formatSessionTemplateSetReps(exercise)}
+                    </Text>
+                  )}
+                </View>
+              ))}
             </View>
           ))}
         </View>
@@ -317,7 +346,16 @@ function createStyles(colors: ColorScheme) {
       marginBottom: 10,
     },
     exerciseList: {
-      gap: 10,
+      gap: 16,
+    },
+    phaseGroup: {
+      gap: 8,
+    },
+    phaseLabel: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: 10,
+      letterSpacing: 1.5,
+      color: colors.muted,
     },
     exerciseCard: {
       flexDirection: "row",
@@ -331,11 +369,19 @@ function createStyles(colors: ColorScheme) {
       paddingVertical: 14,
       gap: 12,
     },
-    exerciseName: {
+    exerciseCopy: {
       flex: 1,
+      gap: 4,
+    },
+    exerciseName: {
       fontFamily: fonts.bodySemi,
       fontSize: 15,
       color: colors.text,
+    },
+    exerciseNote: {
+      fontFamily: fonts.body,
+      fontSize: 12,
+      color: colors.subtext,
     },
     exerciseSets: {
       fontFamily: fonts.mono,

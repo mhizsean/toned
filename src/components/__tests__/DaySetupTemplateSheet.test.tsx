@@ -5,6 +5,7 @@ import DaySetupTemplateSheet from "../DaySetupTemplateSheet";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useSessionTemplateStore } from "../../store/sessionTemplateStore";
+import { SESSION_TEMPLATES } from "../../data/sessionTemplates";
 
 const TEST_SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -64,11 +65,11 @@ describe("DaySetupTemplateSheet", () => {
     expect(screen.getByText("FROM TEMPLATE")).toBeTruthy();
     expect(screen.getByText("MATCHES YOUR FOCUS")).toBeTruthy();
     fireEvent.press(
-      screen.getByTestId("day-setup-template-upper-body-mobility"),
+      screen.getByTestId("day-setup-template-upper-body-warmup"),
     );
 
     expect(onSelectTemplate).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "upper-body-mobility" }),
+      expect.objectContaining({ id: "upper-body-warmup" }),
     );
     expect(onClose).toHaveBeenCalled();
   });
@@ -76,16 +77,7 @@ describe("DaySetupTemplateSheet", () => {
   it("shows an empty state when every template has been removed", () => {
     useSessionTemplateStore.setState({
       overrides: {},
-      removedIds: [
-        "glutes-legs-full-warmup",
-        "full-body-activation",
-        "leg-day-prep",
-        "upper-body-mobility",
-        "steady-state-treadmill",
-        "hiit-bike",
-        "lower-body-cooldown",
-        "full-body-recovery",
-      ],
+      removedIds: SESSION_TEMPLATES.map((template) => template.id),
       loaded: true,
     });
 

@@ -6,14 +6,14 @@ import {
   templateMatchesDayFocuses,
 } from "../daySetupTemplates";
 
-const upperMobility = SESSION_TEMPLATES.find(
-  (template) => template.id === "upper-body-mobility",
+const upperWarmup = SESSION_TEMPLATES.find(
+  (template) => template.id === "upper-body-warmup",
 )!;
 const glutesWarmup = SESSION_TEMPLATES.find(
-  (template) => template.id === "glutes-legs-full-warmup",
+  (template) => template.id === "glutes-legs-warmup",
 )!;
 const fullBody = SESSION_TEMPLATES.find(
-  (template) => template.id === "full-body-activation",
+  (template) => template.id === "full-body-recovery",
 )!;
 const cardio = SESSION_TEMPLATES.find(
   (template) => template.id === "hiit-bike",
@@ -21,12 +21,12 @@ const cardio = SESSION_TEMPLATES.find(
 
 describe("daySetupTemplates", () => {
   it("matches templates by day focus, including full-body templates", () => {
-    expect(templateMatchesDayFocuses(upperMobility, ["Upper Body"])).toBe(true);
+    expect(templateMatchesDayFocuses(upperWarmup, ["Upper Body"])).toBe(true);
     expect(templateMatchesDayFocuses(glutesWarmup, ["Upper Body"])).toBe(false);
     expect(templateMatchesDayFocuses(fullBody, ["Upper Body"])).toBe(true);
     expect(templateMatchesDayFocuses(cardio, ["Upper Body"])).toBe(false);
     expect(templateMatchesDayFocuses(glutesWarmup, ["Full Body"])).toBe(true);
-    expect(templateMatchesDayFocuses(upperMobility, [])).toBe(false);
+    expect(templateMatchesDayFocuses(upperWarmup, [])).toBe(false);
   });
 
   it("groups matching templates first", () => {
@@ -35,23 +35,27 @@ describe("daySetupTemplates", () => {
     ]);
 
     expect(matching.map((template) => template.id)).toEqual(
-      expect.arrayContaining(["upper-body-mobility", "full-body-activation"]),
+      expect.arrayContaining([
+        "upper-body-warmup",
+        "full-body-recovery",
+        "upper-body-cooldown",
+      ]),
     );
     expect(matching.map((template) => template.id)).not.toContain(
-      "glutes-legs-full-warmup",
+      "glutes-legs-warmup",
     );
     expect(other.map((template) => template.id)).toEqual(
-      expect.arrayContaining(["glutes-legs-full-warmup", "hiit-bike"]),
+      expect.arrayContaining(["glutes-legs-warmup", "hiit-bike"]),
     );
   });
 
   it("copies unique canonical names and ignores sets/reps", () => {
     expect(exerciseNamesFromTemplate(glutesWarmup)).toEqual([
-      "Hip Thrust (Smith Machine)",
-      "Romanian Deadlift",
-      "Cable Kickback",
-      "Bulgarian Split Squat",
-      "Walking Lunge",
+      "Glute Bridge (Bodyweight)",
+      "Banded Lateral Walk",
+      "Bodyweight Squat",
+      "Leg Swings",
+      "Hip Flexor Stretch",
     ]);
   });
 

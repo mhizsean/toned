@@ -66,7 +66,7 @@ describe("SessionTemplateScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseLocalSearchParams.mockReturnValue({
-      id: "glutes-legs-full-warmup",
+      id: "glutes-legs-warmup",
     });
     useWorkoutStore.setState({
       sessions: [],
@@ -79,6 +79,7 @@ describe("SessionTemplateScreen", () => {
     useSessionTemplateStore.setState({
       overrides: {},
       removedIds: [],
+      cloudIds: {},
       loaded: true,
     });
     useProfileStore.setState({ isSignedIn: false, profile: null });
@@ -96,17 +97,17 @@ describe("SessionTemplateScreen", () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "Wakes up the glutes and hamstrings before heavy compound lifts.",
+        "Activate the glutes, open the hips and prepare your legs for heavy lower-body training.",
       ),
     ).toBeTruthy();
     expect(screen.getByText("10 min")).toBeTruthy();
     expect(screen.getByText("5 exercises")).toBeTruthy();
     expect(screen.getByText("Glutes & Legs")).toBeTruthy();
     expect(screen.getByText("SYSTEM TEMPLATE")).toBeTruthy();
-    expect(screen.getByText("Hip Thrust (Smith Machine)")).toBeTruthy();
-    expect(screen.getAllByText("3 × 10").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("Romanian Deadlift")).toBeTruthy();
-    expect(screen.getAllByText("3 × 12").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Glute Bridge")).toBeTruthy();
+    expect(screen.getAllByText("2 × 12").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Bodyweight Squat")).toBeTruthy();
+    expect(screen.getAllByText("2 × 10").length).toBeGreaterThanOrEqual(1);
   });
 
   it("opens the start confirmation modal", () => {
@@ -121,7 +122,7 @@ describe("SessionTemplateScreen", () => {
       ),
     ).toBeTruthy();
     expect(screen.getByText("Start Session")).toBeTruthy();
-    expect(screen.getByText("15")).toBeTruthy();
+    expect(screen.getByText("SETS")).toBeTruthy();
     expect(screen.getByText("~10m")).toBeTruthy();
   });
 
@@ -144,11 +145,11 @@ describe("SessionTemplateScreen", () => {
     expect(
       useWorkoutStore.getState().activeSession?.exercises.map((e) => e.name),
     ).toEqual([
-      "Hip Thrust (Smith Machine)",
-      "Romanian Deadlift",
-      "Cable Kickback",
-      "Bulgarian Split Squat",
-      "Walking Lunge",
+      "Glute Bridge (Bodyweight)",
+      "Banded Lateral Walk",
+      "Bodyweight Squat",
+      "Leg Swings",
+      "Hip Flexor Stretch",
     ]);
     expect(router.replace).toHaveBeenCalledWith("/session");
   });
@@ -160,7 +161,7 @@ describe("SessionTemplateScreen", () => {
 
     expect(router.push).toHaveBeenCalledWith({
       pathname: "/edit-session-template",
-      params: { id: "glutes-legs-full-warmup" },
+      params: { id: "glutes-legs-warmup" },
     });
   });
 
@@ -186,10 +187,10 @@ describe("SessionTemplateScreen", () => {
   });
 
   it("shows saved template overrides on the detail screen", () => {
-    const base = getSessionTemplateById("glutes-legs-full-warmup")!;
+    const base = getSessionTemplateById("glutes-legs-warmup")!;
     useSessionTemplateStore.setState({
       overrides: {
-        "glutes-legs-full-warmup": {
+        "glutes-legs-warmup": {
           ...base,
           source: "saved",
           title: "My Leg Day Warmup",
@@ -225,7 +226,7 @@ describe("SessionTemplateScreen", () => {
 
     const saved = useSessionTemplateStore
       .getState()
-      .getTemplate("glutes-legs-full-warmup");
+      .getTemplate("glutes-legs-warmup");
     expect(saved?.source).toBe("saved");
     expect(screen.getByText("YOUR SAVED")).toBeTruthy();
   });
@@ -241,7 +242,7 @@ describe("SessionTemplateScreen", () => {
       expect.any(Array),
     );
     expect(
-      useSessionTemplateStore.getState().getTemplate("glutes-legs-full-warmup")
+      useSessionTemplateStore.getState().getTemplate("glutes-legs-warmup")
         ?.source,
     ).not.toBe("saved");
 
@@ -255,11 +256,11 @@ describe("SessionTemplateScreen", () => {
   });
 
   it("opens the remove confirmation modal for saved templates", () => {
-    const base = getSessionTemplateById("leg-day-prep")!;
-    mockUseLocalSearchParams.mockReturnValue({ id: "leg-day-prep" });
+    const base = getSessionTemplateById("hiit-bike")!;
+    mockUseLocalSearchParams.mockReturnValue({ id: "hiit-bike" });
     useSessionTemplateStore.setState({
       overrides: {
-        "leg-day-prep": { ...base, source: "saved" },
+        "hiit-bike": { ...base, source: "saved" },
       },
     });
     renderDetail();
@@ -270,17 +271,17 @@ describe("SessionTemplateScreen", () => {
     expect(screen.getByText("Remove this template?")).toBeTruthy();
     expect(
       screen.getByText(
-        "“Leg Day Prep” will be permanently removed from your saved templates.",
+        "“10-min HIIT Bike” will be permanently removed from your saved templates.",
       ),
     ).toBeTruthy();
   });
 
   it("cancels remove without deleting the template", () => {
-    const base = getSessionTemplateById("leg-day-prep")!;
-    mockUseLocalSearchParams.mockReturnValue({ id: "leg-day-prep" });
+    const base = getSessionTemplateById("hiit-bike")!;
+    mockUseLocalSearchParams.mockReturnValue({ id: "hiit-bike" });
     useSessionTemplateStore.setState({
       overrides: {
-        "leg-day-prep": { ...base, source: "saved" },
+        "hiit-bike": { ...base, source: "saved" },
       },
     });
     renderDetail();
@@ -294,8 +295,8 @@ describe("SessionTemplateScreen", () => {
   });
 
   it("removes a saved template and navigates back on confirm", async () => {
-    const base = getSessionTemplateById("leg-day-prep")!;
-    const customId = "user-leg-day";
+    const base = getSessionTemplateById("hiit-bike")!;
+    const customId = "user-hiit-bike";
     mockUseLocalSearchParams.mockReturnValue({ id: customId });
     useSessionTemplateStore.setState({
       overrides: {
@@ -318,10 +319,10 @@ describe("SessionTemplateScreen", () => {
   });
 
   it("unsaves an edited system template back to the original", async () => {
-    const base = getSessionTemplateById("glutes-legs-full-warmup")!;
+    const base = getSessionTemplateById("glutes-legs-warmup")!;
     useSessionTemplateStore.setState({
       overrides: {
-        "glutes-legs-full-warmup": {
+        "glutes-legs-warmup": {
           ...base,
           source: "saved",
           title: "My Warmup",
@@ -336,7 +337,7 @@ describe("SessionTemplateScreen", () => {
 
     const restored = useSessionTemplateStore
       .getState()
-      .getTemplate("glutes-legs-full-warmup");
+      .getTemplate("glutes-legs-warmup");
     expect(restored?.source).toBe("system");
     expect(restored?.title).toBe(base.title);
     expect(screen.getByText("SYSTEM TEMPLATE")).toBeTruthy();

@@ -10,7 +10,7 @@ import {
 import { useMemo } from "react";
 import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
-import { SessionTemplate } from "../data/sessionTemplates";
+import { SessionTemplate, hasCardioBlocks } from "../data/sessionTemplates";
 import { pluralize } from "../utils/text";
 import PrimaryButton from "./PrimaryButton";
 
@@ -31,12 +31,15 @@ export default function StartSessionModal({
   const s = useMemo(() => createStyles(colors), [colors]);
 
   const exerciseCount = template.exercises.length;
-  const setCount = template.exercises.reduce(
-    (total, exercise) => total + exercise.sets,
-    0,
-  );
+  const usesBlocks = hasCardioBlocks(template);
+  const setCount = usesBlocks
+    ? exerciseCount
+    : template.exercises.reduce((total, exercise) => total + exercise.sets, 0);
   const durationLabel = `~${template.durationMin}m`;
-  const subtitle = `${template.title} · ${pluralize(exerciseCount, "exercise")} · ~${template.durationMin} min`;
+  const subtitle = `${template.title} · ${pluralize(
+    exerciseCount,
+    usesBlocks ? "block" : "exercise",
+  )} · ~${template.durationMin} min`;
 
   return (
     <Modal
@@ -66,7 +69,7 @@ export default function StartSessionModal({
             <View style={s.statDivider} />
             <View style={s.stat}>
               <Text style={s.statValue}>{setCount}</Text>
-              <Text style={s.statLabel}>SETS</Text>
+              <Text style={s.statLabel}>{usesBlocks ? "BLOCKS" : "SETS"}</Text>
             </View>
             <View style={s.statDivider} />
             <View style={s.stat}>
