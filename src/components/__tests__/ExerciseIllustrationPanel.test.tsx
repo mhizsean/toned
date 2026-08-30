@@ -11,15 +11,6 @@ jest.mock("../../utils/exerciseCatalogue", () => ({
   findExercise: (...args: unknown[]) => mockFindExercise(...args),
 }));
 
-jest.mock("../illustrations/ExerciseIllustrationArt", () => {
-  const React = require("react");
-  const { Text } = require("react-native");
-  return {
-    ExerciseIllustrationArt: ({ illustrationKey }: { illustrationKey: string }) =>
-      React.createElement(Text, null, `art-${illustrationKey}`),
-  };
-});
-
 const BASE_EXERCISE: ExerciseInfo = {
   name: "Hip Thrust (Barbell)",
   category: "Glutes & Legs",
@@ -74,13 +65,25 @@ describe("ExerciseIllustrationPanel", () => {
     });
   });
 
-  it("shows the category illustration when the exercise has no media", () => {
+  it("shows a compact empty state when the exercise has no media", () => {
     mockFindExercise.mockReturnValue(BASE_EXERCISE);
 
     renderPanel();
 
     expect(screen.queryByTestId("exercise-illustration-gif")).toBeNull();
-    expect(screen.getByText("GLUTES & LEGS")).toBeTruthy();
-    expect(screen.getByText("art-glutes_legs")).toBeTruthy();
+    expect(screen.getByText("No image/gif found")).toBeTruthy();
+  });
+
+  it("shows a compact empty state when every media url fails", () => {
+    mockFindExercise.mockReturnValue({
+      ...BASE_EXERCISE,
+      gifUrl: "https://example.com/missing.gif",
+    });
+
+    renderPanel();
+    fireEvent(screen.getByTestId("exercise-illustration-gif"), "error");
+
+    expect(screen.queryByTestId("exercise-illustration-gif")).toBeNull();
+    expect(screen.getByText("No image/gif found")).toBeTruthy();
   });
 });

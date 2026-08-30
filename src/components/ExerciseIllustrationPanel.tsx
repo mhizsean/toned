@@ -2,24 +2,13 @@ import { View, Text, StyleSheet, Image } from "react-native";
 import { useEffect, useMemo, useState } from "react";
 import { fonts, ColorScheme } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
-import {
-  getIllustrationKeyForExercise,
-  ILLUSTRATION_LABELS,
-  ExerciseIllustrationKey,
-} from "../constants/exerciseIllustrations";
-import { ExerciseIllustrationArt } from "./illustrations/ExerciseIllustrationArt";
 import { findExercise } from "../utils/exerciseCatalogue";
 
 type Props = {
   exerciseName: string;
-  /** Optional override for future backend illustration keys */
-  illustrationKey?: ExerciseIllustrationKey | null;
 };
 
-export default function ExerciseIllustrationPanel({
-  exerciseName,
-  illustrationKey: overrideKey,
-}: Props) {
+export default function ExerciseIllustrationPanel({ exerciseName }: Props) {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
   const exercise = findExercise(exerciseName);
@@ -36,39 +25,29 @@ export default function ExerciseIllustrationPanel({
 
   const showMedia = Boolean(uri) && !failed;
 
-  if (showMedia && uri) {
+  if (!showMedia || !uri) {
     return (
-      <View style={s.panel} testID="exercise-illustration">
-        <View style={s.mediaFrame}>
-          <Image
-            source={{ uri }}
-            style={s.media}
-            resizeMode="contain"
-            testID="exercise-illustration-gif"
-            onError={() => {
-              if (gifUrl && imageUrl && uri === gifUrl) {
-                setUri(imageUrl);
-                return;
-              }
-              setFailed(true);
-            }}
-          />
-        </View>
+      <View style={s.empty} testID="exercise-illustration">
+        <Text style={s.emptyText}>No image/gif</Text>
       </View>
     );
   }
 
-  const key = getIllustrationKeyForExercise(exerciseName, overrideKey);
-  const label = ILLUSTRATION_LABELS[key];
-
   return (
     <View style={s.panel} testID="exercise-illustration">
-      <Text style={s.label}>{label}</Text>
-      <View style={s.artWrap}>
-        <ExerciseIllustrationArt
-          illustrationKey={key}
-          width={key === "active_recovery" ? 180 : 140}
-          height={key === "active_recovery" ? 108 : 150}
+      <View style={s.mediaFrame}>
+        <Image
+          source={{ uri }}
+          style={s.media}
+          resizeMode="contain"
+          testID="exercise-illustration-gif"
+          onError={() => {
+            if (gifUrl && imageUrl && uri === gifUrl) {
+              setUri(imageUrl);
+              return;
+            }
+            setFailed(true);
+          }}
         />
       </View>
     </View>
@@ -89,17 +68,6 @@ function createStyles(colors: ColorScheme) {
       alignItems: "center",
       overflow: "hidden",
     },
-    label: {
-      fontFamily: fonts.bodySemi,
-      fontSize: 9,
-      letterSpacing: 1.6,
-      color: colors.amber,
-      marginBottom: 8,
-    },
-    artWrap: {
-      alignItems: "center",
-      justifyContent: "center",
-    },
     mediaFrame: {
       width: "100%",
       backgroundColor: "#FFFFFF",
@@ -112,6 +80,23 @@ function createStyles(colors: ColorScheme) {
     media: {
       width: "100%",
       height: 180,
+    },
+    empty: {
+      marginTop: 12,
+      marginBottom: 14,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.elevated,
+      paddingVertical: 12,
+      paddingHorizontal: 12,
+      alignItems: "center",
+    },
+    emptyText: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: 12,
+      letterSpacing: 0.2,
+      color: colors.muted,
     },
   });
 }

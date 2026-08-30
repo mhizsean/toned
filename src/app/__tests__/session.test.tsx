@@ -606,7 +606,7 @@ describe("ActiveSessionView", () => {
     );
   });
 
-  it("shows category illustration for the expanded exercise", () => {
+  it("shows a missing-media message when the expanded exercise has no gif", () => {
     setActiveSession({
       id: "1",
       date: "2026-06-17T10:00:00.000Z",
@@ -620,7 +620,7 @@ describe("ActiveSessionView", () => {
 
     fireEvent.press(screen.getByText("Sumo Squat (Dumbbell)"));
     expect(screen.getByTestId("exercise-illustration")).toBeTruthy();
-    expect(screen.getByText("GLUTES & LEGS")).toBeTruthy();
+    expect(screen.getByText("No image/gif found")).toBeTruthy();
 
     fireEvent.changeText(screen.getByLabelText("kg"), "16");
     fireEvent.changeText(screen.getByLabelText("reps"), "10");
