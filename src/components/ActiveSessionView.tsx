@@ -324,8 +324,13 @@ export default function ActiveSessionView({
         <SessionTimerHeader
           elapsedSeconds={elapsedSeconds}
           live
-          paused={activeSession.timerStatus === "paused"}
-          onToggleTimer={toggleTimer}
+          paused={
+            activeSession.exercises.length > 0 &&
+            activeSession.timerStatus === "paused"
+          }
+          onToggleTimer={
+            activeSession.exercises.length > 0 ? toggleTimer : undefined
+          }
           onDiscard={handleDiscard}
         />
       </View>

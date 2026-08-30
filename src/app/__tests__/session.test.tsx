@@ -208,6 +208,21 @@ describe("ActiveSessionView", () => {
     expect(screen.getByText("FINISH SESSION ✓")).toBeTruthy();
   });
 
+  it("does not start the timer on a blank session", () => {
+    setActiveSession({
+      id: "1",
+      date: "2026-06-17T10:00:00.000Z",
+      exercises: [],
+      timerStatus: "paused",
+    });
+
+    renderSession();
+
+    expect(screen.getByText("LIVE SESSION")).toBeTruthy();
+    expect(screen.getByText("00:00")).toBeTruthy();
+    expect(screen.queryByTestId("session-timer-toggle")).toBeNull();
+  });
+
   it("prompts to discard when finishing with no sets logged", () => {
     setActiveSession({
       id: "1",

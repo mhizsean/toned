@@ -418,15 +418,16 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
 
   startSession: async (exercises: { name: string; sets: WorkoutSet[] }[] = []) => {
     const now = new Date().toISOString();
+    const hasExercises = exercises.length > 0;
     const session: Session = {
       id: Date.now().toString(),
       date: now,
-      exercises: exercises.length > 0
+      exercises: hasExercises
         ? exercises.map((ex) => ({ ...ex, name: toCanonicalName(ex.name) }))
         : [],
       startedAt: now,
       elapsedMs: 0,
-      timerStatus: "running",
+      timerStatus: hasExercises ? "running" : "paused",
     };
     set({
       activeSession: session,
@@ -443,10 +444,14 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     const { activeSession } = get();
     if (!activeSession) return;
     const canonical = toCanonicalName(name);
-    const next: Session = {
+    const wasEmpty = activeSession.exercises.length === 0;
+    let next: Session = {
       ...activeSession,
       exercises: [...activeSession.exercises, { name: canonical, sets: [] }],
     };
+    if (wasEmpty && next.timerStatus !== "running") {
+      next = withResumedTimer(next);
+    }
     set({ activeSession: next });
     persistActiveSession(next);
   },
@@ -498,6 +503,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
   resumeSessionTimer: () => {
     const { activeSession } = get();
     if (!activeSession) return;
+    if (activeSession.exercises.length === 0) return;
     if (activeSession.timerStatus === "running") return;
     if (activeSession.timerStatus === "stopped") return;
     const next = withResumedTimer(activeSession);

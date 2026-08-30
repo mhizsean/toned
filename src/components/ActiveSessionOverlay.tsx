@@ -161,7 +161,8 @@ function LiveSessionChip({
   const insets = useSafeAreaInsets();
   const s = useMemo(() => createChipStyles(colors), [colors]);
   const elapsedSeconds = useSessionTimer(session);
-  const paused = session.timerStatus === "paused";
+  const paused =
+    session.exercises.length > 0 && session.timerStatus === "paused";
   const bottom = Math.max(insets.bottom, 12) + TAB_BAR_HEIGHT + 16;
 
   return (

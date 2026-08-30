@@ -111,7 +111,7 @@ describe("workoutStore", () => {
       const { activeSession, finishedForTodayDate } = useWorkoutStore.getState();
       expect(activeSession?.id).toBe("1700000000000");
       expect(activeSession?.exercises).toEqual([]);
-      expect(activeSession?.timerStatus).toBe("running");
+      expect(activeSession?.timerStatus).toBe("paused");
       expect(activeSession?.elapsedMs).toBe(0);
       expect(activeSession?.startedAt).toBeTruthy();
       expect(useWorkoutStore.getState().sessionSheetOpen).toBe(true);
@@ -120,7 +120,7 @@ describe("workoutStore", () => {
       const stored = await AsyncStorage.getItem(ACTIVE_SESSION_KEY);
       expect(JSON.parse(stored!)).toMatchObject({
         id: "1700000000000",
-        timerStatus: "running",
+        timerStatus: "paused",
       });
     });
 
@@ -142,6 +142,38 @@ describe("workoutStore", () => {
         elapsedMs: 0,
         timerStatus: "paused",
       });
+    });
+
+    it("starts the timer when the first exercise is added to a blank session", () => {
+      useWorkoutStore.getState().startSession();
+      expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe(
+        "paused",
+      );
+
+      useWorkoutStore.getState().addExercise("Push-Up");
+
+      expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe(
+        "running",
+      );
+    });
+
+    it("does not resume a blank session until an exercise is added", () => {
+      useWorkoutStore.getState().startSession();
+      useWorkoutStore.getState().resumeSessionTimer();
+
+      expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe(
+        "paused",
+      );
+      expect(useWorkoutStore.getState().activeSession?.exercises).toEqual([]);
+    });
+
+    it("starts a planned session with the timer running", () => {
+      useWorkoutStore.getState().startSession([{ name: "Push-Up", sets: [] }]);
+
+      expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe(
+        "running",
+      );
+      expect(useWorkoutStore.getState().activeSession?.exercises).toHaveLength(1);
     });
 
     it("canonicalizes exercise names when starting with a plan", () => {
@@ -189,7 +221,7 @@ describe("workoutStore", () => {
     });
 
     it("opens and minimizes the session sheet without pausing", () => {
-      useWorkoutStore.getState().startSession();
+      useWorkoutStore.getState().startSession([{ name: "Push-Up", sets: [] }]);
 
       expect(useWorkoutStore.getState().sessionSheetOpen).toBe(true);
       expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe(
@@ -220,7 +252,7 @@ describe("workoutStore", () => {
         activeSession: {
           id: "timer-1",
           date: start,
-          exercises: [],
+          exercises: [{ name: "Push-Up", sets: [] }],
           startedAt: start,
           elapsedMs: 0,
           timerStatus: "running",

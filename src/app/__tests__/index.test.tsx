@@ -224,7 +224,7 @@ describe("HomeScreen", () => {
     expect(screen.getByText("Hip Thrust (Smith)")).toBeTruthy();
     expect(screen.getByText("+1 more")).toBeTruthy();
     expect(screen.getByText("START WITH TODAY'S PLAN")).toBeTruthy();
-    expect(screen.getByText("Start blank session")).toBeTruthy();
+    expect(screen.getByText("START BLANK SESSION")).toBeTruthy();
   });
 
   it("starts a planned session from the hero card", async () => {
@@ -247,10 +247,11 @@ describe("HomeScreen", () => {
     setTodayPlan();
 
     renderHome();
-    fireEvent.press(screen.getByText("Start blank session"));
+    fireEvent.press(screen.getByTestId("start-blank-session"));
     await flushPromises();
 
     expect(useWorkoutStore.getState().activeSession?.exercises).toEqual([]);
+    expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe("paused");
     expect(useWorkoutStore.getState().sessionSheetOpen).toBe(true);
   });
 
@@ -261,7 +262,7 @@ describe("HomeScreen", () => {
     renderHome();
 
     expect(screen.getByText("Add exercises to your library to start")).toBeTruthy();
-    expect(screen.queryByText("Start blank session")).toBeNull();
+    expect(screen.queryByText("START BLANK SESSION")).toBeNull();
   });
 
   it("shows resume banner when a session is in progress", () => {
@@ -363,7 +364,7 @@ describe("HomeScreen", () => {
     expect(
       screen.getByText("Take it easy — recovery is part of the plan."),
     ).toBeTruthy();
-    expect(screen.getByText("Start blank session")).toBeTruthy();
+    expect(screen.getByText("START BLANK SESSION")).toBeTruthy();
   });
 
   it("navigates to history when a recent session is tapped", () => {

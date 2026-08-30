@@ -183,9 +183,12 @@ export default function TodayPlanHeroCard({
           </View>
         ) : plan.type === "rest" ? (
           canStart ? (
-            <TouchableOpacity onPress={onStartBlank} activeOpacity={0.75}>
-              <Text style={s.blankLink}>Start blank session</Text>
-            </TouchableOpacity>
+            <PrimaryButton
+              label="START BLANK SESSION"
+              onPress={onStartBlank}
+              testID="start-blank-session"
+              style={{ marginTop: 18 }}
+            />
           ) : null
         ) : (
           <>
@@ -200,8 +203,13 @@ export default function TodayPlanHeroCard({
             />
 
             {canStart ? (
-              <TouchableOpacity onPress={onStartBlank} activeOpacity={0.75}>
-                <Text style={s.blankLink}>Start blank session</Text>
+              <TouchableOpacity
+                style={s.blankBtn}
+                onPress={onStartBlank}
+                activeOpacity={0.8}
+                testID="start-blank-session"
+              >
+                <Text style={s.blankBtnText}>START BLANK SESSION</Text>
               </TouchableOpacity>
             ) : (
               <Text style={s.setupHint}>
@@ -342,12 +350,22 @@ function createStyles(colors: ColorScheme) {
       lineHeight: 20,
       marginBottom: 8,
     },
-    blankLink: {
-      marginTop: 14,
-      textAlign: "center",
-      fontFamily: fonts.body,
-      fontSize: 13,
-      color: colors.subtext,
+    blankBtn: {
+      marginTop: 10,
+      alignSelf: "stretch",
+      borderWidth: 1.5,
+      borderColor: colors.amber,
+      borderRadius: 14,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      alignItems: "center",
+      backgroundColor: "transparent",
+    },
+    blankBtnText: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 12,
+      letterSpacing: 1.2,
+      color: colors.amber,
     },
     setupHint: {
       marginTop: 14,
