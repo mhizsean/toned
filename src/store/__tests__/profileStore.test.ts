@@ -79,9 +79,10 @@ describe("profileStore", () => {
     expect(useProfileStore.getState().profile).toBeNull();
   });
 
-  it("signs in with email and derives a name", async () => {
+  it("signs in with email and username", async () => {
     await useProfileStore.getState().signIn({
       email: "sean@example.com",
+      username: "seanseun",
       id: "user-1",
     });
 
@@ -89,7 +90,8 @@ describe("profileStore", () => {
     expect(isSignedIn).toBe(true);
     expect(profile?.email).toBe("sean@example.com");
     expect(profile?.id).toBe("user-1");
-    expect(profile?.name).toBe("Sean");
+    expect(profile?.username).toBe("seanseun");
+    expect(profile?.name).toBe("");
 
     const stored = await AsyncStorage.getItem(PROFILE_STORAGE_KEY);
     expect(stored).toContain("sean@example.com");
@@ -111,6 +113,7 @@ describe("profileStore", () => {
     expect(profile).toEqual({
       id: null,
       name: "Sam",
+      username: "",
       email: "you@example.com",
       age: "28",
       gender: null,

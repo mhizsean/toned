@@ -65,6 +65,7 @@ function renderSettings() {
 const SIGNED_IN_PROFILE = {
   ...EMPTY_PROFILE,
   name: "Sean",
+  username: "seanseun",
   email: "www@example.com",
   age: "28",
   goals: ["build-muscle" as const],
@@ -118,7 +119,8 @@ describe("SettingsScreen account card", () => {
     renderSettings();
 
     expect(screen.getByText("Sean")).toBeTruthy();
-    expect(screen.getByText("www@example.com")).toBeTruthy();
+    expect(screen.getByText("@seanseun")).toBeTruthy();
+    expect(screen.queryByText("www@example.com")).toBeNull();
     expect(screen.getByText("Your Profile →")).toBeTruthy();
     expect(screen.getByText("S")).toBeTruthy();
     expect(screen.queryByTestId("settings-sign-up")).toBeNull();

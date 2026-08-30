@@ -31,6 +31,7 @@ import { useTheme } from "../../context/ThemeContext";
 import { useProfileStore } from "../../store/profileStore";
 import { EMPTY_PROFILE, UserProfile } from "../../types/profile";
 import { cloneProfile, profilesEqual } from "../../utils/profile";
+import { formatUsernameInput, isValidUsername } from "../../utils/username";
 
 export default function ProfileScreen() {
   const { colors, isDark } = useTheme();
@@ -56,17 +57,21 @@ export default function ProfileScreen() {
     if (!profile) return false;
     return !profilesEqual(draft, profile);
   }, [draft, profile]);
+  const usernameValid =
+    draft.username.trim() === "" || isValidUsername(draft.username);
+  const canSave = isDirty && usernameValid;
 
   const patchDraft = (patch: Partial<UserProfile>) => {
     setDraft((current) => ({ ...current, ...patch }));
   };
 
   const handleSave = () => {
-    if (!isDirty || !profile) return;
+    if (!canSave || !profile) return;
     void (async () => {
       await updateProfile({
         ...draft,
         name: draft.name.trim(),
+        username: formatUsernameInput(draft.username),
         email: draft.email.trim(),
         age: draft.age.trim(),
         height: draft.height.trim(),
@@ -120,13 +125,13 @@ export default function ProfileScreen() {
           <Text style={s.title}>PROFILE</Text>
           <TouchableOpacity
             onPress={handleSave}
-            disabled={!isDirty}
+            disabled={!canSave}
             accessibilityRole="button"
-            accessibilityState={{ disabled: !isDirty }}
+            accessibilityState={{ disabled: !canSave }}
             testID="profile-save-header"
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Text style={[s.saveLabel, !isDirty && s.saveLabelDisabled]}>
+            <Text style={[s.saveLabel, !canSave && s.saveLabelDisabled]}>
               SAVE
             </Text>
           </TouchableOpacity>
@@ -147,10 +152,12 @@ export default function ProfileScreen() {
 
           <ProfilePersonalInfoSection
             name={draft.name}
+            username={draft.username}
             email={draft.email}
             age={draft.age}
             gender={draft.gender}
             onChangeName={(name) => patchDraft({ name })}
+            onChangeUsername={(username) => patchDraft({ username })}
             onChangeEmail={(email) => patchDraft({ email })}
             onChangeAge={(age) => patchDraft({ age })}
             onChangeGender={(gender) => patchDraft({ gender })}
@@ -219,15 +226,15 @@ export default function ProfileScreen() {
             <Text style={s.cancelText}>Cancel</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[s.footerBtn, s.saveBtn, !isDirty && s.saveBtnDisabled]}
+            style={[s.footerBtn, s.saveBtn, !canSave && s.saveBtnDisabled]}
             onPress={handleSave}
-            disabled={!isDirty}
+            disabled={!canSave}
             accessibilityRole="button"
-            accessibilityState={{ disabled: !isDirty }}
+            accessibilityState={{ disabled: !canSave }}
             testID="profile-save-footer"
           >
             <Text
-              style={[s.saveBtnText, !isDirty && s.saveBtnTextDisabled]}
+              style={[s.saveBtnText, !canSave && s.saveBtnTextDisabled]}
               numberOfLines={1}
               adjustsFontSizeToFit
             >

@@ -9,13 +9,20 @@ import {
 import { fonts, ColorScheme } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import { sanitizeAge } from "../../utils/onboarding";
+import {
+  formatUsernameInput,
+  isValidUsername,
+  USERNAME_HINT,
+} from "../../utils/username";
 
 type Props = {
   name: string;
+  username: string;
   email: string;
   age: string;
   gender: GenderId | null;
   onChangeName: (value: string) => void;
+  onChangeUsername: (value: string) => void;
   onChangeEmail: (value: string) => void;
   onChangeAge: (value: string) => void;
   onChangeGender: (id: GenderId) => void;
@@ -23,10 +30,12 @@ type Props = {
 
 export default function ProfilePersonalInfoSection({
   name,
+  username,
   email,
   age,
   gender,
   onChangeName,
+  onChangeUsername,
   onChangeEmail,
   onChangeAge,
   onChangeGender,
@@ -47,6 +56,28 @@ export default function ProfilePersonalInfoSection({
         autoCorrect={false}
         testID="profile-name"
       />
+
+      <View>
+        <AuthTextField
+          label="USERNAME"
+          value={username}
+          onChangeText={(value) => onChangeUsername(formatUsernameInput(value))}
+          placeholder="your_handle"
+          icon="at-outline"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="username"
+          textContentType="username"
+          maxLength={20}
+          error={
+            username.length > 0 && !isValidUsername(username)
+              ? USERNAME_HINT
+              : undefined
+          }
+          testID="profile-username"
+        />
+        <Text style={s.helper}>Unique. This is shown on your account card.</Text>
+      </View>
 
       <View>
         <AuthTextField

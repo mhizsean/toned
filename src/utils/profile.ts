@@ -2,11 +2,11 @@ import { isTrainingGoalId } from "./onboarding";
 import { TrainingGoalId } from "../constants/onboarding";
 import { UserProfile } from "../types/profile";
 
-export function getAvatarInitial(name: string, email = ""): string {
+export function getAvatarInitial(name: string, fallback = ""): string {
   const fromName = name.trim().charAt(0);
   if (fromName) return fromName.toUpperCase();
-  const fromEmail = email.trim().charAt(0);
-  return fromEmail ? fromEmail.toUpperCase() : "?";
+  const fromFallback = fallback.trim().replace(/^@+/, "").charAt(0);
+  return fromFallback ? fromFallback.toUpperCase() : "?";
 }
 
 export function displayNameFromEmail(email: string): string {
@@ -43,6 +43,7 @@ export function profilesEqual(a: UserProfile, b: UserProfile): boolean {
   const bFavourites = b.favouriteExercises ?? [];
   return (
     a.name === b.name &&
+    a.username === b.username &&
     a.email === b.email &&
     a.age === b.age &&
     a.gender === b.gender &&

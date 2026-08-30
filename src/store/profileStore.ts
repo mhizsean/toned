@@ -6,7 +6,7 @@ import {
   SignInInput,
   UserProfile,
 } from "../types/profile";
-import { displayNameFromEmail } from "../utils/profile";
+import { normalizeUsername } from "../utils/username";
 import {
   getProfile as apiGetProfile,
   listAvatars as apiListAvatars,
@@ -60,6 +60,7 @@ function fromApiProfile(api: ProfileResponse, current: UserProfile): UserProfile
   return {
     ...current,
     name: api.name || current.name,
+    username: api.username?.trim() || current.username,
     age: api.age ?? "",
     gender: (api.gender as GenderId | null) ?? null,
     goals: Array.isArray(api.goals) ? (api.goals as TrainingGoalId[]) : [],
@@ -84,6 +85,7 @@ function fromApiProfile(api: ProfileResponse, current: UserProfile): UserProfile
 function toApiProfile(profile: UserProfile): ProfileUpdateRequest {
   return {
     name: profile.name,
+    username: profile.username || undefined,
     age: profile.age,
     gender: profile.gender,
     goals: profile.goals,
@@ -116,6 +118,7 @@ function hydrateLocal(parsed: Partial<UserProfile>): UserProfile {
     favouriteExercises: Array.isArray(parsed.favouriteExercises)
       ? parsed.favouriteExercises
       : [],
+    username: parsed.username?.trim() ?? "",
     avatarId: parsed.avatarId ?? null,
   };
 }
@@ -166,7 +169,7 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
     }
   },
 
-  signIn: async ({ email, name, id }) => {
+  signIn: async ({ email, name, username, id }) => {
     const trimmedEmail = email.trim();
     const existing = get().profile;
     const next: UserProfile = {
@@ -174,7 +177,9 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
       ...(existing?.email === trimmedEmail ? existing : {}),
       email: trimmedEmail,
       id: id ?? (existing?.email === trimmedEmail ? existing.id : null),
-      name: name?.trim() || existing?.name || displayNameFromEmail(trimmedEmail),
+      name: name?.trim() || existing?.name || "",
+      username:
+        normalizeUsername(username ?? "") || existing?.username || "",
     };
     set({ profile: next, isSignedIn: true, loaded: true });
     await persist(next);
@@ -187,6 +192,7 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
       id: existing?.id ?? null,
       avatarId: existing?.avatarId ?? null,
       email: input.email.trim(),
+      username: existing?.username ?? "",
       name: input.name.trim(),
       age: input.age?.trim() ?? "",
       goals: input.goals,

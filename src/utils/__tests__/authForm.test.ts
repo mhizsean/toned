@@ -46,18 +46,25 @@ describe("getPasswordStrength", () => {
 });
 
 describe("canSubmitSignUp", () => {
-  it("requires a valid email, 8+ character password, and a match", () => {
-    expect(canSubmitSignUp("you@example.com", "password", "password")).toBe(
-      true,
-    );
+  it("requires a valid email, username, 8+ character password, and a match", () => {
+    expect(
+      canSubmitSignUp("you@example.com", "password", "password", "seanseun"),
+    ).toBe(true);
   });
 
   it("rejects incomplete forms", () => {
-    expect(canSubmitSignUp("you@", "password", "password")).toBe(false);
-    expect(canSubmitSignUp("you@example.com", "short", "short")).toBe(false);
-    expect(canSubmitSignUp("you@example.com", "password", "different")).toBe(
+    expect(canSubmitSignUp("you@", "password", "password", "seanseun")).toBe(
       false,
     );
+    expect(
+      canSubmitSignUp("you@example.com", "short", "short", "seanseun"),
+    ).toBe(false);
+    expect(
+      canSubmitSignUp("you@example.com", "password", "different", "seanseun"),
+    ).toBe(false);
+    expect(
+      canSubmitSignUp("you@example.com", "password", "password", "ab"),
+    ).toBe(false);
   });
 });
 

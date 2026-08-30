@@ -19,7 +19,11 @@ export async function syncLocalProfileFromMe(
   if (result.status === "ok") {
     const email = result.user.email?.trim() || fallbackEmail?.trim() || "";
     if (email) {
-      await signIn({ email, id: result.user.id });
+      await signIn({
+        email,
+        id: result.user.id,
+        username: result.user.username ?? undefined,
+      });
     }
     return result;
   }

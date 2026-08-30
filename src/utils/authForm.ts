@@ -1,3 +1,5 @@
+import { isValidUsername } from "./username";
+
 export const MIN_PASSWORD_LENGTH = 8;
 
 export type PasswordStrength = "empty" | "weak" | "moderate" | "strong";
@@ -44,9 +46,11 @@ export function canSubmitSignUp(
   email: string,
   password: string,
   confirmPassword: string,
+  username = "",
 ): boolean {
   return (
     isValidEmail(email) &&
+    isValidUsername(username) &&
     password.length >= MIN_PASSWORD_LENGTH &&
     password === confirmPassword
   );

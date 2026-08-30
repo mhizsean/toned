@@ -10,6 +10,11 @@ import { AUTH_ROUTES } from "../../constants/auth";
 import { fonts } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import { canSubmitSignUp } from "../../utils/authForm";
+import {
+  formatUsernameInput,
+  isValidUsername,
+  USERNAME_HINT,
+} from "../../utils/username";
 import { signUp as apiSignUp } from "../../api/auth";
 import { getErrorMessage } from "../../api/errors";
 import { useProfileStore } from "../../store/profileStore";
@@ -22,16 +27,20 @@ export default function SignUpScreen() {
   const { colors } = useTheme();
   const signInLocal = useProfileStore((state) => state.signIn);
   const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [submitting, setSubmitting] = useState(false);
+  const usernameRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
   const confirmRef = useRef<TextInput>(null);
 
   const canSubmit = useMemo(
-    () => canSubmitSignUp(email, password, confirmPassword) && !submitting,
-    [email, password, confirmPassword, submitting],
+    () =>
+      canSubmitSignUp(email, password, confirmPassword, username) &&
+      !submitting,
+    [email, password, confirmPassword, username, submitting],
   );
   const confirmError =
     confirmPassword.length > 0 && confirmPassword !== password
@@ -39,13 +48,22 @@ export default function SignUpScreen() {
       : undefined;
 
   const handleSubmit = () => {
-    if (!canSubmitSignUp(email, password, confirmPassword) || submitting) return;
+    if (
+      !canSubmitSignUp(email, password, confirmPassword, username) ||
+      submitting
+    )
+      return;
     void (async () => {
       setSubmitting(true);
       setError(undefined);
       const trimmed = email.trim();
+      const handle = formatUsernameInput(username);
       try {
-        const session = await apiSignUp({ email: trimmed, password });
+        const session = await apiSignUp({
+          email: trimmed,
+          password,
+          username: handle,
+        });
         if (session.access_token) {
           const hydrated = await syncLocalProfileFromMe(trimmed);
           if (hydrated.status === "unauthorized") {
@@ -53,7 +71,7 @@ export default function SignUpScreen() {
             return;
           }
           if (hydrated.status === "unavailable") {
-            await signInLocal({ email: trimmed });
+            await signInLocal({ email: trimmed, username: handle });
           }
           void pullSignedInCloudData();
           router.push({
@@ -64,7 +82,7 @@ export default function SignUpScreen() {
         }
         router.push({
           pathname: AUTH_ROUTES.verify,
-          params: { email: trimmed },
+          params: { email: trimmed, username: handle },
         });
       } catch (err) {
         setError(getErrorMessage(err, "Could not create account"));
@@ -112,9 +130,42 @@ export default function SignUpScreen() {
         textContentType="emailAddress"
         returnKeyType="next"
         blurOnSubmit={false}
-        onSubmitEditing={() => passwordRef.current?.focus()}
+        onSubmitEditing={() => usernameRef.current?.focus()}
         testID="auth-signup-email"
       />
+
+      <View>
+        <AuthTextField
+          ref={usernameRef}
+          label="USERNAME"
+          value={username}
+          onChangeText={(value) => {
+            setUsername(formatUsernameInput(value));
+            setError(undefined);
+          }}
+          placeholder="your_handle"
+          icon="at-outline"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="username"
+          textContentType="username"
+          maxLength={20}
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => passwordRef.current?.focus()}
+          error={
+            username.length > 0 && !isValidUsername(username)
+              ? USERNAME_HINT
+              : undefined
+          }
+          testID="auth-signup-username"
+        />
+        {username.length === 0 ? (
+          <Text style={[styles.hint, { color: colors.muted }]}>
+            Unique. Letters, numbers, and underscores.
+          </Text>
+        ) : null}
+      </View>
 
       <View>
         <AuthTextField
@@ -177,5 +228,10 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 13,
     textAlign: "center",
+  },
+  hint: {
+    marginTop: 6,
+    fontFamily: fonts.body,
+    fontSize: 12,
   },
 });

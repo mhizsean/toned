@@ -59,14 +59,20 @@ function renderSignUp() {
 
 function fillSignUp({
   email = "you@example.com",
+  username = "seanseun",
   password = "password1",
   confirm = "password1",
 }: {
   email?: string;
+  username?: string;
   password?: string;
   confirm?: string;
 } = {}) {
   fireEvent.changeText(screen.getByTestId("auth-signup-email-input"), email);
+  fireEvent.changeText(
+    screen.getByTestId("auth-signup-username-input"),
+    username,
+  );
   fireEvent.changeText(
     screen.getByTestId("auth-signup-password-input"),
     password,
@@ -108,6 +114,7 @@ describe("SignUpScreen", () => {
     renderSignUp();
 
     expect(screen.getByPlaceholderText("your@email.com")).toBeTruthy();
+    expect(screen.getByPlaceholderText("your_handle")).toBeTruthy();
     expect(screen.getByPlaceholderText("At least 8 characters")).toBeTruthy();
     expect(screen.getByPlaceholderText("Repeat your password")).toBeTruthy();
     expect(screen.getByTestId("auth-signup-submit").props.accessibilityState).toEqual(
@@ -164,10 +171,11 @@ describe("SignUpScreen", () => {
       expect(mockSignUp).toHaveBeenCalledWith({
         email: "you@example.com",
         password: "password1",
+        username: "seanseun",
       });
       expect(router.push).toHaveBeenCalledWith({
         pathname: AUTH_ROUTES.verify,
-        params: { email: "you@example.com" },
+        params: { email: "you@example.com", username: "seanseun" },
       });
     });
   });

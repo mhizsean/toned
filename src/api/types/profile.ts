@@ -5,6 +5,7 @@ export type ProfileAvatarOption = {
 
 export type ProfileResponse = {
   name: string;
+  username?: string | null;
   age: string;
   gender: string | null;
   goals: string[];
@@ -26,6 +27,7 @@ export type ProfileResponse = {
 
 export type ProfileUpdateRequest = {
   name?: string;
+  username?: string;
   age?: string;
   gender?: string | null;
   goals?: string[];

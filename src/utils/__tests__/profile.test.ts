@@ -14,11 +14,8 @@ describe("getAvatarInitial", () => {
     expect(getAvatarInitial("Sean", "sean@example.com")).toBe("S");
   });
 
-  it("falls back to email", () => {
-    expect(getAvatarInitial("", "www@example.com")).toBe("W");
-  });
-
-  it("falls back to a question mark", () => {
+  it("falls back to username or a question mark", () => {
+    expect(getAvatarInitial("", "seanseun")).toBe("S");
     expect(getAvatarInitial("", "")).toBe("?");
   });
 });

@@ -24,8 +24,11 @@ import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { useProfileStore } from "../store/profileStore";
 import { deleteAccount, logout, resetCloudData } from "../api/auth";
 import { getErrorMessage } from "../api/errors";
-import { displayNameFromEmail } from "../utils/profile";
 import { confirmDestructive } from "../utils/alerts";
+import {
+  profileDisplayHandle,
+  profileDisplayName,
+} from "../utils/username";
 import PrimaryButton, {
   getPrimaryButtonLabelStyle,
 } from "../components/PrimaryButton";
@@ -228,18 +231,22 @@ export default function SettingsScreen() {
             accessibilityLabel="View profile"
           >
             <ProfileAvatar
-              name={profile.name}
-              email={profile.email}
+              name={profileDisplayName(profile)}
+              email={profile.username}
               avatarId={profile.avatarId}
               testID="settings-profile-avatar"
             />
             <View style={s.accountText}>
               <Text style={s.accountTitle} numberOfLines={1}>
-                {profile.name || displayNameFromEmail(profile.email)}
+                {profileDisplayName(profile)}
               </Text>
-              <Text style={s.accountSub} numberOfLines={1}>
-                {profile.email}
-              </Text>
+              {profileDisplayHandle(profile) &&
+              profileDisplayName(profile) !==
+                profileDisplayHandle(profile) ? (
+                <Text style={s.accountSub} numberOfLines={1}>
+                  {profileDisplayHandle(profile)}
+                </Text>
+              ) : null}
             </View>
             <Text style={s.editProfile}>Your Profile →</Text>
           </TouchableOpacity>

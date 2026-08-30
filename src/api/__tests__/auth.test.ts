@@ -70,7 +70,7 @@ describe("auth api", () => {
       ),
     );
 
-    await signUp({ email: "a@b.com", password: "secret12" });
+    await signUp({ email: "a@b.com", password: "secret12", username: "seanseun" });
 
     const [, init] = fetchMock.mock.calls[0];
     const headers = init?.headers as Record<string, string>;

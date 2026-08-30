@@ -24,8 +24,12 @@ import {
 export default function VerifyScreen() {
   const { colors } = useTheme();
   const signInLocal = useProfileStore((state) => state.signIn);
-  const { email: emailParam } = useLocalSearchParams<{ email?: string }>();
+  const { email: emailParam, username: usernameParam } = useLocalSearchParams<{
+    email?: string;
+    username?: string;
+  }>();
   const email = paramValue(emailParam)?.trim() || "";
+  const username = paramValue(usernameParam)?.trim() || "";
 
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | undefined>();
@@ -58,14 +62,19 @@ export default function VerifyScreen() {
       setSubmitting(true);
       setError(undefined);
       try {
-        await verifyOtp({ email, token: code, type: "signup" });
+        await verifyOtp({
+          email,
+          token: code,
+          type: "signup",
+          ...(username ? { username } : {}),
+        });
         const hydrated = await syncLocalProfileFromMe(email);
         if (hydrated.status === "unauthorized") {
           setError("Session could not be verified. Please try again.");
           return;
         }
         if (hydrated.status === "unavailable") {
-          await signInLocal({ email });
+          await signInLocal({ email, username: username || undefined });
         }
         void pullSignedInCloudData();
         router.push({

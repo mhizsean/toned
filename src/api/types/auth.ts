@@ -1,6 +1,7 @@
 export type AuthUser = {
   id: string;
   email: string | null;
+  username?: string | null;
 };
 
 export type AuthSessionResponse = {
@@ -19,6 +20,7 @@ export type MessageResponse = {
 export type SignUpRequest = {
   email: string;
   password: string;
+  username: string;
 };
 
 export type SignInRequest = {
@@ -31,6 +33,7 @@ export type VerifyOtpRequest = {
   token: string;
   /** GoTrue type: signup | recovery | invite | magiclink | email_change */
   type?: string;
+  username?: string;
 };
 
 export type ResendOtpRequest = {
@@ -55,6 +58,7 @@ export type AuthMeResponse = {
   user: {
     id: string;
     email: string | null;
+    username?: string | null;
     created_at: string;
   };
 };

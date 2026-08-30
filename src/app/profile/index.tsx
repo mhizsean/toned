@@ -15,7 +15,10 @@ import { PROFILE_ROUTES } from "../../constants/auth";
 import { fonts, ColorScheme } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import { useProfileStore } from "../../store/profileStore";
-import { displayNameFromEmail } from "../../utils/profile";
+import {
+  profileDisplayHandle,
+  profileDisplayName,
+} from "../../utils/username";
 import {
   buildBodyMetricsRows,
   buildGoalsRows,
@@ -39,7 +42,8 @@ export default function ProfileViewScreen() {
     return null;
   }
 
-  const name = profile.name.trim() || displayNameFromEmail(profile.email);
+  const name = profileDisplayName(profile);
+  const handle = profileDisplayHandle(profile);
   const demographics = formatProfileDemographics(profile);
   const goalsRows = buildGoalsRows(profile);
   const bodyRows = buildBodyMetricsRows(profile);
@@ -82,12 +86,15 @@ export default function ProfileViewScreen() {
         <View style={s.identity} testID="profile-view-identity">
           <ProfileAvatar
             name={name}
-            email={profile.email}
+            email={profile.username}
             avatarId={profile.avatarId}
             size={96}
             testID="profile-view-avatar"
           />
           <Text style={s.name}>{name}</Text>
+          {handle && handle !== name ? (
+            <Text style={s.demographics}>{handle}</Text>
+          ) : null}
           {demographics ? (
             <Text style={s.demographics}>{demographics}</Text>
           ) : null}
