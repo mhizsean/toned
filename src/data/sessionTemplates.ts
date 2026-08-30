@@ -29,7 +29,7 @@ export type SessionTemplate = {
   description: string;
   focus: string;
   category: SessionTemplateCategory;
-  source: SessionTemplateSource;
+  source: SessionTemplateSource;                                                                                                                                                                                                                                    
   durationMin: number;
   exercises: SessionTemplateExercise[];
 };

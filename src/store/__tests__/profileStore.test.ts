@@ -164,11 +164,23 @@ describe("profileStore", () => {
   });
 
   it("loads avatars from the backend catalogue", async () => {
+    jest.mocked(apiListAvatars).mockResolvedValue({
+      avatars: [
+        { id: "toned-avatar-01", url: "/profile/avatars/toned-avatar-01" },
+        { id: "toned-avatar-99", url: "/profile/avatars/toned-avatar-99" },
+      ],
+    });
     await useProfileStore.getState().loadAvatars();
 
-    expect(useProfileStore.getState().avatars).toEqual([
-      { id: "toned-avatar-01", url: "/profile/avatars/toned-avatar-01" },
-    ]);
+    const ids = useProfileStore.getState().avatars.map((avatar) => avatar.id);
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        "toned-avatar-01",
+        "toned-avatar-22",
+        "toned-avatar-99",
+      ]),
+    );
+    expect(ids.length).toBeGreaterThanOrEqual(23);
   });
 
   it("pushes profile edits including avatar to the API", async () => {

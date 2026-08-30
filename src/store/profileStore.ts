@@ -26,6 +26,10 @@ import {
   WorkoutFrequencyId,
 } from "../constants/onboarding";
 import type { HeightUnit, WeightUnit } from "../types/profile";
+import {
+  BUNDLED_AVATAR_OPTIONS,
+  mergeAvatarCatalogues,
+} from "../data/profileAvatars";
 
 export const PROFILE_STORAGE_KEY = "toned_user_profile";
 const AVATARS_CACHE_KEY = "toned_profile_avatars";
@@ -127,7 +131,7 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
   profile: null,
   loaded: false,
   isSignedIn: false,
-  avatars: [],
+  avatars: BUNDLED_AVATAR_OPTIONS,
 
   loadProfile: async () => {
     try {
@@ -148,12 +152,13 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
   },
 
   loadAvatars: async () => {
+    set({ avatars: mergeAvatarCatalogues(get().avatars) });
     try {
       const cached = await AsyncStorage.getItem(AVATARS_CACHE_KEY);
       if (cached) {
         const parsed = JSON.parse(cached) as ProfileAvatarOption[];
         if (Array.isArray(parsed) && parsed.length > 0) {
-          set({ avatars: parsed });
+          set({ avatars: mergeAvatarCatalogues(parsed) });
         }
       }
     } catch {
@@ -161,11 +166,11 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
     }
     try {
       const result = await apiListAvatars();
-      const avatars = result.avatars ?? [];
+      const avatars = mergeAvatarCatalogues(result.avatars ?? []);
       set({ avatars });
       await AsyncStorage.setItem(AVATARS_CACHE_KEY, JSON.stringify(avatars));
     } catch {
-      // keep cache
+      set({ avatars: mergeAvatarCatalogues(get().avatars) });
     }
   },
 

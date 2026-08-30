@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Image } from "react-native";
 import { fonts, ColorScheme, primaryButtonLabelDark } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { getAvatarInitial } from "../utils/profile";
-import { avatarImageUrl } from "../utils/avatarUrl";
+import { avatarImageSource } from "../data/profileAvatars";
 
 type Props = {
   name: string;
@@ -33,7 +33,7 @@ export default function ProfileAvatar({
   if (showImage && avatarId) {
     return (
       <Image
-        source={{ uri: avatarImageUrl(avatarId) }}
+        source={avatarImageSource(avatarId)}
         style={s.avatar}
         testID={testID}
         accessibilityLabel="Profile photo"

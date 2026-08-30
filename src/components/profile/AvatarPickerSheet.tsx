@@ -11,7 +11,7 @@ import {
 import { ColorScheme, fonts, radius } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import { useProfileStore } from "../../store/profileStore";
-import { avatarImageUrl } from "../../utils/avatarUrl";
+import { avatarImageSource } from "../../data/profileAvatars";
 import BottomSheet from "../BottomSheet";
 
 type Props = {
@@ -33,9 +33,9 @@ export default function AvatarPickerSheet({
   const loadAvatars = useProfileStore((state) => state.loadAvatars);
 
   useEffect(() => {
-    if (!visible || avatars.length > 0) return;
+    if (!visible) return;
     void loadAvatars();
-  }, [visible, avatars.length, loadAvatars]);
+  }, [visible, loadAvatars]);
 
   return (
     <BottomSheet visible={visible} onClose={onClose} maxHeight="80%">
@@ -86,7 +86,7 @@ export default function AvatarPickerSheet({
                   accessibilityState={{ selected }}
                 >
                   <Image
-                    source={{ uri: avatarImageUrl(avatar.id) }}
+                    source={avatarImageSource(avatar.id)}
                     style={s.image}
                   />
                 </TouchableOpacity>
