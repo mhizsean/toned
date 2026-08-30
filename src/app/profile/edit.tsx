@@ -158,7 +158,6 @@ export default function ProfileScreen() {
             gender={draft.gender}
             onChangeName={(name) => patchDraft({ name })}
             onChangeUsername={(username) => patchDraft({ username })}
-            onChangeEmail={(email) => patchDraft({ email })}
             onChangeAge={(age) => patchDraft({ age })}
             onChangeGender={(gender) => patchDraft({ gender })}
           />

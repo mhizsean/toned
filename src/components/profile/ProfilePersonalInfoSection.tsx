@@ -2,10 +2,7 @@ import { useMemo } from "react";
 import { View, Text, StyleSheet } from "react-native";
 import AuthChoiceChips from "../auth/AuthChoiceChips";
 import AuthTextField from "../auth/AuthTextField";
-import {
-  GENDER_OPTIONS,
-  GenderId,
-} from "../../constants/onboarding";
+import { GENDER_OPTIONS, GenderId } from "../../constants/onboarding";
 import { fonts, ColorScheme } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import { sanitizeAge } from "../../utils/onboarding";
@@ -23,7 +20,6 @@ type Props = {
   gender: GenderId | null;
   onChangeName: (value: string) => void;
   onChangeUsername: (value: string) => void;
-  onChangeEmail: (value: string) => void;
   onChangeAge: (value: string) => void;
   onChangeGender: (id: GenderId) => void;
 };
@@ -36,7 +32,6 @@ export default function ProfilePersonalInfoSection({
   gender,
   onChangeName,
   onChangeUsername,
-  onChangeEmail,
   onChangeAge,
   onChangeGender,
 }: Props) {
@@ -76,23 +71,25 @@ export default function ProfilePersonalInfoSection({
           }
           testID="profile-username"
         />
-        <Text style={s.helper}>Unique. This is shown on your account card.</Text>
+        <Text style={s.helper}>
+          Unique. This is shown on your account card.
+        </Text>
       </View>
 
       <View>
         <AuthTextField
           label="EMAIL ADDRESS"
           value={email}
-          onChangeText={onChangeEmail}
+          onChangeText={() => undefined}
           placeholder="your@email.com"
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="email"
           textContentType="emailAddress"
+          editable={false}
           testID="profile-email"
         />
-        <Text style={s.helper}>Changing email requires verification</Text>
       </View>
 
       <AuthTextField

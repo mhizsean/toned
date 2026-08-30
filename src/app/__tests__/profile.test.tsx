@@ -145,9 +145,10 @@ describe("ProfileScreen", () => {
     expect(screen.getByDisplayValue("Sean")).toBeTruthy();
     expect(screen.getByDisplayValue("www@example.com")).toBeTruthy();
     expect(screen.getByDisplayValue("28")).toBeTruthy();
-    expect(
-      screen.getByText("Changing email requires verification"),
-    ).toBeTruthy();
+    expect(screen.getByText("Email can’t be changed here")).toBeTruthy();
+    expect(screen.getByTestId("profile-email-input").props.editable).toBe(
+      false,
+    );
     expect(screen.getByText("TRAINING PROFILE")).toBeTruthy();
     expect(screen.getByText("PRIMARY GOAL")).toBeTruthy();
     expect(screen.getByText("Build Muscle")).toBeTruthy();

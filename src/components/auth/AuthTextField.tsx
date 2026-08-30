@@ -57,6 +57,7 @@ const AuthTextField = forwardRef<TextInput, Props>(function AuthTextField(
   const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
   const isSecure = secureTextEntry && !visible;
+  const isEditable = inputProps.editable !== false;
 
   return (
     <View testID={testID}>
@@ -67,8 +68,9 @@ const AuthTextField = forwardRef<TextInput, Props>(function AuthTextField(
       <View
         style={[
           s.field,
-          focused && s.fieldFocused,
+          focused && isEditable && s.fieldFocused,
           error ? s.fieldError : null,
+          !isEditable && s.fieldDisabled,
         ]}
       >
         {icon ? (
@@ -76,13 +78,16 @@ const AuthTextField = forwardRef<TextInput, Props>(function AuthTextField(
         ) : null}
         <TextInput
           ref={ref}
-          style={s.input}
+          style={[s.input, !isEditable && s.inputDisabled]}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
           placeholderTextColor={colors.muted}
           secureTextEntry={isSecure}
-          onFocus={() => setFocused(true)}
+          onFocus={() => {
+            if (!isEditable) return;
+            setFocused(true);
+          }}
           onBlur={() => setFocused(false)}
           selectionColor={colors.amber}
           testID={testID ? `${testID}-input` : undefined}
@@ -147,12 +152,18 @@ function createStyles(colors: ColorScheme) {
     fieldError: {
       borderColor: colors.destructive,
     },
+    fieldDisabled: {
+      opacity: 0.65,
+    },
     input: {
       flex: 1,
       fontFamily: fonts.body,
       fontSize: 15,
       color: colors.text,
       paddingVertical: 14,
+    },
+    inputDisabled: {
+      color: colors.muted,
     },
     error: {
       marginTop: 6,
