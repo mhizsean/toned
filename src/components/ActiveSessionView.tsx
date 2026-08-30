@@ -11,6 +11,7 @@ import {
   Dimensions,
   LayoutAnimation,
   UIManager,
+  type GestureResponderHandlers,
 } from "react-native";
 import { useState, useEffect, useRef } from "react";
 import { ColorScheme, fonts } from "../constants/theme";
@@ -75,9 +76,13 @@ function animateExerciseCards() {
 
 type Props = {
   restTimer: RestTimerState;
+  sheetDragHandlers?: GestureResponderHandlers;
 };
 
-export default function ActiveSessionView({ restTimer }: Props) {
+export default function ActiveSessionView({
+  restTimer,
+  sheetDragHandlers,
+}: Props) {
   const {
     activeSession,
     sessions,
@@ -87,6 +92,7 @@ export default function ActiveSessionView({ restTimer }: Props) {
     finishSession,
     discardSession,
     pauseSessionTimer,
+    resumeSessionTimer,
     minimizeSessionSheet,
     libraryExercises,
   } = useWorkoutStore();
@@ -208,6 +214,16 @@ export default function ActiveSessionView({ restTimer }: Props) {
     .filter((ex) => ex.sets.length === 0)
     .map((ex) => ex.name);
 
+  const toggleTimer = () => {
+    if (activeSession.timerStatus === "paused") {
+      resumeSessionTimer();
+      return;
+    }
+    if (activeSession.timerStatus === "running") {
+      pauseSessionTimer();
+    }
+  };
+
   const leaveForLater = () => {
     restTimer.skip();
     pauseSessionTimer();
@@ -300,11 +316,19 @@ export default function ActiveSessionView({ restTimer }: Props) {
 
   return (
     <SafeAreaView style={s.safe} edges={["bottom", "left", "right"]}>
-      <SessionTimerHeader
-        elapsedSeconds={elapsedSeconds}
-        live={activeSession.timerStatus === "running"}
-        onDiscard={handleDiscard}
-      />
+      <View
+        {...sheetDragHandlers}
+        testID="session-sheet-header-drag"
+        collapsable={false}
+      >
+        <SessionTimerHeader
+          elapsedSeconds={elapsedSeconds}
+          live
+          paused={activeSession.timerStatus === "paused"}
+          onToggleTimer={toggleTimer}
+          onDiscard={handleDiscard}
+        />
+      </View>
       {restTimer.active ? (
         <RestTimerBanner
           remainingSeconds={restTimer.remainingSeconds}

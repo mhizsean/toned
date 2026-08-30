@@ -1,5 +1,6 @@
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { useMemo } from "react";
+import { Ionicons } from "@expo/vector-icons";
 import { fonts, ColorScheme } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { formatClock } from "../utils/formatDuration";
@@ -7,6 +8,8 @@ import { formatClock } from "../utils/formatDuration";
 type Props = {
   elapsedSeconds: number;
   live?: boolean;
+  paused?: boolean;
+  onToggleTimer?: () => void;
   onDiscard?: () => void;
   /** Override label when not live (e.g. history). Defaults to SESSION. */
   statusLabel?: string;
@@ -16,6 +19,8 @@ type Props = {
 export default function SessionTimerHeader({
   elapsedSeconds,
   live = false,
+  paused = false,
+  onToggleTimer,
   onDiscard,
   statusLabel = "SESSION",
   showDiscard = true,
@@ -29,15 +34,40 @@ export default function SessionTimerHeader({
         <View style={s.left}>
           {live ? (
             <View style={s.liveRow}>
-              <View style={s.liveDot} />
-              <Text style={s.liveLabel}>LIVE SESSION</Text>
+              <View style={[s.liveDot, paused && s.pausedDot]} />
+              <Text style={[s.liveLabel, paused && s.pausedLabel]}>
+                {paused ? "PAUSED" : "LIVE SESSION"}
+              </Text>
             </View>
           ) : (
             <Text style={s.statusLabel}>{statusLabel}</Text>
           )}
-          <Text style={s.clock} testID="session-timer-clock">
-            {formatClock(elapsedSeconds)}
-          </Text>
+          <View style={s.clockRow}>
+            <Text
+              style={[s.clock, live && paused && s.clockPaused]}
+              testID="session-timer-clock"
+            >
+              {formatClock(elapsedSeconds)}
+            </Text>
+            {live && onToggleTimer ? (
+              <TouchableOpacity
+                onPress={onToggleTimer}
+                activeOpacity={0.75}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                testID="session-timer-toggle"
+                accessibilityRole="button"
+                accessibilityLabel={
+                  paused ? "Resume session timer" : "Pause session timer"
+                }
+              >
+                <Ionicons
+                  name={paused ? "play-circle" : "pause-circle"}
+                  size={44}
+                  color={paused ? colors.amber : colors.subtext}
+                />
+              </TouchableOpacity>
+            ) : null}
+          </View>
         </View>
 
         {showDiscard && onDiscard ? (
@@ -83,11 +113,17 @@ function createStyles(colors: ColorScheme) {
       borderRadius: 4,
       backgroundColor: colors.liveDot,
     },
+    pausedDot: {
+      backgroundColor: colors.muted,
+    },
     liveLabel: {
       fontFamily: fonts.bodySemi,
       fontSize: 11,
       letterSpacing: 1.4,
       color: colors.live,
+    },
+    pausedLabel: {
+      color: colors.subtext,
     },
     statusLabel: {
       fontFamily: fonts.bodySemi,
@@ -95,12 +131,20 @@ function createStyles(colors: ColorScheme) {
       letterSpacing: 1.4,
       color: colors.subtext,
     },
+    clockRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+    },
     clock: {
       fontFamily: fonts.display,
       fontSize: 56,
       lineHeight: 60,
       letterSpacing: 1,
       color: colors.amber,
+    },
+    clockPaused: {
+      color: colors.subtext,
     },
     discardBtn: {
       marginTop: 4,

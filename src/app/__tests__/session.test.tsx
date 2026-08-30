@@ -22,6 +22,15 @@ jest.mock("expo-router", () => ({
   },
 }));
 
+jest.mock("@expo/vector-icons", () => {
+  const React = require("react");
+  const { Text } = require("react-native");
+  return {
+    Ionicons: ({ name }: { name: string }) =>
+      React.createElement(Text, null, name),
+  };
+});
+
 jest.mock("../../utils/alerts", () => ({
   confirmDestructive: jest.fn(),
   confirmDeleteCustomExercise: jest.fn(),
@@ -189,7 +198,10 @@ describe("ActiveSessionView", () => {
     renderSession();
 
     expect(screen.getByText("LIVE SESSION")).toBeTruthy();
+    expect(screen.getByTestId("session-sheet-header-drag")).toBeTruthy();
     expect(screen.getByTestId("session-timer-clock")).toBeTruthy();
+    expect(screen.getByTestId("session-timer-toggle")).toBeTruthy();
+    expect(screen.getByText("pause-circle")).toBeTruthy();
     expect(screen.getByText("DISCARD")).toBeTruthy();
     expect(screen.getByText("Push-Up")).toBeTruthy();
     expect(screen.getByText("Hip Thrust (Barbell)")).toBeTruthy();
@@ -296,6 +308,31 @@ describe("ActiveSessionView", () => {
     expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe(
       "paused",
     );
+    expect(screen.getByText("PAUSED")).toBeTruthy();
+    expect(screen.getByText("play-circle")).toBeTruthy();
+  });
+
+  it("pauses and resumes the timer from the header control", () => {
+    setActiveSession({
+      id: "1",
+      date: "2026-06-17T10:00:00.000Z",
+      exercises: [{ name: "Push-Up", sets: [{ weight: 0, reps: 12 }] }],
+    });
+
+    renderSession();
+    fireEvent.press(screen.getByTestId("session-timer-toggle"));
+
+    expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe(
+      "paused",
+    );
+    expect(screen.getByText("PAUSED")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("session-timer-toggle"));
+
+    expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe(
+      "running",
+    );
+    expect(screen.getByText("LIVE SESSION")).toBeTruthy();
   });
 
   it("finishes and navigates home when finishing for today with partial progress", async () => {

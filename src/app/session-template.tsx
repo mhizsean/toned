@@ -13,7 +13,6 @@ import { goBack, sessionsHref } from "../utils/navigation";
 import { Ionicons } from "@expo/vector-icons";
 import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
-import { useWorkoutStore } from "../store/workoutStore";
 import { WorkoutSet } from "../types";
 import { pluralize } from "../utils/text";
 import RemoveTemplateModal from "../components/RemoveTemplateModal";
@@ -29,6 +28,7 @@ import {
 } from "../data/sessionTemplates";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { promptSignIn, SIGN_IN_TO_EDIT_TEMPLATE, SIGN_IN_TO_SAVE_TEMPLATE } from "../utils/alerts";
+import { beginSession } from "../utils/beginSession";
 
 export default function SessionTemplateScreen() {
   const { colors } = useTheme();
@@ -49,7 +49,6 @@ export default function SessionTemplateScreen() {
     () => getTemplate(id),
     [id, getTemplate, overrides, catalogue],
   );
-  const { startSession } = useWorkoutStore();
   const [showRemoveModal, setShowRemoveModal] = useState(false);
   const [showStartModal, setShowStartModal] = useState(false);
 
@@ -81,7 +80,7 @@ export default function SessionTemplateScreen() {
       name,
       sets: [] as WorkoutSet[],
     }));
-    await startSession(exercises);
+    await beginSession(exercises);
   };
 
   const handleBookmark = async () => {

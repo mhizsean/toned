@@ -63,6 +63,7 @@ describe("ActiveSessionOverlay", () => {
     renderOverlay();
 
     expect(screen.getByTestId("active-session-sheet")).toBeTruthy();
+    expect(screen.getByTestId("session-sheet-handle")).toBeTruthy();
     expect(screen.getByText("session-body")).toBeTruthy();
     expect(screen.queryByTestId("live-session-chip")).toBeNull();
   });
@@ -96,5 +97,21 @@ describe("ActiveSessionOverlay", () => {
       "running",
     );
     expect(screen.getByTestId("live-session-chip")).toBeTruthy();
+  });
+
+  it("shows a paused chip when the minimized session is paused", () => {
+    setLiveSession(false, "paused");
+    renderOverlay();
+
+    expect(screen.getByTestId("live-session-chip")).toBeTruthy();
+    expect(screen.getByText("PAUSED")).toBeTruthy();
+    expect(screen.queryByText("LIVE")).toBeNull();
+
+    fireEvent.press(screen.getByTestId("live-session-chip"));
+
+    expect(useWorkoutStore.getState().sessionSheetOpen).toBe(true);
+    expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe(
+      "paused",
+    );
   });
 });

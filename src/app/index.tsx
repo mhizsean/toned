@@ -33,6 +33,7 @@ import {
   getDayWorkoutSummary,
 } from "../utils/sessionHistory";
 import { formatDuration } from "../utils/formatDuration";
+import { beginSession } from "../utils/beginSession";
 import { getCurrentStreak } from "../utils/streak";
 import { buildWeekProgress, formatStreakChip } from "../utils/homeWeek";
 import { isDayConfigured } from "../data/exerciseTypes";
@@ -47,7 +48,6 @@ export default function HomeScreen() {
   const {
     sessions,
     activeSession,
-    startSession,
     resumeSessionTimer,
     openSessionSheet,
     weeklySchedule,
@@ -121,16 +121,16 @@ export default function HomeScreen() {
       name: ex.name,
       sets: [] as WorkoutSet[],
     }));
-    await startSession(exercises);
+    await beginSession(exercises);
   };
 
   const handleStartBlank = async () => {
-    await startSession();
+    await beginSession();
   };
 
   const handleLogAnotherWorkout = async () => {
     if (!hasLibrary) return;
-    await startSession();
+    await beginSession();
   };
 
   const openPlan = () => {

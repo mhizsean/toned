@@ -84,6 +84,7 @@ describe("SessionTemplateScreen", () => {
       loaded: true,
     });
     useProfileStore.setState({ isSignedIn: false, profile: null });
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
   });
 
   afterEach(() => {
@@ -154,6 +155,53 @@ describe("SessionTemplateScreen", () => {
       "Hip Flexor Stretch",
     ]);
     expect(useWorkoutStore.getState().sessionSheetOpen).toBe(true);
+  });
+
+  it("warns that an in-progress session will be lost before starting a template", async () => {
+    useWorkoutStore.setState({
+      activeSession: {
+        id: "current",
+        date: "2026-06-17T10:00:00.000Z",
+        exercises: [{ name: "Push-Up", sets: [{ weight: 0, reps: 8 }] }],
+        startedAt: "2026-06-17T10:00:00.000Z",
+        elapsedMs: 0,
+        timerStatus: "running",
+      },
+      sessionSheetOpen: false,
+    });
+
+    renderDetail();
+    fireEvent.press(screen.getByTestId("session-template-start"));
+    fireEvent.press(screen.getByTestId("start-session-confirm"));
+    await flushPromises();
+
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "Replace current session?",
+      expect.stringContaining("discards the current session"),
+      expect.any(Array),
+    );
+    expect(useWorkoutStore.getState().activeSession?.id).toBe("current");
+
+    const startNew = (
+      (Alert.alert as jest.Mock).mock.calls[
+        (Alert.alert as jest.Mock).mock.calls.length - 1
+      ][2] as Array<{ text: string; onPress?: () => void }>
+    ).find((b) => b.text === "Start new");
+    await act(async () => {
+      startNew?.onPress?.();
+    });
+    await flushPromises();
+
+    expect(useWorkoutStore.getState().activeSession?.id).not.toBe("current");
+    expect(
+      useWorkoutStore.getState().activeSession?.exercises.map((e) => e.name),
+    ).toEqual([
+      "Glute Bridge (Bodyweight)",
+      "Banded Lateral Walk",
+      "Bodyweight Squat",
+      "Leg Swings",
+      "Hip Flexor Stretch",
+    ]);
   });
 
   it("opens the edit screen", () => {
