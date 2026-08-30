@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { syncRestCompleteNotification } from "../notifications/sync";
 import {
   DEFAULT_REST_SECONDS,
   getRestRemainingSeconds,
@@ -26,10 +27,12 @@ export function useRestTimer(
   const start = useCallback(
     (seconds: number = defaultSeconds) => {
       const duration = Math.max(1, Math.floor(seconds));
+      const endsAt = Date.now() + duration * 1000;
       completedRef.current = false;
       setTotalSeconds(duration);
-      setEndsAtMs(Date.now() + duration * 1000);
+      setEndsAtMs(endsAt);
       setRemainingSeconds(duration);
+      void syncRestCompleteNotification(endsAt);
     },
     [defaultSeconds],
   );
@@ -38,6 +41,7 @@ export function useRestTimer(
     completedRef.current = true;
     setEndsAtMs(null);
     setRemainingSeconds(0);
+    void syncRestCompleteNotification(null);
   }, []);
 
   const addSeconds = useCallback((seconds: number) => {
@@ -48,6 +52,7 @@ export function useRestTimer(
       const next = base + bump * 1000;
       completedRef.current = false;
       setTotalSeconds((total) => Math.max(1, total + bump));
+      void syncRestCompleteNotification(next);
       return next;
     });
   }, []);
@@ -61,6 +66,7 @@ export function useRestTimer(
       if (left <= 0 && !completedRef.current) {
         completedRef.current = true;
         setEndsAtMs(null);
+        void syncRestCompleteNotification(null);
         signalRestComplete();
       }
     };

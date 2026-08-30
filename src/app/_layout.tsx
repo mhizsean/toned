@@ -36,6 +36,7 @@ import PreloadScreen, {
 } from "../components/PreloadScreen";
 import WelcomeScreen from "../components/WelcomeScreen";
 import ActiveSessionOverlay from "../components/ActiveSessionOverlay";
+import NotificationController from "../notifications/NotificationController";
 import {
   markWelcomeSeen,
   shouldShowWelcome,
@@ -307,6 +308,13 @@ function AppLayout() {
         />
 
         <Tabs.Screen
+          name="notification-settings"
+          options={{
+            href: null,
+            tabBarStyle: { display: "none" },
+          }}
+        />
+        <Tabs.Screen
           name="how-to-use"
           options={{
             href: null,
@@ -353,6 +361,7 @@ function AppLayout() {
           }}
         />
       </Tabs>
+      <NotificationController />
       <ActiveSessionOverlay />
     </View>
   );

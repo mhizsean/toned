@@ -315,6 +315,19 @@ export default function SettingsScreen() {
           />
         </View>
 
+        <Text style={s.sectionLabel}>NOTIFICATIONS</Text>
+        <View style={s.card}>
+          <SettingsRow
+            icon="notifications-outline"
+            title="Notifications"
+            subtitle="Choose which reminders you get"
+            onPress={() => router.push("/notification-settings")}
+            testID="settings-notifications"
+            colors={colors}
+            s={s}
+          />
+        </View>
+
         <Text style={s.sectionLabel}>HELP</Text>
         <View style={s.card}>
           <SettingsRow

@@ -3,8 +3,12 @@ import { ColorScheme } from "./theme";
 
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
+export function getWeekday(date: Date = new Date()): (typeof DAYS)[number] {
+  return DAYS[date.getDay() === 0 ? 6 : date.getDay() - 1];
+}
+
 export function getToday(): (typeof DAYS)[number] {
-  return DAYS[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1];
+  return getWeekday();
 }
 
 export function getTypeBadge(

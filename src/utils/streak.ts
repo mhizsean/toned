@@ -53,6 +53,18 @@ export function getCurrentStreak(
   return streak;
 }
 
+/** Streak is live from yesterday but nothing is logged today yet. */
+export function isStreakAtRisk(
+  sessions: Session[],
+  ref: Date = new Date(),
+): { atRisk: boolean; days: number } {
+  const days = getCurrentStreak(sessions, ref);
+  if (days <= 0) return { atRisk: false, days: 0 };
+  const todayKey = toLocalDayKey(ref);
+  const workedToday = getWorkoutDayKeys(sessions).includes(todayKey);
+  return { atRisk: !workedToday, days };
+}
+
 export type StreakDisplay = {
   label: string;
   detail: string | null;

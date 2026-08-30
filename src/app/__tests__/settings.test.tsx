@@ -196,6 +196,9 @@ describe("SettingsScreen account card", () => {
 
     renderSettings();
 
+    expect(screen.getByTestId("settings-notifications")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("settings-notifications"));
+    expect(router.push).toHaveBeenCalledWith("/notification-settings");
     expect(screen.getByTestId("settings-sync-data")).toBeTruthy();
     expect(screen.getByText("Syncing to your account")).toBeTruthy();
     expect(screen.getByTestId("settings-reset-data")).toBeTruthy();

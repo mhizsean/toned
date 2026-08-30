@@ -4,6 +4,7 @@ import {
   formatStreakDisplay,
   getCurrentStreak,
   getWorkoutDayKeys,
+  isStreakAtRisk,
 } from "../streak";
 
 function session(id: string, date: string): Session {
@@ -60,6 +61,29 @@ describe("getCurrentStreak", () => {
         new Date(2026, 6, 14),
       ),
     ).toBe(2);
+  });
+});
+
+describe("isStreakAtRisk", () => {
+  it("is at risk when the last workout was yesterday", () => {
+    expect(
+      isStreakAtRisk(
+        [
+          session("1", "2026-07-13T09:00:00"),
+          session("2", "2026-07-12T09:00:00"),
+        ],
+        new Date(2026, 6, 14),
+      ),
+    ).toEqual({ atRisk: true, days: 2 });
+  });
+
+  it("is safe when they already trained today", () => {
+    expect(
+      isStreakAtRisk(
+        [session("1", "2026-07-14T09:00:00")],
+        new Date(2026, 6, 14),
+      ),
+    ).toEqual({ atRisk: false, days: 1 });
   });
 });
 

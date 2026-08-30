@@ -39,6 +39,13 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 200
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#F59E0B",
+          "defaultChannel": "toned-reminders"
+        }
       ]
     ],
     "extra": {

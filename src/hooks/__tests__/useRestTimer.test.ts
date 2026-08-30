@@ -3,6 +3,10 @@ import { act, renderHook } from "@testing-library/react-native";
 import { Vibration } from "react-native";
 import { useRestTimer } from "../useRestTimer";
 
+jest.mock("../../notifications/sync", () => ({
+  syncRestCompleteNotification: jest.fn(),
+}));
+
 describe("useRestTimer", () => {
   beforeEach(() => {
     jest.useFakeTimers();
