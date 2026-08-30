@@ -50,6 +50,7 @@ function resetStore() {
   useWorkoutStore.setState({
     sessions: [],
     activeSession: null,
+    sessionSheetOpen: false,
     finishedForTodayDate: null,
     scheduleLoaded: false,
     libraryExercises: [],
@@ -113,6 +114,7 @@ describe("workoutStore", () => {
       expect(activeSession?.timerStatus).toBe("running");
       expect(activeSession?.elapsedMs).toBe(0);
       expect(activeSession?.startedAt).toBeTruthy();
+      expect(useWorkoutStore.getState().sessionSheetOpen).toBe(true);
       expect(finishedForTodayDate).toBeNull();
 
       const stored = await AsyncStorage.getItem(ACTIVE_SESSION_KEY);
@@ -182,7 +184,34 @@ describe("workoutStore", () => {
       await flushPromises();
 
       expect(useWorkoutStore.getState().activeSession).toBeNull();
+      expect(useWorkoutStore.getState().sessionSheetOpen).toBe(false);
       expect(await AsyncStorage.getItem(ACTIVE_SESSION_KEY)).toBeNull();
+    });
+
+    it("opens and minimizes the session sheet without pausing", () => {
+      useWorkoutStore.getState().startSession();
+
+      expect(useWorkoutStore.getState().sessionSheetOpen).toBe(true);
+      expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe(
+        "running",
+      );
+
+      useWorkoutStore.getState().minimizeSessionSheet();
+      expect(useWorkoutStore.getState().sessionSheetOpen).toBe(false);
+      expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe(
+        "running",
+      );
+
+      useWorkoutStore.getState().openSessionSheet();
+      expect(useWorkoutStore.getState().sessionSheetOpen).toBe(true);
+      expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe(
+        "running",
+      );
+    });
+
+    it("does not open the sheet when there is no active session", () => {
+      useWorkoutStore.getState().openSessionSheet();
+      expect(useWorkoutStore.getState().sessionSheetOpen).toBe(false);
     });
 
     it("pauses and resumes the session timer", () => {

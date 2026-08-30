@@ -30,7 +30,7 @@ appId: com.mzsean.Toned
     commands:
       - tapOn: "START BLANK SESSION"
 
-- assertVisible: "SESSION"
+- assertVisible: "LIVE SESSION"
 - tapOn: "+ ADD EXERCISE"
 - assertVisible: "CHOOSE EXERCISE"
 - tapOn: "Hip Thrust (Barbell)"

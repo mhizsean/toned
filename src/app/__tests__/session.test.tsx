@@ -2,31 +2,25 @@ import { describe, it, expect, beforeEach, jest } from "@jest/globals";
 import React from "react";
 import { Alert } from "react-native";
 import { render, screen, fireEvent, act } from "@testing-library/react-native";
-import { router } from "expo-router";
-import SessionScreen from "../session";
+import ActiveSessionView from "../../components/ActiveSessionView";
 import { useWorkoutStore } from "../../store/workoutStore";
 import { libraryItemsFromNames } from "../../types/library";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { confirmDestructive } from "../../utils/alerts";
 import { Session } from "../../types";
+import { useRestTimer } from "../../hooks/useRestTimer";
 
 const TEST_SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
-jest.mock("expo-router", () => {
-  const React = require("react");
-  return {
-    router: {
-      replace: jest.fn(),
-    },
-    useFocusEffect: (callback: () => void) => {
-      React.useEffect(() => callback(), [callback]);
-    },
-  };
-});
+jest.mock("expo-router", () => ({
+  router: {
+    replace: jest.fn(),
+  },
+}));
 
 jest.mock("../../utils/alerts", () => ({
   confirmDestructive: jest.fn(),
@@ -120,11 +114,16 @@ jest.mock("../../hooks/useExerciseInfoSheet", () => ({
   }),
 }));
 
+function SessionHarness() {
+  const restTimer = useRestTimer();
+  return <ActiveSessionView restTimer={restTimer} />;
+}
+
 function renderSession() {
   return render(
     <SafeAreaProvider initialMetrics={TEST_SAFE_AREA}>
       <ThemeProvider>
-        <SessionScreen />
+        <SessionHarness />
       </ThemeProvider>
     </SafeAreaProvider>,
   );
@@ -140,6 +139,7 @@ function setActiveSession(session: Session | null) {
           ...session,
         }
       : null,
+    sessionSheetOpen: session != null,
     libraryExercises: libraryItemsFromNames([
       "Push-Up",
       "Hip Thrust (Barbell)",
@@ -155,12 +155,13 @@ function getAlertButtons(mock: jest.Mock) {
   }>;
 }
 
-describe("SessionScreen", () => {
+describe("ActiveSessionView", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     useWorkoutStore.setState({
       sessions: [],
       activeSession: null,
+      sessionSheetOpen: false,
       finishedForTodayDate: null,
       scheduleLoaded: false,
       libraryExercises: [],
@@ -169,10 +170,10 @@ describe("SessionScreen", () => {
     jest.spyOn(Alert, "alert").mockImplementation(() => {});
   });
 
-  it("redirects home when there is no active session", () => {
+  it("renders nothing when there is no active session", () => {
     setActiveSession(null);
     renderSession();
-    expect(router.replace).toHaveBeenCalledWith("/");
+    expect(screen.queryByTestId("session-timer-header")).toBeNull();
   });
 
   it("renders session timer header and exercises", () => {
@@ -230,7 +231,7 @@ describe("SessionScreen", () => {
     });
 
     expect(useWorkoutStore.getState().activeSession).toBeNull();
-    expect(router.replace).toHaveBeenCalledWith("/");
+    expect(useWorkoutStore.getState().sessionSheetOpen).toBe(false);
   });
 
   it("asks how to leave when exercises are incomplete", () => {
@@ -277,10 +278,10 @@ describe("SessionScreen", () => {
     expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe("paused");
     expect(useWorkoutStore.getState().finishedForTodayDate).toBeNull();
     expect(useWorkoutStore.getState().sessions).toHaveLength(0);
-    expect(router.replace).toHaveBeenCalledWith("/");
+    expect(useWorkoutStore.getState().sessionSheetOpen).toBe(false);
   });
 
-  it("resumes a paused timer when the session screen is shown", () => {
+  it("does not auto-resume a paused timer when the session sheet is shown", () => {
     setActiveSession({
       id: "1",
       date: "2026-06-17T10:00:00.000Z",
@@ -293,7 +294,7 @@ describe("SessionScreen", () => {
     renderSession();
 
     expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe(
-      "running",
+      "paused",
     );
   });
 
@@ -323,7 +324,7 @@ describe("SessionScreen", () => {
     expect(useWorkoutStore.getState().sessions[0].exercises).toEqual([
       { name: "Push-Up", sets: [{ weight: 0, reps: 12 }] },
     ]);
-    expect(router.replace).toHaveBeenCalledWith("/");
+    expect(useWorkoutStore.getState().sessionSheetOpen).toBe(false);
   });
 
   it("asks how to leave when all exercises have sets", () => {
@@ -362,7 +363,7 @@ describe("SessionScreen", () => {
 
     expect(useWorkoutStore.getState().sessions).toHaveLength(1);
     expect(useWorkoutStore.getState().activeSession).toBeNull();
-    expect(router.replace).toHaveBeenCalledWith("/");
+    expect(useWorkoutStore.getState().sessionSheetOpen).toBe(false);
   });
 
   it("keeps the active session when continuing later with a complete workout", () => {
@@ -386,7 +387,7 @@ describe("SessionScreen", () => {
     expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe("paused");
     expect(useWorkoutStore.getState().finishedForTodayDate).toBeNull();
     expect(useWorkoutStore.getState().sessions).toHaveLength(0);
-    expect(router.replace).toHaveBeenCalledWith("/");
+    expect(useWorkoutStore.getState().sessionSheetOpen).toBe(false);
   });
 
   it("opens discard confirmation from the header", () => {

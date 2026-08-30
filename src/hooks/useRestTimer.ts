@@ -5,7 +5,7 @@ import {
   signalRestComplete,
 } from "../utils/restTimer";
 
-type RestTimerState = {
+export type RestTimerState = {
   active: boolean;
   remainingSeconds: number;
   totalSeconds: number;

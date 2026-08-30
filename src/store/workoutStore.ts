@@ -89,9 +89,12 @@ function migrateSchedule(schedule: WeeklySchedule): WeeklySchedule {
 type WorkoutStore = {
   sessions: Session[];
   activeSession: Session | null;
+  sessionSheetOpen: boolean;
   finishedForTodayDate: string | null;
   scheduleLoaded: boolean;
   startSession: (exercises?: { name: string; sets: WorkoutSet[] }[]) => Promise<void>;
+  openSessionSheet: () => void;
+  minimizeSessionSheet: () => void;
   addExercise: (name: string) => void;
   addSet: (exIndex: number, set: WorkoutSet) => void;
   removeSet: (exIndex: number, setIndex: number) => void;
@@ -337,6 +340,7 @@ function renameExerciseInSession(
 export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
   sessions: [],
   activeSession: null,
+  sessionSheetOpen: false,
   finishedForTodayDate: null,
   scheduleLoaded: false,
   libraryExercises: [],
@@ -424,7 +428,11 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
       elapsedMs: 0,
       timerStatus: "running",
     };
-    set({ activeSession: session, finishedForTodayDate: null });
+    set({
+      activeSession: session,
+      sessionSheetOpen: true,
+      finishedForTodayDate: null,
+    });
     await persistActiveSession(session);
     await AsyncStorage.removeItem(FINISHED_FOR_TODAY_KEY).catch((e) => {
       console.error('Failed to clear finished-for-today state', e);
@@ -469,6 +477,15 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     persistActiveSession(next);
   },
 
+  openSessionSheet: () => {
+    if (!get().activeSession) return;
+    set({ sessionSheetOpen: true });
+  },
+
+  minimizeSessionSheet: () => {
+    set({ sessionSheetOpen: false });
+  },
+
   pauseSessionTimer: () => {
     const { activeSession } = get();
     if (!activeSession) return;
@@ -498,14 +515,19 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     const stopped = withStoppedTimer({ ...activeSession, exercises });
     const updated = [stopped, ...sessions];
     const finishedForTodayDate = new Date().toISOString();
-    set({ sessions: updated, activeSession: null, finishedForTodayDate });
+    set({
+      sessions: updated,
+      activeSession: null,
+      sessionSheetOpen: false,
+      finishedForTodayDate,
+    });
     await AsyncStorage.setItem('toned_sessions', JSON.stringify(updated));
     await persistActiveSession(null);
     await AsyncStorage.setItem(FINISHED_FOR_TODAY_KEY, finishedForTodayDate);
   },
 
   discardSession: () => {
-    set({ activeSession: null });
+    set({ activeSession: null, sessionSheetOpen: false });
     persistActiveSession(null);
   },
 
@@ -539,7 +561,9 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     set({
       sessions: updated,
       ...(shouldClearFinishedForToday ? { finishedForTodayDate: null } : {}),
-      ...(shouldWipeActive ? { activeSession: null } : {}),
+      ...(shouldWipeActive
+        ? { activeSession: null, sessionSheetOpen: false }
+        : {}),
     });
 
     if (shouldClearFinishedForToday) {
@@ -566,6 +590,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     set({
       sessions: [],
       activeSession: null,
+      sessionSheetOpen: false,
       finishedForTodayDate: null,
       libraryExercises: [],
       customExercises: [],

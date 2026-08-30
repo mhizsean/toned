@@ -153,7 +153,7 @@ describe("SessionTemplateScreen", () => {
       "Leg Swings",
       "Hip Flexor Stretch",
     ]);
-    expect(router.replace).toHaveBeenCalledWith("/session");
+    expect(useWorkoutStore.getState().sessionSheetOpen).toBe(true);
   });
 
   it("opens the edit screen", () => {

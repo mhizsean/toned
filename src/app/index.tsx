@@ -49,6 +49,7 @@ export default function HomeScreen() {
     activeSession,
     startSession,
     resumeSessionTimer,
+    openSessionSheet,
     weeklySchedule,
     libraryExercises,
     finishedForTodayDate,
@@ -121,18 +122,15 @@ export default function HomeScreen() {
       sets: [] as WorkoutSet[],
     }));
     await startSession(exercises);
-    router.replace("/session");
   };
 
   const handleStartBlank = async () => {
     await startSession();
-    router.replace("/session");
   };
 
   const handleLogAnotherWorkout = async () => {
     if (!hasLibrary) return;
     await startSession();
-    router.replace("/session");
   };
 
   const openPlan = () => {
@@ -214,7 +212,7 @@ export default function HomeScreen() {
               label="RESUME →"
               onPress={() => {
                 resumeSessionTimer();
-                router.replace("/session");
+                openSessionSheet();
               }}
               fullWidth={false}
               compact

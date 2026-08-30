@@ -82,7 +82,6 @@ export default function SessionTemplateScreen() {
       sets: [] as WorkoutSet[],
     }));
     await startSession(exercises);
-    router.replace("/session");
   };
 
   const handleBookmark = async () => {

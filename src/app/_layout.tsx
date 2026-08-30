@@ -35,6 +35,7 @@ import PreloadScreen, {
   PRELOAD_DURATION_MS,
 } from "../components/PreloadScreen";
 import WelcomeScreen from "../components/WelcomeScreen";
+import ActiveSessionOverlay from "../components/ActiveSessionOverlay";
 import {
   markWelcomeSeen,
   shouldShowWelcome,
@@ -352,6 +353,7 @@ function AppLayout() {
           }}
         />
       </Tabs>
+      <ActiveSessionOverlay />
     </View>
   );
 }

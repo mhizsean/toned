@@ -75,6 +75,7 @@ function resetStore() {
   useWorkoutStore.setState({
     sessions: [],
     activeSession: null,
+    sessionSheetOpen: false,
     finishedForTodayDate: null,
     scheduleLoaded: false,
     libraryExercises: libraryItemsFromNames(["Push-Up"]),
@@ -239,7 +240,7 @@ describe("HomeScreen", () => {
       { name: "Push-Up", sets: [] },
       { name: "Hip Thrust (Barbell)", sets: [] },
     ]);
-    expect(router.replace).toHaveBeenCalledWith("/session");
+    expect(useWorkoutStore.getState().sessionSheetOpen).toBe(true);
   });
 
   it("starts a blank session from the hero card", async () => {
@@ -250,7 +251,7 @@ describe("HomeScreen", () => {
     await flushPromises();
 
     expect(useWorkoutStore.getState().activeSession?.exercises).toEqual([]);
-    expect(router.replace).toHaveBeenCalledWith("/session");
+    expect(useWorkoutStore.getState().sessionSheetOpen).toBe(true);
   });
 
   it("shows a library hint when today has a plan but library is empty", () => {
@@ -286,7 +287,7 @@ describe("HomeScreen", () => {
     expect(useWorkoutStore.getState().activeSession?.timerStatus).toBe(
       "running",
     );
-    expect(router.replace).toHaveBeenCalledWith("/session");
+    expect(useWorkoutStore.getState().sessionSheetOpen).toBe(true);
   });
 
   it("shows done for today in the hero when finished", () => {
@@ -330,7 +331,7 @@ describe("HomeScreen", () => {
 
     expect(useWorkoutStore.getState().activeSession?.exercises).toEqual([]);
     expect(useWorkoutStore.getState().finishedForTodayDate).toBeNull();
-    expect(router.replace).toHaveBeenCalledWith("/session");
+    expect(useWorkoutStore.getState().sessionSheetOpen).toBe(true);
   });
 
   it("does not show log another workout when the library is empty", () => {
