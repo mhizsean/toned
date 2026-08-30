@@ -8,7 +8,7 @@ import {
   Platform,
   ScrollView,
 } from "react-native";
-import { router } from "expo-router";
+import { goBack } from "../../utils/navigation";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { fonts, ColorScheme } from "../../constants/theme";
@@ -54,7 +54,7 @@ export default function AuthScreenShell({
         <View style={s.header}>
           {showBack ? (
             <TouchableOpacity
-              onPress={() => router.back()}
+              onPress={() => goBack("/settings")}
               style={s.backBtn}
               accessibilityLabel="Go back"
               testID="auth-back"

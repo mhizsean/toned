@@ -169,7 +169,7 @@ describe("SessionsScreen", () => {
 
     expect(router.push).toHaveBeenCalledWith({
       pathname: "/session-template",
-      params: { id: "glutes-legs-warmup" },
+      params: { id: "glutes-legs-warmup", fromTab: "all" },
     });
   });
 

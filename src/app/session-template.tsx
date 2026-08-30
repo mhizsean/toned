@@ -9,6 +9,7 @@ import {
 import { useMemo, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
+import { goBack, sessionsHref } from "../utils/navigation";
 import { Ionicons } from "@expo/vector-icons";
 import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
@@ -19,6 +20,8 @@ import RemoveTemplateModal from "../components/RemoveTemplateModal";
 import StartSessionModal from "../components/StartSessionModal";
 import PrimaryButton from "../components/PrimaryButton";
 import {
+  cardioProtocolSeconds,
+  formatCardioClock,
   formatSessionTemplateSetReps,
   groupSessionTemplateExercises,
   hasCardioBlocks,
@@ -30,7 +33,13 @@ import { promptSignIn, SIGN_IN_TO_EDIT_TEMPLATE, SIGN_IN_TO_SAVE_TEMPLATE } from
 export default function SessionTemplateScreen() {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, fromTab } = useLocalSearchParams<{
+    id?: string;
+    fromTab?: string;
+  }>();
+  const sessionsBack = sessionsHref(
+    typeof fromTab === "string" ? fromTab : undefined,
+  );
   const overrides = useSessionTemplateStore((state) => state.overrides);
   const catalogue = useSessionTemplateStore((state) => state.catalogue);
   const getTemplate = useSessionTemplateStore((state) => state.getTemplate);
@@ -50,7 +59,7 @@ export default function SessionTemplateScreen() {
         <View style={s.topBar}>
           <TouchableOpacity
             style={s.iconBtn}
-            onPress={() => router.back()}
+            onPress={() => goBack(sessionsBack)}
             testID="session-template-back"
           >
             <Ionicons name="chevron-back" size={22} color={colors.text} />
@@ -93,7 +102,7 @@ export default function SessionTemplateScreen() {
     const stillAvailable =
       useSessionTemplateStore.getState().getTemplate(templateId) != null;
     if (!stillAvailable) {
-      router.back();
+      goBack(sessionsBack);
     }
   };
 
@@ -102,7 +111,7 @@ export default function SessionTemplateScreen() {
       <View style={s.topBar}>
         <TouchableOpacity
           style={s.iconBtn}
-          onPress={() => router.back()}
+          onPress={() => goBack(sessionsBack)}
           testID="session-template-back"
         >
           <Ionicons name="chevron-back" size={22} color={colors.text} />
@@ -134,7 +143,11 @@ export default function SessionTemplateScreen() {
         <View style={s.metaRow}>
           <View style={s.chip}>
             <Ionicons name="time-outline" size={13} color={colors.subtext} />
-            <Text style={s.chipText}>{template.durationMin} min</Text>
+            <Text style={s.chipText}>
+              {hasCardioBlocks(template)
+                ? formatCardioClock(cardioProtocolSeconds(template.exercises))
+                : `${template.durationMin} min`}
+            </Text>
           </View>
           <View style={s.chip}>
             <Text style={s.chipText}>
@@ -198,7 +211,7 @@ export default function SessionTemplateScreen() {
               if (!promptSignIn(SIGN_IN_TO_EDIT_TEMPLATE)) return;
               router.push({
                 pathname: "/edit-session-template",
-                params: { id: template.id },
+                params: { id: template.id, fromTab },
               });
             }}
             testID="session-template-edit"

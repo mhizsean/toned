@@ -38,6 +38,7 @@ jest.mock("expo-router", () => ({
     back: jest.fn(),
     push: jest.fn(),
     replace: jest.fn(),
+    canGoBack: jest.fn(() => true),
   },
   useLocalSearchParams: jest.fn(),
 }));
@@ -166,6 +167,17 @@ describe("EditSessionTemplateScreen", () => {
     expect(screen.getByText("Unsaved")).toBeTruthy();
   });
 
+  it("returns to the template when cancel is pressed without edits", () => {
+    renderEdit();
+
+    fireEvent.press(screen.getByTestId("edit-template-back"));
+
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: "/session-template",
+      params: { id: "glutes-legs-warmup", fromTab: undefined },
+    });
+  });
+
   it("removes an exercise and saves the override", async () => {
     renderEdit();
 
@@ -186,7 +198,7 @@ describe("EditSessionTemplateScreen", () => {
     ).toBe("saved");
     expect(router.replace).toHaveBeenCalledWith({
       pathname: "/session-template",
-      params: { id: "glutes-legs-warmup" },
+      params: { id: "glutes-legs-warmup", fromTab: undefined },
     });
   });
 
@@ -211,5 +223,71 @@ describe("EditSessionTemplateScreen", () => {
     expect(
       screen.getByTestId("edit-template-exercise-0").props.children,
     ).toBeTruthy();
+  });
+
+  it("edits a cardio protocol with time and effort instead of sets", async () => {
+    mockUseLocalSearchParams.mockReturnValue({ id: "hiit-bike" });
+    renderEdit();
+
+    expect(screen.getByText("Edit Protocol")).toBeTruthy();
+    expect(screen.getByText("PROTOCOL")).toBeTruthy();
+    expect(screen.getByTestId("edit-template-machine").props.value).toBe(
+      "Assault Bike",
+    );
+    expect(screen.getByTestId("edit-template-total")).toHaveTextContent(
+      "10 min · 3",
+    );
+    expect(screen.getByText("+ Add Block")).toBeTruthy();
+    expect(screen.queryByText("+ Add Exercise")).toBeNull();
+    expect(screen.getByText("15s pick-up / 45s easy × 6")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("edit-template-sets-0"));
+    expect(screen.getByText("Edit block")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("edit-cardio-minutes-plus"));
+    fireEvent.press(screen.getByTestId("edit-cardio-effort-Speed"));
+    fireEvent.press(screen.getByTestId("edit-cardio-apply"));
+
+    expect(screen.getByTestId("edit-template-total")).toHaveTextContent(
+      "11 min · 3",
+    );
+    expect(screen.getByText("3 min · Speed 3")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("edit-template-add"));
+    expect(screen.getByTestId("edit-template-total")).toHaveTextContent(
+      "14 min · 4",
+    );
+
+    fireEvent.press(screen.getByTestId("edit-template-save"));
+    await flushPromises();
+
+    const saved =
+      useSessionTemplateStore.getState().overrides["hiit-bike"];
+    expect(saved?.durationMin).toBe(14);
+    expect(saved?.exercises[0]?.durationMin).toBe(3);
+    expect(saved?.exercises[0]?.effortLabel).toBe("Speed");
+    expect(saved?.exercises).toHaveLength(4);
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: "/session-template",
+      params: { id: "hiit-bike", fromTab: undefined },
+    });
+  });
+
+  it("lets a cardio block use seconds and decimal speed", () => {
+    mockUseLocalSearchParams.mockReturnValue({ id: "hiit-bike" });
+    renderEdit();
+
+    fireEvent.press(screen.getByTestId("edit-template-sets-0"));
+    fireEvent.changeText(screen.getByTestId("edit-cardio-minutes-input"), "1");
+    fireEvent.changeText(screen.getByTestId("edit-cardio-seconds-input"), "30");
+    fireEvent.changeText(screen.getByTestId("edit-cardio-level-input"), "3.5");
+    fireEvent.press(screen.getByTestId("edit-cardio-effort-Speed"));
+    fireEvent.press(screen.getByTestId("edit-cardio-phase-Rest"));
+    fireEvent.press(screen.getByTestId("edit-cardio-apply"));
+
+    expect(screen.getByText("Rest")).toBeTruthy();
+    expect(screen.getByText("1:30 · Speed 3.5")).toBeTruthy();
+    expect(screen.getByTestId("edit-template-total")).toHaveTextContent(
+      "9:30 · 3",
+    );
   });
 });

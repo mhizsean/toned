@@ -38,6 +38,7 @@ jest.mock("expo-router", () => ({
     back: jest.fn(),
     replace: jest.fn(),
     push: jest.fn(),
+    canGoBack: jest.fn(() => true),
   },
   useLocalSearchParams: jest.fn(),
 }));
@@ -162,7 +163,7 @@ describe("SessionTemplateScreen", () => {
 
     expect(router.push).toHaveBeenCalledWith({
       pathname: "/edit-session-template",
-      params: { id: "glutes-legs-warmup" },
+      params: { id: "glutes-legs-warmup", fromTab: undefined },
     });
   });
 

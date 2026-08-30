@@ -12,6 +12,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
+import { goBack, sessionsHref } from "../utils/navigation";
 import { Ionicons } from "@expo/vector-icons";
 import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
@@ -21,15 +22,41 @@ import TemplateExercisePicker from "../components/TemplateExercisePicker";
 import PrimaryButton from "../components/PrimaryButton";
 import { confirmDestructive, promptSignIn, SIGN_IN_TO_EDIT_TEMPLATE } from "../utils/alerts";
 import {
+  CARDIO_EFFORT_LABELS,
+  CARDIO_PHASES,
   SessionTemplateExercise,
+  cardioBlockSeconds,
+  cardioProtocolDuration,
+  cardioProtocolSeconds,
+  createCardioBlock,
+  formatCardioClock,
+  formatCardioLevel,
   formatSessionTemplateSetReps,
+  isCardioTemplate,
+  splitCardioClock,
 } from "../data/sessionTemplates";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
+
+type CardioDraft = {
+  phase: string;
+  minutes: string;
+  seconds: string;
+  level: string;
+  effortLabel: string;
+  note: string;
+};
 
 export default function EditSessionTemplateScreen() {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, fromTab } = useLocalSearchParams<{
+    id?: string;
+    fromTab?: string;
+  }>();
+  const templateReturn = {
+    pathname: "/session-template" as const,
+    params: { id: id ?? "", fromTab },
+  };
   const libraryExercises = useWorkoutStore((state) => state.libraryExercises);
   const getTemplate = useSessionTemplateStore((state) => state.getTemplate);
   const saveTemplate = useSessionTemplateStore((state) => state.saveTemplate);
@@ -39,28 +66,49 @@ export default function EditSessionTemplateScreen() {
   const [exercises, setExercises] = useState<SessionTemplateExercise[]>(
     () => template?.exercises.map((exercise) => ({ ...exercise })) ?? [],
   );
+  const [machineName, setMachineName] = useState(
+    () => template?.exercises[0]?.name ?? "",
+  );
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [showPicker, setShowPicker] = useState(false);
   const [setsEditIndex, setSetsEditIndex] = useState<number | null>(null);
   const [setsDraft, setSetsDraft] = useState("3");
   const [repsDraft, setRepsDraft] = useState("10");
+  const [cardioEditIndex, setCardioEditIndex] = useState<number | null>(null);
+  const [cardioDraft, setCardioDraft] = useState<CardioDraft>({
+    phase: "Work",
+    minutes: "3",
+    seconds: "0",
+    level: "4",
+    effortLabel: "Level",
+    note: "",
+  });
+
+  const isCardio = template != null && isCardioTemplate(template);
 
   useEffect(() => {
     if (!template) return;
     setTitle(template.title);
     setExercises(template.exercises.map((exercise) => ({ ...exercise })));
+    setMachineName(template.exercises[0]?.name ?? "");
   }, [template?.id]);
 
   const baseline = useMemo(() => {
     if (!template) return null;
     return JSON.stringify({
       title: template.title,
+      machine: template.exercises[0]?.name ?? "",
       exercises: template.exercises,
     });
   }, [template]);
 
-  const current = JSON.stringify({ title: title.trim(), exercises });
+  const current = JSON.stringify({
+    title: title.trim(),
+    machine: machineName.trim(),
+    exercises,
+  });
   const isDirty = baseline != null && current !== baseline;
+  const protocolClock = formatCardioClock(cardioProtocolSeconds(exercises));
 
   if (!template) {
     return (
@@ -68,7 +116,7 @@ export default function EditSessionTemplateScreen() {
         <View style={s.topBar}>
           <TouchableOpacity
             style={s.iconBtn}
-            onPress={() => router.back()}
+            onPress={() => goBack("/sessions")}
             testID="edit-template-back"
           >
             <Ionicons name="chevron-back" size={22} color={colors.text} />
@@ -81,16 +129,24 @@ export default function EditSessionTemplateScreen() {
     );
   }
 
+  const leaveEdit = () => {
+    if (id) {
+      router.replace(templateReturn);
+      return;
+    }
+    router.replace(sessionsHref(typeof fromTab === "string" ? fromTab : undefined));
+  };
+
   const discardAndLeave = () => {
     if (!isDirty) {
-      router.back();
+      leaveEdit();
       return;
     }
     confirmDestructive({
       title: "Discard changes?",
       message: "You have unsaved edits to this template.",
       confirmLabel: "Discard",
-      onConfirm: () => router.back(),
+      onConfirm: leaveEdit,
     });
   };
 
@@ -124,6 +180,29 @@ export default function EditSessionTemplateScreen() {
     });
   };
 
+  const renameMachine = (name: string) => {
+    setMachineName(name);
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setExercises((current) =>
+      current.map((exercise) => ({ ...exercise, name: trimmed })),
+    );
+  };
+
+  const addCardioBlock = () => {
+    const source = exercises[exercises.length - 1] ?? exercises[0];
+    setExercises((current) => [
+      ...current,
+      createCardioBlock({
+        name: machineName.trim() || source?.name || template.title,
+        phase: "Work",
+        durationMin: 3,
+        level: source?.level ?? 4,
+        effortLabel: source?.effortLabel ?? "Level",
+      }),
+    ]);
+  };
+
   const openSetsEditor = (index: number) => {
     const exercise = exercises[index];
     if (!exercise) return;
@@ -144,6 +223,46 @@ export default function EditSessionTemplateScreen() {
     setSetsEditIndex(null);
   };
 
+  const openCardioEditor = (index: number) => {
+    const exercise = exercises[index];
+    if (!exercise) return;
+    const clock = splitCardioClock(cardioBlockSeconds(exercise));
+    setCardioEditIndex(index);
+    setCardioDraft({
+      phase: exercise.phase ?? "Work",
+      minutes: String(clock.minutes),
+      seconds: String(clock.seconds),
+      level: formatCardioLevel(exercise.level ?? 4),
+      effortLabel: exercise.effortLabel ?? "Level",
+      note: exercise.note ?? "",
+    });
+  };
+
+  const applyCardioEditor = () => {
+    if (cardioEditIndex == null) return;
+    const minutes = clampDecimal(cardioDraft.minutes, 0, 45, 1);
+    const seconds = clampDecimal(cardioDraft.seconds, 0, 59, 1);
+    const durationSec = Math.max(1, minutes * 60 + seconds);
+    const level = clampDecimal(cardioDraft.level, 0.5, 20, 0.5);
+    const note = cardioDraft.note.trim();
+    setExercises((current) =>
+      current.map((exercise, index) =>
+        index === cardioEditIndex
+          ? createCardioBlock({
+              ...exercise,
+              name: machineName.trim() || exercise.name,
+              phase: cardioDraft.phase,
+              durationSec,
+              level,
+              effortLabel: cardioDraft.effortLabel,
+              note: note || undefined,
+            })
+          : exercise,
+      ),
+    );
+    setCardioEditIndex(null);
+  };
+
   const handleSave = async () => {
     if (!promptSignIn(SIGN_IN_TO_EDIT_TEMPLATE)) return;
     if (!title.trim()) {
@@ -151,23 +270,37 @@ export default function EditSessionTemplateScreen() {
       return;
     }
     if (exercises.length === 0) {
-      Alert.alert("Add exercises", "A template needs at least one exercise.");
+      Alert.alert(
+        isCardio ? "Add a block" : "Add exercises",
+        isCardio
+          ? "A cardio session needs at least one timed block."
+          : "A template needs at least one exercise.",
+      );
       return;
     }
+
+    const machine = machineName.trim();
+    const nextExercises = isCardio
+      ? exercises.map((exercise) =>
+          createCardioBlock({
+            ...exercise,
+            name: machine || exercise.name,
+          }),
+        )
+      : exercises;
 
     const updated = {
       ...template,
       title: title.trim(),
-      exercises,
-      durationMin: Math.max(
-        template.durationMin,
-        Math.round(exercises.length * 2),
-      ),
+      exercises: nextExercises,
+      durationMin: isCardio
+        ? cardioProtocolDuration(nextExercises)
+        : Math.max(template.durationMin, Math.round(nextExercises.length * 2)),
     };
     await saveTemplate(updated);
     router.replace({
       pathname: "/session-template",
-      params: { id: template.id },
+      params: { id: template.id, fromTab },
     });
   };
 
@@ -181,7 +314,9 @@ export default function EditSessionTemplateScreen() {
         >
           <Ionicons name="chevron-back" size={22} color={colors.text} />
         </TouchableOpacity>
-        <Text style={s.topTitle}>Edit Template</Text>
+        <Text style={s.topTitle}>
+          {isCardio ? "Edit Protocol" : "Edit Template"}
+        </Text>
         <View style={s.unsavedWrap} testID="edit-template-unsaved">
           {isDirty ? (
             <>
@@ -208,17 +343,38 @@ export default function EditSessionTemplateScreen() {
           testID="edit-template-name"
         />
 
-        <View style={s.exercisesHeader}>
-          <Text style={s.label}>EXERCISES</Text>
-          <Text style={s.count}>{exercises.length}</Text>
-        </View>
+        {isCardio ? (
+          <>
+            <Text style={s.label}>MACHINE</Text>
+            <TextInput
+              style={s.nameInput}
+              value={machineName}
+              onChangeText={renameMachine}
+              placeholder="Treadmill, bike, Stairmaster…"
+              placeholderTextColor={colors.muted}
+              testID="edit-template-machine"
+            />
+
+            <View style={s.exercisesHeader}>
+              <Text style={s.label}>PROTOCOL</Text>
+              <Text style={s.count} testID="edit-template-total">
+                {protocolClock} · {exercises.length}
+              </Text>
+            </View>
+          </>
+        ) : (
+          <View style={s.exercisesHeader}>
+            <Text style={s.label}>EXERCISES</Text>
+            <Text style={s.count}>{exercises.length}</Text>
+          </View>
+        )}
 
         <View style={s.list}>
           {exercises.map((exercise, index) => {
             const selected = selectedIndex === index;
             return (
               <TouchableOpacity
-                key={`${exercise.name}-${index}`}
+                key={`${exercise.phase ?? exercise.name}-${index}`}
                 style={[s.row, selected && s.rowSelected]}
                 onPress={() =>
                   setSelectedIndex((current) =>
@@ -263,13 +419,22 @@ export default function EditSessionTemplateScreen() {
                   )}
                 </View>
 
-                <Text style={s.exerciseName} numberOfLines={1}>
-                  {exercise.phase ?? exercise.name}
-                </Text>
+                <View style={s.rowCopy}>
+                  <Text style={s.exerciseName} numberOfLines={1}>
+                    {exercise.phase ?? exercise.name}
+                  </Text>
+                  {exercise.note ? (
+                    <Text style={s.rowNote} numberOfLines={1}>
+                      {exercise.note}
+                    </Text>
+                  ) : null}
+                </View>
 
                 <TouchableOpacity
                   style={s.setsPill}
-                  onPress={() => openSetsEditor(index)}
+                  onPress={() =>
+                    isCardio ? openCardioEditor(index) : openSetsEditor(index)
+                  }
                   testID={`edit-template-sets-${index}`}
                 >
                   <Text style={s.setsText}>
@@ -295,10 +460,12 @@ export default function EditSessionTemplateScreen() {
 
         <TouchableOpacity
           style={s.addBtn}
-          onPress={() => setShowPicker(true)}
+          onPress={() => (isCardio ? addCardioBlock() : setShowPicker(true))}
           testID="edit-template-add"
         >
-          <Text style={s.addBtnText}>+ Add Exercise</Text>
+          <Text style={s.addBtnText}>
+            {isCardio ? "+ Add Block" : "+ Add Exercise"}
+          </Text>
         </TouchableOpacity>
       </ScrollView>
 
@@ -319,17 +486,19 @@ export default function EditSessionTemplateScreen() {
         />
       </View>
 
-      <TemplateExercisePicker
-        visible={showPicker}
-        onClose={() => setShowPicker(false)}
-        onAddSelected={addExercises}
-        addedExercises={exercises.map((exercise) => exercise.name)}
-        exercisePool={
-          libraryExercises.length > 0
-            ? libraryItemNames(libraryExercises)
-            : undefined
-        }
-      />
+      {isCardio ? null : (
+        <TemplateExercisePicker
+          visible={showPicker}
+          onClose={() => setShowPicker(false)}
+          onAddSelected={addExercises}
+          addedExercises={exercises.map((exercise) => exercise.name)}
+          exercisePool={
+            libraryExercises.length > 0
+              ? libraryItemNames(libraryExercises)
+              : undefined
+          }
+        />
+      )}
 
       <Modal
         visible={setsEditIndex != null}
@@ -380,7 +549,226 @@ export default function EditSessionTemplateScreen() {
           </View>
         </View>
       </Modal>
+
+      <Modal
+        visible={cardioEditIndex != null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCardioEditIndex(null)}
+      >
+        <View style={s.modalBackdrop}>
+          <View style={s.modalCard}>
+            <Text style={s.modalTitle}>Edit block</Text>
+
+            <Text style={s.modalLabel}>PHASE</Text>
+            <View style={s.chipWrap}>
+              {CARDIO_PHASES.map((phase) => {
+                const active = cardioDraft.phase === phase;
+                return (
+                  <TouchableOpacity
+                    key={phase}
+                    style={[s.choiceChip, active && s.choiceChipActive]}
+                    onPress={() =>
+                      setCardioDraft((current) => ({ ...current, phase }))
+                    }
+                    testID={`edit-cardio-phase-${phase}`}
+                  >
+                    <Text
+                      style={[
+                        s.choiceChipText,
+                        active && s.choiceChipTextActive,
+                      ]}
+                    >
+                      {phase}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={s.modalRow}>
+              <StepperField
+                label="MIN"
+                value={cardioDraft.minutes}
+                onChange={(minutes) =>
+                  setCardioDraft((current) => ({ ...current, minutes }))
+                }
+                min={0}
+                max={45}
+                testID="edit-cardio-minutes"
+                colors={colors}
+                styles={s}
+              />
+              <StepperField
+                label="SEC"
+                value={cardioDraft.seconds}
+                onChange={(seconds) =>
+                  setCardioDraft((current) => ({ ...current, seconds }))
+                }
+                min={0}
+                max={59}
+                step={5}
+                testID="edit-cardio-seconds"
+                colors={colors}
+                styles={s}
+              />
+              <StepperField
+                label={(cardioDraft.effortLabel || "LEVEL").toUpperCase()}
+                value={cardioDraft.level}
+                onChange={(level) =>
+                  setCardioDraft((current) => ({ ...current, level }))
+                }
+                min={0.5}
+                max={20}
+                step={0.5}
+                decimal
+                testID="edit-cardio-level"
+                colors={colors}
+                styles={s}
+              />
+            </View>
+
+            <Text style={s.modalLabel}>EFFORT</Text>
+            <View style={s.chipWrap}>
+              {CARDIO_EFFORT_LABELS.map((effortLabel) => {
+                const active = cardioDraft.effortLabel === effortLabel;
+                return (
+                  <TouchableOpacity
+                    key={effortLabel}
+                    style={[s.choiceChip, active && s.choiceChipActive]}
+                    onPress={() =>
+                      setCardioDraft((current) => ({
+                        ...current,
+                        effortLabel,
+                      }))
+                    }
+                    testID={`edit-cardio-effort-${effortLabel}`}
+                  >
+                    <Text
+                      style={[
+                        s.choiceChipText,
+                        active && s.choiceChipTextActive,
+                      ]}
+                    >
+                      {effortLabel}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={s.modalLabel}>NOTE</Text>
+            <TextInput
+              style={s.noteInput}
+              value={cardioDraft.note}
+              onChangeText={(note) =>
+                setCardioDraft((current) => ({ ...current, note }))
+              }
+              placeholder="e.g. 15s pick-up / 45s easy × 6"
+              placeholderTextColor={colors.muted}
+              testID="edit-cardio-note"
+            />
+
+            <View style={s.modalActions}>
+              <TouchableOpacity
+                style={s.cancelBtn}
+                onPress={() => setCardioEditIndex(null)}
+              >
+                <Text style={s.cancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <PrimaryButton
+                label="Done"
+                onPress={applyCardioEditor}
+                testID="edit-cardio-apply"
+                fullWidth={false}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
+  );
+}
+
+function clampNumber(value: string, min: number, max: number): number {
+  return clampDecimal(value, min, max, 1);
+}
+
+function clampDecimal(
+  value: string,
+  min: number,
+  max: number,
+  step: number,
+): number {
+  const parsed = Number.parseFloat(value);
+  const n = Number.isNaN(parsed) ? min : parsed;
+  const rounded = Math.round(n / step) * step;
+  return Math.min(max, Math.max(min, Number(rounded.toFixed(2))));
+}
+
+function formatStepperValue(value: number, step: number): string {
+  if (step < 1) {
+    const rounded = Math.round(value * 10) / 10;
+    return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+  }
+  return String(Math.round(value));
+}
+
+function StepperField({
+  label,
+  value,
+  onChange,
+  min,
+  max,
+  step = 1,
+  decimal = false,
+  testID,
+  colors,
+  styles: s,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  min: number;
+  max: number;
+  step?: number;
+  decimal?: boolean;
+  testID: string;
+  colors: ColorScheme;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  const bump = (direction: -1 | 1) => {
+    onChange(formatStepperValue(clampDecimal(value, min, max, step) + direction * step, step));
+  };
+
+  return (
+    <View style={s.modalField}>
+      <Text style={s.modalLabel}>{label}</Text>
+      <View style={s.stepper}>
+        <TouchableOpacity
+          style={s.stepperBtn}
+          onPress={() => bump(-1)}
+          testID={`${testID}-minus`}
+        >
+          <Ionicons name="remove" size={16} color={colors.text} />
+        </TouchableOpacity>
+        <TextInput
+          style={s.stepperInput}
+          value={value}
+          onChangeText={onChange}
+          keyboardType={decimal ? "decimal-pad" : "number-pad"}
+          testID={`${testID}-input`}
+        />
+        <TouchableOpacity
+          style={s.stepperBtn}
+          onPress={() => bump(1)}
+          testID={`${testID}-plus`}
+        >
+          <Ionicons name="add" size={16} color={colors.text} />
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 
@@ -495,11 +883,19 @@ function createStyles(colors: ColorScheme) {
       justifyContent: "center",
       gap: 0,
     },
-    exerciseName: {
+    rowCopy: {
       flex: 1,
+      gap: 2,
+    },
+    exerciseName: {
       fontFamily: fonts.bodySemi,
       fontSize: 14,
       color: colors.text,
+    },
+    rowNote: {
+      fontFamily: fonts.body,
+      fontSize: 11,
+      color: colors.muted,
     },
     setsPill: {
       backgroundColor: colors.background,
@@ -605,6 +1001,67 @@ function createStyles(colors: ColorScheme) {
       fontFamily: fonts.monoMedium,
       fontSize: 16,
       color: colors.text,
+    },
+    noteInput: {
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      paddingHorizontal: 12,
+      paddingVertical: Platform.OS === "ios" ? 12 : 8,
+      fontFamily: fonts.body,
+      fontSize: 14,
+      color: colors.text,
+      marginBottom: 16,
+    },
+    chipWrap: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      marginBottom: 16,
+    },
+    choiceChip: {
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    choiceChipActive: {
+      borderColor: colors.amber,
+      backgroundColor: colors.amberDim,
+    },
+    choiceChipText: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: 12,
+      color: colors.subtext,
+    },
+    choiceChipTextActive: {
+      color: colors.amber,
+    },
+    stepper: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      overflow: "hidden",
+    },
+    stepperBtn: {
+      width: 36,
+      height: 40,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    stepperInput: {
+      flex: 1,
+      textAlign: "center",
+      fontFamily: fonts.monoMedium,
+      fontSize: 16,
+      color: colors.text,
+      paddingVertical: Platform.OS === "ios" ? 10 : 6,
     },
     modalActions: {
       flexDirection: "row",

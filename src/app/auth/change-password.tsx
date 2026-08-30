@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
+import { goBack } from "../../utils/navigation";
 import AuthScreenShell from "../../components/auth/AuthScreenShell";
 import AuthTextField from "../../components/auth/AuthTextField";
 import AuthPrimaryButton from "../../components/auth/AuthPrimaryButton";
@@ -64,7 +65,7 @@ export default function ChangePasswordScreen() {
         await signIn({ email: profile.email, password: currentPassword });
         await resetPassword({ password });
         Alert.alert("Password updated", "Your password has been changed.", [
-          { text: "OK", onPress: () => router.back() },
+          { text: "OK", onPress: () => goBack("/settings") },
         ]);
       } catch (err) {
         setError(getErrorMessage(err, "Could not update password"));

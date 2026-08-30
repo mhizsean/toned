@@ -14,6 +14,7 @@ export type ApiTemplateExercise = {
   reps: number;
   phase?: string | null;
   duration_min?: number | null;
+  duration_sec?: number | null;
   level?: number | null;
   effort_label?: string | null;
   note?: string | null;
@@ -80,12 +81,18 @@ export function templateFromApi(item: ApiSessionTemplate): SessionTemplate {
 export function exerciseFromApi(
   exercise: ApiTemplateExercise,
 ): SessionTemplateExercise {
+  const durationSec =
+    exercise.duration_sec ??
+    (exercise.duration_min != null
+      ? Math.round(exercise.duration_min * 60)
+      : undefined);
   return {
     name: exercise.name,
     sets: exercise.sets,
     reps: exercise.reps,
     phase: exercise.phase ?? undefined,
     durationMin: exercise.duration_min ?? undefined,
+    durationSec,
     level: exercise.level ?? undefined,
     effortLabel: exercise.effort_label ?? undefined,
     note: exercise.note ?? undefined,
@@ -93,12 +100,24 @@ export function exerciseFromApi(
 }
 
 function exerciseToApi(exercise: SessionTemplateExercise): ApiTemplateExercise {
+  const durationSec =
+    exercise.durationSec ??
+    (exercise.durationMin != null
+      ? Math.round(exercise.durationMin * 60)
+      : undefined);
+  const durationMin =
+    durationSec != null
+      ? durationSec >= 60
+        ? Math.round(durationSec / 60)
+        : null
+      : exercise.durationMin;
   return {
     name: exercise.name,
     sets: exercise.sets,
     reps: exercise.reps,
     phase: exercise.phase,
-    duration_min: exercise.durationMin,
+    duration_min: durationMin,
+    duration_sec: durationSec,
     level: exercise.level,
     effort_label: exercise.effortLabel,
     note: exercise.note,

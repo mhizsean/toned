@@ -11,7 +11,9 @@ import {
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import AuthPrimaryButton from "../../components/auth/AuthPrimaryButton";
+import { PROFILE_ROUTES } from "../../constants/auth";
+import { confirmDestructive } from "../../utils/alerts";
+import { goBack } from "../../utils/navigation";
 import ProfilePhotoSection from "../../components/profile/ProfilePhotoSection";
 import ProfilePersonalInfoSection from "../../components/profile/ProfilePersonalInfoSection";
 import ProfileTrainingSection from "../../components/profile/ProfileTrainingSection";
@@ -19,15 +21,20 @@ import ProfileBodyMetricsSection from "../../components/profile/ProfileBodyMetri
 import ProfileBodyGoalSection from "../../components/profile/ProfileBodyGoalSection";
 import ProfilePrefsHealthSection from "../../components/profile/ProfilePrefsHealthSection";
 import TemplateExercisePicker from "../../components/TemplateExercisePicker";
-import { fonts, ColorScheme } from "../../constants/theme";
+import {
+  fonts,
+  ColorScheme,
+  primaryButtonLabelDark,
+  primaryButtonLabelLight,
+} from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import { useProfileStore } from "../../store/profileStore";
 import { EMPTY_PROFILE, UserProfile } from "../../types/profile";
 import { cloneProfile, profilesEqual } from "../../utils/profile";
 
 export default function ProfileScreen() {
-  const { colors } = useTheme();
-  const s = useMemo(() => createStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
+  const s = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const profile = useProfileStore((state) => state.profile);
   const isSignedIn = useProfileStore((state) => state.isSignedIn);
   const updateProfile = useProfileStore((state) => state.updateProfile);
@@ -69,8 +76,25 @@ export default function ProfileScreen() {
         limitations: draft.limitations.trim(),
         favouriteExercises: [...draft.favouriteExercises],
       });
-      router.back();
+      goBack(PROFILE_ROUTES.profile);
     })();
+  };
+
+  const leaveEdit = () => {
+    goBack(PROFILE_ROUTES.profile);
+  };
+
+  const discardAndLeave = () => {
+    if (!isDirty) {
+      leaveEdit();
+      return;
+    }
+    confirmDestructive({
+      title: "Discard changes?",
+      message: "You have unsaved edits to your profile.",
+      confirmLabel: "Discard",
+      onConfirm: leaveEdit,
+    });
   };
 
   if (!isSignedIn || !profile) {
@@ -85,7 +109,7 @@ export default function ProfileScreen() {
       >
         <View style={s.header}>
           <TouchableOpacity
-            onPress={() => router.back()}
+            onPress={discardAndLeave}
             style={s.back}
             accessibilityLabel="Go back"
             testID="profile-back"
@@ -186,12 +210,30 @@ export default function ProfileScreen() {
         </ScrollView>
 
         <View style={s.footer}>
-          <AuthPrimaryButton
-            label="SAVE CHANGES →"
+          <TouchableOpacity
+            style={s.footerBtn}
+            onPress={discardAndLeave}
+            testID="profile-cancel"
+            accessibilityLabel="Cancel"
+          >
+            <Text style={s.cancelText}>Cancel</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[s.footerBtn, s.saveBtn, !isDirty && s.saveBtnDisabled]}
             onPress={handleSave}
             disabled={!isDirty}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !isDirty }}
             testID="profile-save-footer"
-          />
+          >
+            <Text
+              style={[s.saveBtnText, !isDirty && s.saveBtnTextDisabled]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              SAVE →
+            </Text>
+          </TouchableOpacity>
         </View>
 
         <TemplateExercisePicker
@@ -216,7 +258,7 @@ export default function ProfileScreen() {
   );
 }
 
-function createStyles(colors: ColorScheme) {
+function createStyles(colors: ColorScheme, isDark: boolean) {
   return StyleSheet.create({
     safe: {
       flex: 1,
@@ -267,9 +309,48 @@ function createStyles(colors: ColorScheme) {
       gap: 24,
     },
     footer: {
+      flexDirection: "row",
+      alignItems: "stretch",
+      gap: 10,
       paddingHorizontal: 20,
       paddingTop: 8,
       paddingBottom: 8,
+    },
+    footerBtn: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+      height: 56,
+      borderRadius: 999,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: 10,
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.destructive,
+    },
+    cancelText: {
+      fontFamily: fonts.display,
+      fontSize: 20,
+      letterSpacing: 1,
+      color: colors.text,
+    },
+    saveBtn: {
+      backgroundColor: colors.amber,
+      borderColor: colors.amber,
+    },
+    saveBtnDisabled: {
+      backgroundColor: colors.elevated,
+      borderColor: colors.elevated,
+    },
+    saveBtnText: {
+      fontFamily: fonts.display,
+      fontSize: 20,
+      letterSpacing: 1,
+      color: isDark ? primaryButtonLabelDark : primaryButtonLabelLight,
+    },
+    saveBtnTextDisabled: {
+      color: colors.muted,
     },
   });
 }

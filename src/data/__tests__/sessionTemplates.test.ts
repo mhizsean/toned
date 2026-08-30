@@ -1,9 +1,13 @@
 import { describe, expect, it } from "@jest/globals";
 import type { SessionTemplate } from "../sessionTemplates";
 import {
+  cardioProtocolDuration,
+  createCardioBlock,
   filterSessionTemplates,
+  formatCardioClock,
   formatSessionTemplateMeta,
   formatSessionTemplateSetReps,
+  isCardioTemplate,
   nextSessionTemplateSort,
   parseSessionTemplateFilter,
   sortSessionTemplates,
@@ -92,5 +96,25 @@ describe("sessionTemplates", () => {
     expect(sortSessionTemplates(SAMPLE, "title-asc")[0]?.title).toBe(
       "10-min HIIT Bike",
     );
+  });
+
+  it("treats cardio category and timed blocks as cardio templates", () => {
+    expect(isCardioTemplate(HIIT_BIKE)).toBe(true);
+    expect(isCardioTemplate(GLUTES_LEGS_WARMUP)).toBe(false);
+    expect(cardioProtocolDuration(HIIT_BIKE.exercises)).toBe(10);
+    expect(createCardioBlock({ name: "Treadmill", durationMin: 5 }).durationSec).toBe(
+      300,
+    );
+    expect(formatCardioClock(90)).toBe("1:30");
+    expect(formatCardioClock(30)).toBe("30s");
+    expect(
+      formatSessionTemplateSetReps(
+        createCardioBlock({
+          durationSec: 90,
+          level: 3.5,
+          effortLabel: "Speed",
+        }),
+      ),
+    ).toBe("1:30 · Speed 3.5");
   });
 });

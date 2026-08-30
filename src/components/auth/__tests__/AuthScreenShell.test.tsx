@@ -19,6 +19,8 @@ jest.mock("@expo/vector-icons", () => {
 jest.mock("expo-router", () => ({
   router: {
     back: jest.fn(),
+    replace: jest.fn(),
+    canGoBack: jest.fn(() => true),
   },
 }));
 

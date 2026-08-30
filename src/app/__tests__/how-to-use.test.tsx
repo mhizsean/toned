@@ -18,6 +18,8 @@ jest.mock("@expo/vector-icons", () => {
 jest.mock("expo-router", () => ({
   router: {
     back: jest.fn(),
+    replace: jest.fn(),
+    canGoBack: jest.fn(() => true),
   },
 }));
 
@@ -52,6 +54,6 @@ describe("HowToUseScreen", () => {
 
     fireEvent.press(screen.getByLabelText("Go back"));
 
-    expect(router.back).toHaveBeenCalled();
+    expect(router.replace).toHaveBeenCalledWith("/settings");
   });
 });

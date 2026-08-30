@@ -10,7 +10,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useWorkoutStore } from "../store/workoutStore";
 import { useEffect, useMemo, useState } from "react";
 import { useTheme } from "../context/ThemeContext";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
+import { goBack } from "../utils/navigation";
 import { Ionicons } from "@expo/vector-icons";
 import { formatSet } from "../utils/formatWorkout";
 import { findExercise } from "../utils/exerciseCatalogue";
@@ -87,7 +88,7 @@ export default function HistoryScreen() {
     <View style={s.header}>
       <TouchableOpacity
         style={s.iconBtn}
-        onPress={() => router.back()}
+        onPress={() => goBack("/")}
         testID="history-back"
         accessibilityLabel="Go back"
       >

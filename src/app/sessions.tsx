@@ -61,7 +61,7 @@ export default function SessionsScreen() {
   const openTemplate = (id: string) => {
     router.push({
       pathname: "/session-template",
-      params: { id },
+      params: { id, fromTab: filter },
     });
   };
 

@@ -16,6 +16,7 @@ export type SessionTemplateExercise = {
   reps: number;
   phase?: string;
   durationMin?: number;
+  durationSec?: number;
   level?: number;
   effortLabel?: string;
   note?: string;
@@ -68,11 +69,97 @@ export function filterSessionTemplates(
   return templates.filter((template) => template.category === filter);
 }
 
+export const CARDIO_PHASES = [
+  "Warmup",
+  "Work",
+  "Steady",
+  "Climb",
+  "Intervals",
+  "Rest",
+  "Cool down",
+] as const;
+
+export const CARDIO_EFFORT_LABELS = ["Level", "Speed", "Incline"] as const;
+
+export function cardioBlockSeconds(exercise: SessionTemplateExercise): number {
+  if (exercise.durationSec != null && exercise.durationSec > 0) {
+    return Math.round(exercise.durationSec);
+  }
+  if (exercise.durationMin != null && exercise.durationMin > 0) {
+    return Math.round(exercise.durationMin * 60);
+  }
+  return 0;
+}
+
+export function cardioProtocolSeconds(
+  exercises: SessionTemplateExercise[],
+): number {
+  return exercises.reduce(
+    (total, exercise) => total + cardioBlockSeconds(exercise),
+    0,
+  );
+}
+
+export function cardioProtocolDuration(
+  exercises: SessionTemplateExercise[],
+): number {
+  return Math.max(1, Math.round(cardioProtocolSeconds(exercises) / 60));
+}
+
+export function splitCardioClock(totalSeconds: number): {
+  minutes: number;
+  seconds: number;
+} {
+  const safe = Math.max(0, Math.round(totalSeconds));
+  return { minutes: Math.floor(safe / 60), seconds: safe % 60 };
+}
+
+export function formatCardioClock(totalSeconds: number): string {
+  const { minutes, seconds } = splitCardioClock(totalSeconds);
+  if (minutes === 0) return `${seconds}s`;
+  if (seconds === 0) return `${minutes} min`;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+export function formatCardioLevel(level: number): string {
+  const rounded = Math.round(level * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
 export function hasCardioBlocks(template: SessionTemplate): boolean {
   return (
     template.exercises.length > 0 &&
-    template.exercises.every((exercise) => exercise.durationMin != null)
+    template.exercises.every(
+      (exercise) =>
+        exercise.durationMin != null || exercise.durationSec != null,
+    )
   );
+}
+
+export function isCardioTemplate(template: SessionTemplate): boolean {
+  return template.category === "cardio" || hasCardioBlocks(template);
+}
+
+export function createCardioBlock(
+  base: Partial<SessionTemplateExercise> = {},
+): SessionTemplateExercise {
+  const durationSec = Math.max(
+    1,
+    base.durationSec ??
+      Math.round((base.durationMin ?? 3) * 60),
+  );
+  const durationMin = durationSec / 60;
+  return {
+    name: base.name?.trim() || "Cardio",
+    phase: base.phase ?? "Work",
+    durationMin,
+    durationSec,
+    level: base.level ?? 4,
+    effortLabel: base.effortLabel ?? "Level",
+    note: base.note,
+    sets: 1,
+    reps: Math.max(1, Math.min(500, durationSec)),
+  };
 }
 
 export function uniqueTemplateExerciseNames(
@@ -114,18 +201,22 @@ export function formatSessionTemplateMeta(template: SessionTemplate): string {
     : count === 1
       ? "1 exercise"
       : `${count} exercises`;
-  return `${template.durationMin} min · ${noun}`;
+  const time = hasCardioBlocks(template)
+    ? formatCardioClock(cardioProtocolSeconds(template.exercises))
+    : `${template.durationMin} min`;
+  return `${time} · ${noun}`;
 }
 
 export function formatSessionTemplateSetReps(
   exercise: SessionTemplateExercise,
 ): string {
-  if (exercise.durationMin != null && exercise.level != null) {
+  const seconds = cardioBlockSeconds(exercise);
+  if (seconds > 0 && exercise.level != null) {
     const label = exercise.effortLabel ?? "Level";
-    return `${exercise.durationMin} min · ${label} ${exercise.level}`;
+    return `${formatCardioClock(seconds)} · ${label} ${formatCardioLevel(exercise.level)}`;
   }
-  if (exercise.durationMin != null) {
-    return `${exercise.durationMin} min`;
+  if (seconds > 0) {
+    return formatCardioClock(seconds);
   }
   return `${exercise.sets} × ${exercise.reps}`;
 }

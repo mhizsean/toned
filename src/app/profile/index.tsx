@@ -54,7 +54,7 @@ export default function ProfileViewScreen() {
     >
       <View style={s.header}>
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={() => router.replace("/settings")}
           style={s.back}
           accessibilityLabel="Go back"
           testID="profile-view-back"

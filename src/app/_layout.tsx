@@ -179,6 +179,7 @@ function AppLayout() {
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <Tabs
+        backBehavior="history"
         screenOptions={{
           headerShown: false,
           tabBarPosition: "bottom",

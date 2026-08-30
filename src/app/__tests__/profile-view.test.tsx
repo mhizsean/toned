@@ -23,6 +23,7 @@ jest.mock("expo-router", () => ({
     push: jest.fn(),
     back: jest.fn(),
     replace: jest.fn(),
+    canGoBack: jest.fn(() => true),
   },
 }));
 
@@ -126,7 +127,7 @@ describe("ProfileViewScreen", () => {
 
     fireEvent.press(screen.getByTestId("profile-view-back"));
 
-    expect(router.back).toHaveBeenCalled();
+    expect(router.replace).toHaveBeenCalledWith("/settings");
   });
 
   it("redirects signed-out users to settings", () => {

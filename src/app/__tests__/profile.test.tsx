@@ -27,6 +27,7 @@ jest.mock("expo-router", () => ({
     push: jest.fn(),
     back: jest.fn(),
     replace: jest.fn(),
+    canGoBack: jest.fn(() => true),
   },
 }));
 
@@ -243,10 +244,18 @@ describe("ProfileScreen", () => {
     );
   });
 
-  it("goes back when back is pressed", () => {
+  it("returns to the profile view when back is pressed", () => {
     renderProfile();
 
     fireEvent.press(screen.getByTestId("profile-back"));
+
+    expect(router.back).toHaveBeenCalled();
+  });
+
+  it("returns to the profile view when cancel is pressed", () => {
+    renderProfile();
+
+    fireEvent.press(screen.getByTestId("profile-cancel"));
 
     expect(router.back).toHaveBeenCalled();
   });
