@@ -25,6 +25,10 @@ jest.mock("../../api/auth", () => ({
     mockResetCloudData(...args),
 }));
 
+jest.mock("../../utils/exerciseCatalogue", () => ({
+  refreshCatalogueForCurrentUser: jest.fn(),
+}));
+
 jest.mock("../../utils/alerts", () => ({
   confirmDestructive: jest.fn(),
   confirmDeleteCustomExercise: jest.fn(),

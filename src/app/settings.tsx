@@ -25,6 +25,7 @@ import { useProfileStore } from "../store/profileStore";
 import { deleteAccount, logout, resetCloudData } from "../api/auth";
 import { getErrorMessage } from "../api/errors";
 import { confirmDestructive } from "../utils/alerts";
+import { refreshCatalogueForCurrentUser } from "../utils/exerciseCatalogue";
 import {
   profileDisplayHandle,
   profileDisplayName,
@@ -195,6 +196,7 @@ export default function SettingsScreen() {
         // Still clear local session if the network call fails
       }
       await signOut();
+      void refreshCatalogueForCurrentUser();
     })();
   };
 
@@ -206,6 +208,7 @@ export default function SettingsScreen() {
         // Still clear local session if the network call fails
       }
       await signOut();
+      void refreshCatalogueForCurrentUser();
       setShowDeleteAccount(false);
     })();
   };

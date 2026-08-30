@@ -107,10 +107,13 @@ export async function listAllExercises(): Promise<ApiExercise[]> {
   let total = Number.POSITIVE_INFINITY;
 
   while (items.length < total) {
-    const page = await listExercises({
-      skip,
-      limit: EXERCISE_PAGE_SIZE,
-    });
+    const page = await listExercises(
+      {
+        skip,
+        limit: EXERCISE_PAGE_SIZE,
+      },
+      { auth: true },
+    );
     total = page.total;
     if (page.items.length === 0) break;
     items.push(...page.items);

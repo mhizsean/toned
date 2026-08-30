@@ -17,6 +17,7 @@ import { listAllExercises, listExerciseFocuses } from "../api/exercises";
 import type { ExerciseFocusesResponse } from "../api/types/exercise";
 import { applyFocusMappingResponse } from "./focusMapping";
 import { mapApiExercise } from "./mapApiExercise";
+import { useProfileStore } from "../store/profileStore";
 
 const CARDIO_EXERCISES = new Set([
   "Mountain Climber",
@@ -198,6 +199,19 @@ const CATALOGUE_CACHE_TS_KEY = "toned_exercise_catalogue_ts";
 const FOCUS_MAPPING_CACHE_KEY = "toned_exercise_focus_mapping_cache";
 const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
+function catalogueScope(): string {
+  return (
+    useProfileStore.getState().profile?.email?.trim().toLowerCase() || "guest"
+  );
+}
+
+function cacheKeys(scope = catalogueScope()): { data: string; ts: string } {
+  return {
+    data: `${CATALOGUE_CACHE_KEY}:${scope}`,
+    ts: `${CATALOGUE_CACHE_TS_KEY}:${scope}`,
+  };
+}
+
 async function loadCachedFocusMapping(): Promise<boolean> {
   try {
     const raw = await AsyncStorage.getItem(FOCUS_MAPPING_CACHE_KEY);
@@ -236,9 +250,10 @@ async function ensureFocusMapping(): Promise<void> {
 
 async function loadCachedCatalogue(): Promise<boolean> {
   try {
+    const keys = cacheKeys();
     const [raw, ts] = await Promise.all([
-      AsyncStorage.getItem(CATALOGUE_CACHE_KEY),
-      AsyncStorage.getItem(CATALOGUE_CACHE_TS_KEY),
+      AsyncStorage.getItem(keys.data),
+      AsyncStorage.getItem(keys.ts),
     ]);
     if (!raw) return false;
     const age = ts ? Date.now() - Number(ts) : Infinity;
@@ -255,9 +270,10 @@ async function loadCachedCatalogue(): Promise<boolean> {
 
 async function persistCatalogueCache(exercises: ExerciseInfo[]): Promise<void> {
   try {
+    const keys = cacheKeys();
     await Promise.all([
-      AsyncStorage.setItem(CATALOGUE_CACHE_KEY, JSON.stringify(exercises)),
-      AsyncStorage.setItem(CATALOGUE_CACHE_TS_KEY, String(Date.now())),
+      AsyncStorage.setItem(keys.data, JSON.stringify(exercises)),
+      AsyncStorage.setItem(keys.ts, String(Date.now())),
     ]);
   } catch {
     // non-critical
@@ -312,6 +328,11 @@ async function fetchAndSyncCatalogue(): Promise<boolean> {
 
 function refreshCatalogueInBackground(): void {
   void fetchAndSyncCatalogue();
+}
+
+export async function refreshCatalogueForCurrentUser(): Promise<boolean> {
+  remoteLoaded = false;
+  return fetchAndSyncCatalogue();
 }
 
 export function getCustomExercises(): ExerciseInfo[] {

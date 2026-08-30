@@ -5,6 +5,7 @@ import {
 import { useProfileStore } from "../store/profileStore";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { useWorkoutStore } from "../store/workoutStore";
+import { refreshCatalogueForCurrentUser } from "./exerciseCatalogue";
 
 /**
  * Apply GET /auth/me to the local profile store.
@@ -41,4 +42,5 @@ export function pullSignedInCloudData() {
   void useProfileStore.getState().pullCloudProfile();
   void useProfileStore.getState().loadAvatars();
   void useSessionTemplateStore.getState().pullCloudTemplates();
+  void refreshCatalogueForCurrentUser();
 }
