@@ -4,11 +4,11 @@ export type BuddyPerson = {
   id: string;
   name: string;
   username: string;
-  email: string;
+  email?: string;
   avatarId?: string | null;
-  primaryGoal: string;
-  experience: string;
-  frequency: string;
+  goals: string[];
+  experience: string | null;
+  frequency: string | null;
   invitedYou?: boolean;
 };
 
@@ -38,6 +38,7 @@ export type BuddyActivityItem = {
   title: string;
   detail?: string;
   canCheer?: boolean;
+  cheered?: boolean;
 };
 
 export type BuddyRecord = {
@@ -47,6 +48,28 @@ export type BuddyRecord = {
   primary: string;
   ago: string;
   reactions: BuddyReaction[];
+};
+
+export type BuddyState = {
+  status: BuddyStatus;
+  person: BuddyPerson | null;
+  inviteId: string | null;
+  declinedNotice: boolean;
+};
+
+export type BuddyHome = {
+  person: BuddyPerson;
+  trainingStatus: BuddyTrainingStatus;
+  sessionLabel: string;
+  updatedAt: string | null;
+  streakDays: number;
+  yourWeekSessions: number;
+  buddyWeekSessions: number;
+  yourRecords: BuddyRecord[];
+  buddyRecords: BuddyRecord[];
+  nudgesUsed: number;
+  nudgesLeft: number;
+  nudgeLimit: number;
 };
 
 export type BuddySnapshot = {

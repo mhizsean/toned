@@ -1,3 +1,8 @@
+import {
+  EXPERIENCE_LEVELS,
+  TRAINING_GOALS,
+  WORKOUT_FREQUENCIES,
+} from "../constants/onboarding";
 import { MOCK_BUDDY_USERS } from "../data/buddyDirectory";
 import { DAILY_NUDGE_LIMIT } from "../data/buddySnapshots";
 import type {
@@ -64,7 +69,7 @@ export function findDirectoryUserByEmail(
 ): BuddyPerson | undefined {
   const normalized = normalizeBuddyEmail(email);
   return MOCK_BUDDY_USERS.find(
-    (user) => normalizeBuddyEmail(user.email) === normalized,
+    (user) => user.email && normalizeBuddyEmail(user.email) === normalized,
   );
 }
 
@@ -87,10 +92,43 @@ export function personFromEmail(email: string): BuddyPerson {
     name: displayNameFromEmail(normalized),
     username: "",
     email: normalized,
-    primaryGoal: "—",
-    experience: "—",
-    frequency: "—",
+    goals: [],
+    experience: null,
+    frequency: null,
   };
+}
+
+const FREQUENCY_DISPLAY: Record<string, string> = {
+  "1-2x": "1-2 days / week",
+  "3-4x": "3-4 days / week",
+  "5-6x": "5-6 days / week",
+  daily: "Daily",
+};
+
+export function buddyPrimaryGoalLabel(person: Pick<BuddyPerson, "goals">): string {
+  const first = person.goals[0];
+  if (!first) return "—";
+  return TRAINING_GOALS.find((goal) => goal.id === first)?.label ?? first;
+}
+
+export function buddyExperienceLabel(
+  person: Pick<BuddyPerson, "experience">,
+): string {
+  const id = person.experience?.trim();
+  if (!id) return "—";
+  return EXPERIENCE_LEVELS.find((level) => level.id === id)?.label ?? id;
+}
+
+export function buddyFrequencyLabel(
+  person: Pick<BuddyPerson, "frequency">,
+): string {
+  const id = person.frequency?.trim();
+  if (!id) return "—";
+  return (
+    FREQUENCY_DISPLAY[id] ??
+    WORKOUT_FREQUENCIES.find((option) => option.id === id)?.label ??
+    id
+  );
 }
 
 export function searchBuddyDirectory(query: string): BuddyPerson[] {
@@ -101,7 +139,7 @@ export function searchBuddyDirectory(query: string): BuddyPerson[] {
     return (
       user.name.toLowerCase().includes(q) ||
       user.username.toLowerCase().includes(q) ||
-      user.email.toLowerCase().includes(q)
+      user.email?.toLowerCase().includes(q)
     );
   });
 }
@@ -113,7 +151,9 @@ export function isCurrentUserPerson(
   if (!current) return false;
   const email = current.email?.trim().toLowerCase();
   const username = current.username ? normalizeUsername(current.username) : "";
-  if (email && normalizeBuddyEmail(person.email) === email) return true;
+  if (email && person.email && normalizeBuddyEmail(person.email) === email) {
+    return true;
+  }
   if (username && normalizeUsername(person.username) === username) return true;
   return false;
 }

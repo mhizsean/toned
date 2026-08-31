@@ -59,7 +59,22 @@ export type * from "./types/templates";
 export { getPreferences, patchPreferences } from "./preferences";
 export type { PreferencesResponse, PreferencesUpdate } from "./preferences";
 export {
+  acceptBuddyInvite,
+  blockBuddy,
+  cancelBuddyInvite,
+  cheerBuddyActivity,
+  createBuddyInvite,
+  declineBuddyInvite,
+  getBuddy,
+  getBuddyActivity,
+  getBuddyHome,
+  nudgeBuddy,
   registerBuddyPushToken,
+  removeBuddy,
   reportBuddyEodNudge,
+  searchBuddies,
+  setBuddyPresence,
+  toggleBuddyRecordReaction,
   unregisterBuddyPushToken,
 } from "./buddy";
+export type { BuddyInviteTarget } from "./buddy";

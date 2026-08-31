@@ -3,7 +3,12 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { ColorScheme, fonts, radius } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import type { BuddyPerson, BuddyStatus } from "../../types/buddy";
-import { buddyCardCopy } from "../../utils/buddy";
+import {
+  buddyCardCopy,
+  buddyExperienceLabel,
+  buddyFrequencyLabel,
+  buddyPrimaryGoalLabel,
+} from "../../utils/buddy";
 import { profileDisplayHandle } from "../../utils/username";
 import AuthPrimaryButton from "../auth/AuthPrimaryButton";
 import ProfileAvatar from "../ProfileAvatar";
@@ -33,9 +38,9 @@ export default function BuddyRequestCard({
   const handle = profileDisplayHandle(person);
   const { waiting, headline } = buddyCardCopy(status, person);
   const stats = [
-    { label: "Primary goal", value: person.primaryGoal },
-    { label: "Experience", value: person.experience },
-    { label: "Frequency", value: person.frequency },
+    { label: "Primary goal", value: buddyPrimaryGoalLabel(person) },
+    { label: "Experience", value: buddyExperienceLabel(person) },
+    { label: "Frequency", value: buddyFrequencyLabel(person) },
   ];
 
   return (

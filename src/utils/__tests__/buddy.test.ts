@@ -1,7 +1,10 @@
 import { describe, expect, it } from "@jest/globals";
 import {
   buddyCardCopy,
+  buddyExperienceLabel,
   buddyFirstName,
+  buddyFrequencyLabel,
+  buddyPrimaryGoalLabel,
   buddyStatusLabel,
   canStartBuddyInvite,
   findDirectoryUserByEmail,
@@ -92,6 +95,14 @@ describe("buddy helpers", () => {
     const now = new Date("2026-08-31T12:00:00.000Z");
     expect(formatTimeAgo("2026-08-31T11:15:00.000Z", now)).toBe("45 min ago");
     expect(formatTimeAgo("2026-08-24T12:00:00.000Z", now)).toBe("1 week ago");
+  });
+
+  it("labels public-card profile ids", () => {
+    const dave = personFromEmail("dave@example.com");
+    expect(buddyPrimaryGoalLabel(dave)).toBe("Build Muscle");
+    expect(buddyExperienceLabel(dave)).toBe("Intermediate");
+    expect(buddyFrequencyLabel(dave)).toBe("5-6 days / week");
+    expect(buddyPrimaryGoalLabel({ goals: [] })).toBe("—");
   });
 
   it("detects the current user by email or username", () => {
