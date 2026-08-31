@@ -1,9 +1,18 @@
 import { create } from "zustand";
+import {
+  acceptBuddyInvite,
+  cancelBuddyInvite,
+  createBuddyInvite,
+  declineBuddyInvite,
+  getBuddy,
+  type BuddyInviteTarget,
+} from "../api/buddy";
 import { DAILY_NUDGE_LIMIT } from "../data/buddySnapshots";
 import type {
   BuddyActivityItem,
   BuddyPerson,
   BuddyReaction,
+  BuddyState,
   BuddyStatus,
 } from "../types/buddy";
 import { buddyFirstName, canStartBuddyInvite, nudgesLeft } from "../utils/buddy";
@@ -18,7 +27,10 @@ function todayKey(now = new Date()): string {
 export type BuddyStoreState = {
   status: BuddyStatus;
   person: BuddyPerson | null;
+  inviteId: string | null;
   declinedNotice: boolean;
+  loaded: boolean;
+  busy: boolean;
   nudgesUsed: number;
   nudgeDayKey: string | null;
   lastNudgeAt: string | null;
@@ -28,12 +40,11 @@ export type BuddyStoreState = {
 };
 
 type BuddyStore = BuddyStoreState & {
-  sendInvite: (person: BuddyPerson) => boolean;
-  receiveInvite: (person: BuddyPerson) => boolean;
-  cancelInvite: () => void;
-  acceptInvite: () => void;
-  declineInvite: () => void;
-  markDeclined: () => void;
+  refresh: () => Promise<void>;
+  invite: (target: BuddyInviteTarget) => Promise<boolean>;
+  cancelInvite: () => Promise<void>;
+  acceptInvite: () => Promise<void>;
+  declineInvite: () => Promise<void>;
   dismissDeclinedNotice: () => void;
   removeBuddy: () => void;
   blockBuddy: () => void;
@@ -46,7 +57,10 @@ type BuddyStore = BuddyStoreState & {
 export const INITIAL_BUDDY_STATE: BuddyStoreState = {
   status: "none",
   person: null,
+  inviteId: null,
   declinedNotice: false,
+  loaded: false,
+  busy: false,
   nudgesUsed: 0,
   nudgeDayKey: null,
   lastNudgeAt: null,
@@ -65,39 +79,87 @@ function resetNudgeIfNewDay(state: BuddyStoreState): BuddyStoreState {
   };
 }
 
+function fromServer(state: BuddyState): Partial<BuddyStoreState> {
+  const next: Partial<BuddyStoreState> = {
+    status: state.status,
+    person: state.person,
+    inviteId: state.inviteId,
+    declinedNotice: state.declinedNotice,
+    loaded: true,
+    busy: false,
+  };
+  if (state.status !== "active") {
+    next.nudgesUsed = 0;
+    next.lastNudgeAt = null;
+    next.localActivity = [];
+    next.reactionsByRecordId = {};
+    next.cheeredActivityIds = [];
+  }
+  return next;
+}
+
 export const useBuddyStore = create<BuddyStore>((set, get) => ({
   ...INITIAL_BUDDY_STATE,
 
-  sendInvite: (person) => {
+  refresh: async () => {
+    try {
+      const state = await getBuddy();
+      set(fromServer(state));
+    } catch {
+      set({ loaded: true, busy: false });
+    }
+  },
+
+  invite: async (target) => {
     if (!canStartBuddyInvite(get().status)) return false;
-    set({ status: "outgoing", person, declinedNotice: false });
-    return true;
+    set({ busy: true });
+    try {
+      const state = await createBuddyInvite(target);
+      set(fromServer(state));
+      return true;
+    } catch (error) {
+      set({ busy: false });
+      throw error;
+    }
   },
 
-  receiveInvite: (person) => {
-    if (!canStartBuddyInvite(get().status)) return false;
-    set({ status: "incoming", person, declinedNotice: false });
-    return true;
+  cancelInvite: async () => {
+    const inviteId = get().inviteId;
+    if (get().status !== "outgoing" || !inviteId) return;
+    set({ busy: true });
+    try {
+      const state = await cancelBuddyInvite(inviteId);
+      set(fromServer(state));
+    } catch (error) {
+      set({ busy: false });
+      throw error;
+    }
   },
 
-  cancelInvite: () => {
-    if (get().status !== "outgoing") return;
-    set({ ...INITIAL_BUDDY_STATE });
+  acceptInvite: async () => {
+    const inviteId = get().inviteId;
+    if (get().status !== "incoming" || !inviteId) return;
+    set({ busy: true });
+    try {
+      const state = await acceptBuddyInvite(inviteId);
+      set(fromServer(state));
+    } catch (error) {
+      set({ busy: false });
+      throw error;
+    }
   },
 
-  acceptInvite: () => {
-    if (get().status !== "incoming" || !get().person) return;
-    set({ status: "active", declinedNotice: false });
-  },
-
-  declineInvite: () => {
-    if (get().status !== "incoming") return;
-    set({ ...INITIAL_BUDDY_STATE });
-  },
-
-  markDeclined: () => {
-    if (get().status !== "outgoing") return;
-    set({ status: "none", person: null, declinedNotice: true });
+  declineInvite: async () => {
+    const inviteId = get().inviteId;
+    if (get().status !== "incoming" || !inviteId) return;
+    set({ busy: true });
+    try {
+      const state = await declineBuddyInvite(inviteId);
+      set(fromServer(state));
+    } catch (error) {
+      set({ busy: false });
+      throw error;
+    }
   },
 
   dismissDeclinedNotice: () => {
@@ -106,12 +168,12 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
 
   removeBuddy: () => {
     if (get().status !== "active") return;
-    set({ ...INITIAL_BUDDY_STATE });
+    set({ ...INITIAL_BUDDY_STATE, loaded: true });
   },
 
   blockBuddy: () => {
     if (get().status !== "active") return;
-    set({ ...INITIAL_BUDDY_STATE });
+    set({ ...INITIAL_BUDDY_STATE, loaded: true });
   },
 
   sendNudge: () => {

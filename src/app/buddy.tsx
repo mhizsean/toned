@@ -1,6 +1,9 @@
-import { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useMemo, useState } from "react";
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+import type { BuddyInviteTarget } from "../api/buddy";
+import { getErrorMessage } from "../api/errors";
 import BuddyActiveView from "../components/buddy/BuddyActiveView";
 import BuddyDeclinedToast from "../components/buddy/BuddyDeclinedToast";
 import BuddyEmptyState from "../components/buddy/BuddyEmptyState";
@@ -13,7 +16,6 @@ import { useTheme } from "../context/ThemeContext";
 import { useTabBarInset } from "../hooks/useTabBarInset";
 import { useBuddyStore } from "../store/buddyStore";
 import { useProfileStore } from "../store/profileStore";
-import type { BuddyPerson } from "../types/buddy";
 import { SIGN_IN_TO_INVITE_BUDDY, promptSignIn } from "../utils/alerts";
 
 const HEADERS: Record<string, string> = {
@@ -28,36 +30,61 @@ export default function BuddyScreen() {
   const s = useMemo(() => createStyles(colors), [colors]);
   const tabBarInset = useTabBarInset();
   const profile = useProfileStore((state) => state.profile);
+  const isSignedIn = useProfileStore((state) => state.isSignedIn);
   const status = useBuddyStore((state) => state.status);
   const person = useBuddyStore((state) => state.person);
   const declinedNotice = useBuddyStore((state) => state.declinedNotice);
-  const sendInvite = useBuddyStore((state) => state.sendInvite);
-  const receiveInvite = useBuddyStore((state) => state.receiveInvite);
+  const loaded = useBuddyStore((state) => state.loaded);
+  const refresh = useBuddyStore((state) => state.refresh);
+  const invite = useBuddyStore((state) => state.invite);
   const cancelInvite = useBuddyStore((state) => state.cancelInvite);
   const acceptInvite = useBuddyStore((state) => state.acceptInvite);
   const declineInvite = useBuddyStore((state) => state.declineInvite);
   const dismissDeclinedNotice = useBuddyStore(
     (state) => state.dismissDeclinedNotice,
   );
+  const reset = useBuddyStore((state) => state.reset);
   const [sheetMode, setSheetMode] = useState<BuddyInviteMode | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!isSignedIn) {
+        reset();
+        return;
+      }
+      void refresh();
+    }, [isSignedIn, refresh, reset]),
+  );
 
   const openSheet = (mode: BuddyInviteMode) => {
     if (!promptSignIn(SIGN_IN_TO_INVITE_BUDDY)) return;
     setSheetMode(mode);
   };
 
-  const handleSelectPerson = (selected: BuddyPerson) => {
-    const started = selected.invitedYou
-      ? receiveInvite(selected)
-      : sendInvite(selected);
+  const handleInvite = async (target: BuddyInviteTarget) => {
+    const started = await invite(target);
     if (started) setSheetMode(null);
   };
+
+  const runInviteAction = async (action: () => Promise<void>) => {
+    try {
+      await action();
+    } catch (error) {
+      Alert.alert("Couldn't update invite", getErrorMessage(error, "Please try again."));
+    }
+  };
+
+  const showLoading = isSignedIn && !loaded;
 
   return (
     <SafeAreaView style={s.safe} edges={["top"]} testID="buddy-screen">
       <Text style={s.header}>{HEADERS[status]}</Text>
 
-      {status === "none" ? (
+      {showLoading ? (
+        <View style={s.loading} testID="buddy-loading">
+          <ActivityIndicator color={colors.amber} />
+        </View>
+      ) : status === "none" ? (
         <View style={s.emptyWrap}>
           <BuddyEmptyState
             onInvite={() => openSheet("email")}
@@ -83,9 +110,9 @@ export default function BuddyScreen() {
           <BuddyRequestCard
             person={person}
             status={status}
-            onCancel={cancelInvite}
-            onAccept={acceptInvite}
-            onDecline={declineInvite}
+            onCancel={() => void runInviteAction(cancelInvite)}
+            onAccept={() => void runInviteAction(acceptInvite)}
+            onDecline={() => void runInviteAction(declineInvite)}
           />
         </ScrollView>
       ) : null}
@@ -95,7 +122,7 @@ export default function BuddyScreen() {
         mode={sheetMode ?? "email"}
         currentUser={profile}
         onClose={() => setSheetMode(null)}
-        onSelectPerson={handleSelectPerson}
+        onInvite={handleInvite}
       />
     </SafeAreaView>
   );
@@ -118,6 +145,11 @@ function createStyles(colors: ColorScheme) {
     },
     emptyWrap: {
       flex: 1,
+    },
+    loading: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
     },
     scroll: {
       paddingHorizontal: 20,

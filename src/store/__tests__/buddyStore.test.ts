@@ -1,57 +1,155 @@
-import { beforeEach, describe, expect, it } from "@jest/globals";
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import {
+  acceptBuddyInvite,
+  cancelBuddyInvite,
+  createBuddyInvite,
+  declineBuddyInvite,
+  getBuddy,
+} from "../../api/buddy";
+import { ApiError } from "../../api/errors";
 import { MOCK_BUDDY_USERS } from "../../data/buddyDirectory";
+import type { BuddyState } from "../../types/buddy";
 import { INITIAL_BUDDY_STATE, useBuddyStore } from "../buddyStore";
+
+jest.mock("../../api/buddy", () => ({
+  getBuddy: jest.fn(),
+  createBuddyInvite: jest.fn(),
+  cancelBuddyInvite: jest.fn(),
+  acceptBuddyInvite: jest.fn(),
+  declineBuddyInvite: jest.fn(),
+}));
 
 const dave = MOCK_BUDDY_USERS[0];
 const alex = MOCK_BUDDY_USERS[2];
 
+function noneState(overrides: Partial<BuddyState> = {}): BuddyState {
+  return {
+    status: "none",
+    person: null,
+    inviteId: null,
+    declinedNotice: false,
+    ...overrides,
+  };
+}
+
+function outgoingDave(): BuddyState {
+  return {
+    status: "outgoing",
+    person: dave,
+    inviteId: "inv-1",
+    declinedNotice: false,
+  };
+}
+
+function incomingAlex(): BuddyState {
+  return {
+    status: "incoming",
+    person: alex,
+    inviteId: "inv-2",
+    declinedNotice: false,
+  };
+}
+
+function activeAlex(): BuddyState {
+  return {
+    status: "active",
+    person: alex,
+    inviteId: null,
+    declinedNotice: false,
+  };
+}
+
 describe("buddyStore", () => {
   beforeEach(() => {
     useBuddyStore.getState().reset();
+    jest.mocked(getBuddy).mockReset();
+    jest.mocked(createBuddyInvite).mockReset();
+    jest.mocked(cancelBuddyInvite).mockReset();
+    jest.mocked(acceptBuddyInvite).mockReset();
+    jest.mocked(declineBuddyInvite).mockReset();
   });
 
-  it("sends one outgoing invite at a time", () => {
-    expect(useBuddyStore.getState().sendInvite(dave)).toBe(true);
+  it("hydrates from GET /buddy", async () => {
+    jest.mocked(getBuddy).mockResolvedValue(outgoingDave());
+    await useBuddyStore.getState().refresh();
     expect(useBuddyStore.getState()).toMatchObject({
       status: "outgoing",
       person: dave,
+      inviteId: "inv-1",
+      loaded: true,
     });
-    expect(useBuddyStore.getState().sendInvite(alex)).toBe(false);
-    expect(useBuddyStore.getState().person?.id).toBe("dave");
   });
 
-  it("receives an incoming invite only when free", () => {
-    expect(useBuddyStore.getState().receiveInvite(alex)).toBe(true);
-    expect(useBuddyStore.getState().status).toBe("incoming");
-    expect(useBuddyStore.getState().receiveInvite(dave)).toBe(false);
+  it("sends one outgoing invite at a time", async () => {
+    jest.mocked(createBuddyInvite).mockResolvedValue(outgoingDave());
+    expect(
+      await useBuddyStore.getState().invite({ username: "davefitness" }),
+    ).toBe(true);
+    expect(createBuddyInvite).toHaveBeenCalledWith({ username: "davefitness" });
+    expect(useBuddyStore.getState()).toMatchObject({
+      status: "outgoing",
+      person: dave,
+      inviteId: "inv-1",
+    });
+    expect(await useBuddyStore.getState().invite({ username: "alex" })).toBe(
+      false,
+    );
+    expect(createBuddyInvite).toHaveBeenCalledTimes(1);
   });
 
-  it("locks both people after accept", () => {
-    useBuddyStore.getState().receiveInvite(alex);
-    useBuddyStore.getState().acceptInvite();
+  it("surfaces invite API errors", async () => {
+    jest
+      .mocked(createBuddyInvite)
+      .mockRejectedValue(new ApiError(404, "No user found"));
+    await expect(
+      useBuddyStore.getState().invite({ email: "nobody@example.com" }),
+    ).rejects.toMatchObject({ status: 404, detail: "No user found" });
+    expect(useBuddyStore.getState().status).toBe("none");
+    expect(useBuddyStore.getState().busy).toBe(false);
+  });
+
+  it("cancels an outgoing invite", async () => {
+    useBuddyStore.setState({ ...outgoingDave(), loaded: true });
+    jest.mocked(cancelBuddyInvite).mockResolvedValue(noneState());
+    await useBuddyStore.getState().cancelInvite();
+    expect(cancelBuddyInvite).toHaveBeenCalledWith("inv-1");
+    expect(useBuddyStore.getState()).toMatchObject({
+      status: "none",
+      person: null,
+      inviteId: null,
+    });
+  });
+
+  it("accepts an incoming invite", async () => {
+    useBuddyStore.setState({ ...incomingAlex(), loaded: true });
+    jest.mocked(acceptBuddyInvite).mockResolvedValue(activeAlex());
+    await useBuddyStore.getState().acceptInvite();
+    expect(acceptBuddyInvite).toHaveBeenCalledWith("inv-2");
     expect(useBuddyStore.getState().status).toBe("active");
-    expect(useBuddyStore.getState().sendInvite(dave)).toBe(false);
-    expect(useBuddyStore.getState().receiveInvite(dave)).toBe(false);
+    expect(await useBuddyStore.getState().invite({ username: "davefitness" })).toBe(
+      false,
+    );
   });
 
-  it("returns to empty after cancel, decline, or remove", () => {
-    useBuddyStore.getState().sendInvite(dave);
-    useBuddyStore.getState().cancelInvite();
-    expect(useBuddyStore.getState()).toMatchObject(INITIAL_BUDDY_STATE);
+  it("declines an incoming invite", async () => {
+    useBuddyStore.setState({ ...incomingAlex(), loaded: true });
+    jest.mocked(declineBuddyInvite).mockResolvedValue(noneState());
+    await useBuddyStore.getState().declineInvite();
+    expect(declineBuddyInvite).toHaveBeenCalledWith("inv-2");
+    expect(useBuddyStore.getState().status).toBe("none");
+  });
 
-    useBuddyStore.getState().receiveInvite(alex);
-    useBuddyStore.getState().declineInvite();
-    expect(useBuddyStore.getState()).toMatchObject(INITIAL_BUDDY_STATE);
-
-    useBuddyStore.getState().receiveInvite(alex);
-    useBuddyStore.getState().acceptInvite();
+  it("returns to empty after remove", () => {
+    useBuddyStore.setState({ ...activeAlex(), loaded: true });
     useBuddyStore.getState().removeBuddy();
-    expect(useBuddyStore.getState()).toMatchObject(INITIAL_BUDDY_STATE);
+    expect(useBuddyStore.getState()).toMatchObject({
+      ...INITIAL_BUDDY_STATE,
+      loaded: true,
+    });
   });
 
   it("allows 3 nudges a day and no more", () => {
-    useBuddyStore.getState().receiveInvite(alex);
-    useBuddyStore.getState().acceptInvite();
+    useBuddyStore.setState({ ...activeAlex(), loaded: true });
     expect(useBuddyStore.getState().sendNudge()).toBe(true);
     expect(useBuddyStore.getState().sendNudge()).toBe(true);
     expect(useBuddyStore.getState().sendNudge()).toBe(true);
@@ -75,9 +173,9 @@ describe("buddyStore", () => {
     ]);
   });
 
-  it("shows a declined notice when the other person rejects", () => {
-    useBuddyStore.getState().sendInvite(dave);
-    useBuddyStore.getState().markDeclined();
+  it("shows a declined notice from GET /buddy", async () => {
+    jest.mocked(getBuddy).mockResolvedValue(noneState({ declinedNotice: true }));
+    await useBuddyStore.getState().refresh();
     expect(useBuddyStore.getState()).toMatchObject({
       status: "none",
       person: null,

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import type { BuddyInviteTarget } from "../../../api/buddy";
 import { searchBuddies } from "../../../api/buddy";
 import { ApiError } from "../../../api/errors";
 import { ThemeProvider } from "../../../context/ThemeContext";
@@ -44,10 +45,14 @@ function renderSheet(
   props: Partial<React.ComponentProps<typeof BuddyInviteSheet>> = {},
 ) {
   const onClose = props.onClose ?? jest.fn();
-  const onSelectPerson = props.onSelectPerson ?? jest.fn();
+  const onInvite =
+    props.onInvite ??
+    (jest.fn(async (_target: BuddyInviteTarget) => undefined) as (
+      target: BuddyInviteTarget,
+    ) => Promise<void>);
   return {
     onClose,
-    onSelectPerson,
+    onInvite,
     ...render(
       <SafeAreaProvider initialMetrics={TEST_SAFE_AREA}>
         <ThemeProvider>
@@ -56,7 +61,7 @@ function renderSheet(
             mode="search"
             currentUser={{ email: "sean@example.com", username: "seanseun" }}
             onClose={onClose}
-            onSelectPerson={onSelectPerson}
+            onInvite={onInvite}
             {...props}
           />
         </ThemeProvider>
@@ -81,7 +86,7 @@ describe("BuddyInviteSheet search", () => {
   it("searches by username and hides email", async () => {
     const dave = asSearchHit(MOCK_BUDDY_USERS[0]);
     jest.mocked(searchBuddies).mockResolvedValue({ users: [dave] });
-    const { onSelectPerson } = renderSheet();
+    const { onInvite } = renderSheet();
 
     fireEvent.changeText(screen.getByTestId("buddy-search-input-input"), "dave");
 
@@ -94,10 +99,9 @@ describe("BuddyInviteSheet search", () => {
     expect(screen.queryByText("dave@example.com")).toBeNull();
 
     fireEvent.press(screen.getByTestId("buddy-result-dave"));
-    expect(onSelectPerson).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "dave", username: "davefitness" }),
-    );
-    expect(onSelectPerson.mock.calls[0][0]).not.toHaveProperty("email");
+    await waitFor(() => {
+      expect(onInvite).toHaveBeenCalledWith({ username: "davefitness" });
+    });
   });
 
   it("looks up an exact email without showing it", async () => {

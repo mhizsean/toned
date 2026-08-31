@@ -7,13 +7,13 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { searchBuddies } from "../../api/buddy";
+import { searchBuddies, type BuddyInviteTarget } from "../../api/buddy";
 import { getErrorMessage } from "../../api/errors";
 import { ColorScheme, fonts, radius } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import type { BuddyPerson } from "../../types/buddy";
 import { isValidEmail } from "../../utils/authForm";
-import { isCurrentUserPerson, personFromEmail } from "../../utils/buddy";
+import { isCurrentUserPerson } from "../../utils/buddy";
 import AuthPrimaryButton from "../auth/AuthPrimaryButton";
 import AuthTextField from "../auth/AuthTextField";
 import BottomSheet from "../BottomSheet";
@@ -23,12 +23,12 @@ export type BuddyInviteMode = "email" | "search";
 
 export const BUDDY_SEARCH_DEBOUNCE_MS = 300;
 
-type Props = {
+export type BuddyInviteSheetProps = {
   visible: boolean;
   mode: BuddyInviteMode;
   currentUser?: { email?: string | null; username?: string | null } | null;
   onClose: () => void;
-  onSelectPerson: (person: BuddyPerson) => void;
+  onInvite: (target: BuddyInviteTarget) => Promise<void>;
 };
 
 export default function BuddyInviteSheet({
@@ -36,8 +36,8 @@ export default function BuddyInviteSheet({
   mode,
   currentUser,
   onClose,
-  onSelectPerson,
-}: Props) {
+  onInvite,
+}: BuddyInviteSheetProps) {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
   const [sheetMode, setSheetMode] = useState<BuddyInviteMode>(mode);
@@ -47,6 +47,7 @@ export default function BuddyInviteSheet({
   const [results, setResults] = useState<BuddyPerson[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | undefined>();
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     setSheetMode(mode);
@@ -56,6 +57,7 @@ export default function BuddyInviteSheet({
     setResults([]);
     setSearching(false);
     setSearchError(undefined);
+    setSubmitting(false);
   }, [visible, mode]);
 
   useEffect(() => {
@@ -100,18 +102,44 @@ export default function BuddyInviteSheet({
     };
   }, [query, visible, sheetMode, currentUser]);
 
-  const sendEmailInvite = () => {
+  const sendEmailInvite = async () => {
     const trimmed = email.trim();
     if (!isValidEmail(trimmed)) {
       setEmailError("Enter a valid email address");
       return;
     }
-    const person = personFromEmail(trimmed);
-    if (isCurrentUserPerson(person, currentUser)) {
+    if (
+      isCurrentUserPerson(
+        { email: trimmed, username: "" },
+        currentUser,
+      )
+    ) {
       setEmailError("That's your email");
       return;
     }
-    onSelectPerson(person);
+    try {
+      setSubmitting(true);
+      await onInvite({ email: trimmed });
+    } catch (error) {
+      setEmailError(getErrorMessage(error, "Couldn't send invite"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const inviteFromResult = async (person: BuddyPerson) => {
+    if (!person.username.trim()) {
+      setSearchError("Invite this person by email instead");
+      return;
+    }
+    try {
+      setSubmitting(true);
+      await onInvite({ username: person.username });
+    } catch (error) {
+      setSearchError(getErrorMessage(error, "Couldn't send invite"));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const trimmedQuery = query.trim();
@@ -176,7 +204,7 @@ export default function BuddyInviteSheet({
             <AuthPrimaryButton
               label="Send invite"
               onPress={sendEmailInvite}
-              disabled={!email.trim()}
+              disabled={!email.trim() || submitting}
               testID="buddy-send-email-invite"
             />
             <TouchableOpacity
@@ -225,7 +253,8 @@ export default function BuddyInviteSheet({
                   <TouchableOpacity
                     key={person.id}
                     style={s.result}
-                    onPress={() => onSelectPerson(person)}
+                    onPress={() => void inviteFromResult(person)}
+                    disabled={submitting}
                     activeOpacity={0.75}
                     testID={`buddy-result-${person.id}`}
                   >

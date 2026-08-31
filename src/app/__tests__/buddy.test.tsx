@@ -8,12 +8,19 @@ import {
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { searchBuddies } from "../../api/buddy";
+import {
+  acceptBuddyInvite,
+  cancelBuddyInvite,
+  createBuddyInvite,
+  declineBuddyInvite,
+  getBuddy,
+  searchBuddies,
+} from "../../api/buddy";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { MOCK_BUDDY_USERS } from "../../data/buddyDirectory";
 import { useBuddyStore } from "../../store/buddyStore";
 import { useProfileStore } from "../../store/profileStore";
-import type { BuddyPerson } from "../../types/buddy";
+import type { BuddyPerson, BuddyState } from "../../types/buddy";
 import { EMPTY_PROFILE } from "../../types/profile";
 import { promptSignIn } from "../../utils/alerts";
 import BuddyScreen from "../buddy";
@@ -27,8 +34,23 @@ jest.mock("@expo/vector-icons", () => {
   };
 });
 
+jest.mock("expo-router", () => {
+  const React = require("react");
+  return {
+    useFocusEffect: (callback: () => void) => {
+      React.useEffect(() => callback(), [callback]);
+    },
+    router: { push: jest.fn() },
+  };
+});
+
 jest.mock("../../api/buddy", () => ({
   searchBuddies: jest.fn(async () => ({ users: [] })),
+  getBuddy: jest.fn(),
+  createBuddyInvite: jest.fn(),
+  cancelBuddyInvite: jest.fn(),
+  acceptBuddyInvite: jest.fn(),
+  declineBuddyInvite: jest.fn(),
 }));
 
 jest.mock("../../utils/alerts", () => {
@@ -58,17 +80,26 @@ function renderBuddy() {
 }
 
 function asSearchHit(user: (typeof MOCK_BUDDY_USERS)[number]): BuddyPerson {
+  const { email: _email, ...rest } = user;
   return {
-    id: user.id,
-    name: user.name,
-    username: user.username,
+    ...rest,
     avatarId: user.avatarId ?? null,
-    goals: user.goals,
-    experience: user.experience,
-    frequency: user.frequency,
-    invitedYou: user.invitedYou,
   };
 }
+
+function noneState(overrides: Partial<BuddyState> = {}): BuddyState {
+  return {
+    status: "none",
+    person: null,
+    inviteId: null,
+    declinedNotice: false,
+    ...overrides,
+  };
+}
+
+const dave = asSearchHit(MOCK_BUDDY_USERS[0]);
+const rita = asSearchHit(MOCK_BUDDY_USERS[1]);
+const alex = asSearchHit(MOCK_BUDDY_USERS[2]);
 
 describe("BuddyScreen", () => {
   beforeEach(() => {
@@ -88,11 +119,15 @@ describe("BuddyScreen", () => {
       true,
     );
     jest.mocked(searchBuddies).mockResolvedValue({ users: [] });
+    jest.mocked(getBuddy).mockResolvedValue(noneState());
   });
 
-  it("shows the empty invite state", () => {
+  it("shows the empty invite state", async () => {
     renderBuddy();
 
+    await waitFor(() => {
+      expect(screen.getByTestId("buddy-empty")).toBeTruthy();
+    });
     expect(screen.getByTestId("buddy-screen")).toBeTruthy();
     expect(screen.getByText("FIND A WORKOUT BUDDY")).toBeTruthy();
     expect(screen.getByText("Invite a friend to be your buddy")).toBeTruthy();
@@ -113,8 +148,15 @@ describe("BuddyScreen", () => {
     expect(screen.queryByTestId("buddy-invite-sheet")).toBeNull();
   });
 
-  it("sends an email invite and shows the pending card", () => {
+  it("sends an email invite and shows the pending card", async () => {
+    jest.mocked(createBuddyInvite).mockResolvedValue({
+      status: "outgoing",
+      person: dave,
+      inviteId: "inv-1",
+      declinedNotice: false,
+    });
     renderBuddy();
+    await waitFor(() => screen.getByTestId("buddy-invite"));
 
     fireEvent.press(screen.getByTestId("buddy-invite"));
     fireEvent.changeText(
@@ -123,7 +165,12 @@ describe("BuddyScreen", () => {
     );
     fireEvent.press(screen.getByTestId("buddy-send-email-invite"));
 
-    expect(screen.getByText("BUDDY REQUEST PENDING")).toBeTruthy();
+    await waitFor(() => {
+      expect(createBuddyInvite).toHaveBeenCalledWith({
+        email: "dave@example.com",
+      });
+      expect(screen.getByText("BUDDY REQUEST PENDING")).toBeTruthy();
+    });
     expect(screen.getByText("Dave")).toBeTruthy();
     expect(screen.getByText("@davefitness")).toBeTruthy();
     expect(
@@ -137,10 +184,15 @@ describe("BuddyScreen", () => {
   });
 
   it("searches users and sends an invite", async () => {
-    jest.mocked(searchBuddies).mockResolvedValue({
-      users: [asSearchHit(MOCK_BUDDY_USERS[1])],
+    jest.mocked(searchBuddies).mockResolvedValue({ users: [rita] });
+    jest.mocked(createBuddyInvite).mockResolvedValue({
+      status: "outgoing",
+      person: rita,
+      inviteId: "inv-rita",
+      declinedNotice: false,
     });
     renderBuddy();
+    await waitFor(() => screen.getByTestId("buddy-search-users"));
 
     fireEvent.press(screen.getByTestId("buddy-search-users"));
     fireEvent.changeText(screen.getByTestId("buddy-search-input-input"), "rita");
@@ -149,34 +201,45 @@ describe("BuddyScreen", () => {
     });
     fireEvent.press(screen.getByTestId("buddy-result-rita"));
 
-    expect(screen.getByText("Rita")).toBeTruthy();
+    await waitFor(() => {
+      expect(createBuddyInvite).toHaveBeenCalledWith({ username: "rita" });
+      expect(screen.getByText("Rita")).toBeTruthy();
+    });
     expect(screen.getByText("@rita")).toBeTruthy();
     expect(useBuddyStore.getState().status).toBe("outgoing");
   });
 
-  it("cancels an outgoing invite", () => {
-    useBuddyStore.getState().sendInvite(MOCK_BUDDY_USERS[0]);
+  it("cancels an outgoing invite", async () => {
+    jest.mocked(getBuddy).mockResolvedValue({
+      status: "outgoing",
+      person: dave,
+      inviteId: "inv-1",
+      declinedNotice: false,
+    });
+    jest.mocked(cancelBuddyInvite).mockResolvedValue(noneState());
     renderBuddy();
 
+    await waitFor(() => screen.getByTestId("buddy-cancel-invite"));
     fireEvent.press(screen.getByTestId("buddy-cancel-invite"));
-    expect(screen.getByTestId("buddy-empty")).toBeTruthy();
+    await waitFor(() => {
+      expect(cancelBuddyInvite).toHaveBeenCalledWith("inv-1");
+      expect(screen.getByTestId("buddy-empty")).toBeTruthy();
+    });
     expect(useBuddyStore.getState().status).toBe("none");
   });
 
-  it("shows the incoming accept screen from Alex", async () => {
-    jest.mocked(searchBuddies).mockResolvedValue({
-      users: [asSearchHit(MOCK_BUDDY_USERS[2])],
+  it("shows an incoming invite from GET /buddy", async () => {
+    jest.mocked(getBuddy).mockResolvedValue({
+      status: "incoming",
+      person: { ...alex, invitedYou: true },
+      inviteId: "inv-alex",
+      declinedNotice: false,
     });
     renderBuddy();
 
-    fireEvent.press(screen.getByTestId("buddy-search-users"));
-    fireEvent.changeText(screen.getByTestId("buddy-search-input-input"), "alex");
     await waitFor(() => {
-      expect(screen.getByTestId("buddy-result-alex")).toBeTruthy();
+      expect(screen.getByText("BUDDY INVITE")).toBeTruthy();
     });
-    fireEvent.press(screen.getByTestId("buddy-result-alex"));
-
-    expect(screen.getByText("BUDDY INVITE")).toBeTruthy();
     expect(screen.getByText("Alex")).toBeTruthy();
     expect(screen.getByText("Alex wants to be your workout buddy")).toBeTruthy();
     expect(screen.getByText("Join Alex in working out")).toBeTruthy();
@@ -185,12 +248,28 @@ describe("BuddyScreen", () => {
     expect(useBuddyStore.getState().status).toBe("incoming");
   });
 
-  it("accepts an incoming invite and shows the active buddy home", () => {
-    useBuddyStore.getState().receiveInvite(MOCK_BUDDY_USERS[2]);
+  it("accepts an incoming invite and shows the active buddy home", async () => {
+    jest.mocked(getBuddy).mockResolvedValue({
+      status: "incoming",
+      person: { ...alex, invitedYou: true },
+      inviteId: "inv-alex",
+      declinedNotice: false,
+    });
+    jest.mocked(acceptBuddyInvite).mockResolvedValue({
+      status: "active",
+      person: alex,
+      inviteId: null,
+      declinedNotice: false,
+    });
     renderBuddy();
 
+    await waitFor(() => screen.getByTestId("buddy-accept-invite"));
     fireEvent.press(screen.getByTestId("buddy-accept-invite"));
-    expect(screen.getByText("YOUR BUDDY")).toBeTruthy();
+
+    await waitFor(() => {
+      expect(acceptBuddyInvite).toHaveBeenCalledWith("inv-alex");
+      expect(screen.getByText("YOUR BUDDY")).toBeTruthy();
+    });
     expect(screen.getByTestId("buddy-active")).toBeTruthy();
     expect(screen.getByTestId("buddy-status-card")).toBeTruthy();
     expect(screen.getByTestId("buddy-training-status")).toHaveTextContent(
@@ -199,18 +278,21 @@ describe("BuddyScreen", () => {
     expect(screen.getByText("This Week's Sessions")).toBeTruthy();
     expect(screen.getByText("Alex's Records")).toBeTruthy();
     expect(screen.queryByTestId("buddy-invite")).toBeNull();
-    expect(useBuddyStore.getState().sendInvite(MOCK_BUDDY_USERS[0])).toBe(
+    expect(await useBuddyStore.getState().invite({ username: "davefitness" })).toBe(
       false,
     );
   });
 
-  it("shows in-progress status, nudges, activity, and reactions for Dave", () => {
-    useBuddyStore.setState({
+  it("shows in-progress status, nudges, activity, and reactions for Dave", async () => {
+    jest.mocked(getBuddy).mockResolvedValue({
       status: "active",
-      person: MOCK_BUDDY_USERS[0],
+      person: dave,
+      inviteId: null,
+      declinedNotice: false,
     });
     renderBuddy();
 
+    await waitFor(() => screen.getByTestId("buddy-status-card"));
     expect(screen.getByTestId("buddy-training-status")).toHaveTextContent(
       "⌛ In progress",
     );
@@ -237,36 +319,47 @@ describe("BuddyScreen", () => {
     );
   });
 
-  it("removes a buddy from the overflow menu", () => {
-    useBuddyStore.setState({
+  it("removes a buddy from the overflow menu", async () => {
+    jest.mocked(getBuddy).mockResolvedValue({
       status: "active",
-      person: MOCK_BUDDY_USERS[0],
+      person: dave,
+      inviteId: null,
+      declinedNotice: false,
     });
     renderBuddy();
 
+    await waitFor(() => screen.getByTestId("buddy-more"));
     fireEvent.press(screen.getByTestId("buddy-more"));
     fireEvent.press(screen.getByTestId("buddy-remove"));
     expect(useBuddyStore.getState().status).toBe("none");
     expect(screen.getByTestId("buddy-empty")).toBeTruthy();
   });
 
-  it("declines an incoming invite", () => {
-    useBuddyStore.getState().receiveInvite(MOCK_BUDDY_USERS[2]);
+  it("declines an incoming invite", async () => {
+    jest.mocked(getBuddy).mockResolvedValue({
+      status: "incoming",
+      person: { ...alex, invitedYou: true },
+      inviteId: "inv-alex",
+      declinedNotice: false,
+    });
+    jest.mocked(declineBuddyInvite).mockResolvedValue(noneState());
     renderBuddy();
 
+    await waitFor(() => screen.getByTestId("buddy-decline-invite"));
     fireEvent.press(screen.getByTestId("buddy-decline-invite"));
-    expect(screen.getByTestId("buddy-empty")).toBeTruthy();
+    await waitFor(() => {
+      expect(declineBuddyInvite).toHaveBeenCalledWith("inv-alex");
+      expect(screen.getByTestId("buddy-empty")).toBeTruthy();
+    });
   });
 
-  it("shows the declined toast and can send another invite", () => {
-    useBuddyStore.setState({
-      status: "none",
-      person: null,
-      declinedNotice: true,
-    });
+  it("shows the declined toast and can send another invite", async () => {
+    jest.mocked(getBuddy).mockResolvedValue(noneState({ declinedNotice: true }));
     renderBuddy();
 
-    expect(screen.getByText("They declined your invite")).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByText("They declined your invite")).toBeTruthy();
+    });
     fireEvent.press(screen.getByTestId("buddy-send-another"));
     expect(screen.getByTestId("buddy-invite-sheet")).toBeTruthy();
     expect(useBuddyStore.getState().declinedNotice).toBe(false);
