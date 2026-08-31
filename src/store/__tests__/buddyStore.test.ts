@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import {
   acceptBuddyInvite,
+  blockBuddy,
   cancelBuddyInvite,
   createBuddyInvite,
   declineBuddyInvite,
   getBuddy,
+  removeBuddy,
 } from "../../api/buddy";
 import { ApiError } from "../../api/errors";
 import { MOCK_BUDDY_USERS } from "../../data/buddyDirectory";
@@ -17,6 +19,8 @@ jest.mock("../../api/buddy", () => ({
   cancelBuddyInvite: jest.fn(),
   acceptBuddyInvite: jest.fn(),
   declineBuddyInvite: jest.fn(),
+  removeBuddy: jest.fn(),
+  blockBuddy: jest.fn(),
 }));
 
 const dave = MOCK_BUDDY_USERS[0];
@@ -67,6 +71,8 @@ describe("buddyStore", () => {
     jest.mocked(cancelBuddyInvite).mockReset();
     jest.mocked(acceptBuddyInvite).mockReset();
     jest.mocked(declineBuddyInvite).mockReset();
+    jest.mocked(removeBuddy).mockReset();
+    jest.mocked(blockBuddy).mockReset();
   });
 
   it("hydrates from GET /buddy", async () => {
@@ -139,13 +145,24 @@ describe("buddyStore", () => {
     expect(useBuddyStore.getState().status).toBe("none");
   });
 
-  it("returns to empty after remove", () => {
+  it("returns to empty after remove", async () => {
     useBuddyStore.setState({ ...activeAlex(), loaded: true });
-    useBuddyStore.getState().removeBuddy();
+    jest.mocked(removeBuddy).mockResolvedValue(noneState());
+    await useBuddyStore.getState().removeBuddy();
+    expect(removeBuddy).toHaveBeenCalled();
     expect(useBuddyStore.getState()).toMatchObject({
       ...INITIAL_BUDDY_STATE,
       loaded: true,
     });
+  });
+
+  it("blocks the current buddy", async () => {
+    useBuddyStore.setState({ ...activeAlex(), loaded: true });
+    jest.mocked(blockBuddy).mockResolvedValue(noneState());
+    await useBuddyStore.getState().blockBuddy();
+    expect(blockBuddy).toHaveBeenCalledWith(alex.id);
+    expect(useBuddyStore.getState().status).toBe("none");
+    expect(useBuddyStore.getState().person).toBeNull();
   });
 
   it("allows 3 nudges a day and no more", () => {

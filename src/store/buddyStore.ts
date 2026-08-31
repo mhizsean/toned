@@ -1,10 +1,12 @@
 import { create } from "zustand";
 import {
   acceptBuddyInvite,
+  blockBuddy as apiBlockBuddy,
   cancelBuddyInvite,
   createBuddyInvite,
   declineBuddyInvite,
   getBuddy,
+  removeBuddy as apiRemoveBuddy,
   type BuddyInviteTarget,
 } from "../api/buddy";
 import { DAILY_NUDGE_LIMIT } from "../data/buddySnapshots";
@@ -46,8 +48,8 @@ type BuddyStore = BuddyStoreState & {
   acceptInvite: () => Promise<void>;
   declineInvite: () => Promise<void>;
   dismissDeclinedNotice: () => void;
-  removeBuddy: () => void;
-  blockBuddy: () => void;
+  removeBuddy: () => Promise<void>;
+  blockBuddy: () => Promise<void>;
   sendNudge: () => boolean;
   reactToRecord: (recordId: string, reaction: BuddyReaction) => void;
   cheerActivity: (activityId: string) => void;
@@ -166,14 +168,29 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
     set({ declinedNotice: false });
   },
 
-  removeBuddy: () => {
+  removeBuddy: async () => {
     if (get().status !== "active") return;
-    set({ ...INITIAL_BUDDY_STATE, loaded: true });
+    set({ busy: true });
+    try {
+      const state = await apiRemoveBuddy();
+      set(fromServer(state));
+    } catch (error) {
+      set({ busy: false });
+      throw error;
+    }
   },
 
-  blockBuddy: () => {
+  blockBuddy: async () => {
     if (get().status !== "active") return;
-    set({ ...INITIAL_BUDDY_STATE, loaded: true });
+    const userId = get().person?.id;
+    set({ busy: true });
+    try {
+      const state = await apiBlockBuddy(userId);
+      set(fromServer(state));
+    } catch (error) {
+      set({ busy: false });
+      throw error;
+    }
   },
 
   sendNudge: () => {

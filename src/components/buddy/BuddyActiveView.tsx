@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { getErrorMessage } from "../../api/errors";
 import { getBuddySnapshot } from "../../data/buddySnapshots";
 import { useBuddyStore } from "../../store/buddyStore";
 import { useWorkoutStore } from "../../store/workoutStore";
@@ -80,6 +81,15 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
     if (sendNudge()) setNudgeSent(true);
   };
 
+  const runPairingAction = (action: () => Promise<void>) => {
+    void action().catch((error: unknown) => {
+      Alert.alert(
+        "Couldn't update buddy",
+        getErrorMessage(error, "Please try again."),
+      );
+    });
+  };
+
   return (
     <>
       <ScrollView
@@ -142,7 +152,7 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
             title: "Remove buddy?",
             message: `You’ll no longer be buddies with ${person.name}.`,
             confirmLabel: "Remove",
-            onConfirm: removeBuddy,
+            onConfirm: () => runPairingAction(removeBuddy),
           });
         }}
         onBlock={() => {
@@ -151,7 +161,7 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
             title: "Block buddy?",
             message: `${person.name} won’t be able to invite you again.`,
             confirmLabel: "Block",
-            onConfirm: blockBuddy,
+            onConfirm: () => runPairingAction(blockBuddy),
           });
         }}
       />

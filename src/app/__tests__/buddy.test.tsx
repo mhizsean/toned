@@ -10,10 +10,12 @@ import React from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import {
   acceptBuddyInvite,
+  blockBuddy,
   cancelBuddyInvite,
   createBuddyInvite,
   declineBuddyInvite,
   getBuddy,
+  removeBuddy,
   searchBuddies,
 } from "../../api/buddy";
 import { ThemeProvider } from "../../context/ThemeContext";
@@ -51,6 +53,8 @@ jest.mock("../../api/buddy", () => ({
   cancelBuddyInvite: jest.fn(),
   acceptBuddyInvite: jest.fn(),
   declineBuddyInvite: jest.fn(),
+  removeBuddy: jest.fn(),
+  blockBuddy: jest.fn(),
 }));
 
 jest.mock("../../utils/alerts", () => {
@@ -326,13 +330,36 @@ describe("BuddyScreen", () => {
       inviteId: null,
       declinedNotice: false,
     });
+    jest.mocked(removeBuddy).mockResolvedValue(noneState());
     renderBuddy();
 
     await waitFor(() => screen.getByTestId("buddy-more"));
     fireEvent.press(screen.getByTestId("buddy-more"));
     fireEvent.press(screen.getByTestId("buddy-remove"));
+    await waitFor(() => {
+      expect(removeBuddy).toHaveBeenCalled();
+      expect(screen.getByTestId("buddy-empty")).toBeTruthy();
+    });
     expect(useBuddyStore.getState().status).toBe("none");
-    expect(screen.getByTestId("buddy-empty")).toBeTruthy();
+  });
+
+  it("blocks a buddy from the overflow menu", async () => {
+    jest.mocked(getBuddy).mockResolvedValue({
+      status: "active",
+      person: dave,
+      inviteId: null,
+      declinedNotice: false,
+    });
+    jest.mocked(blockBuddy).mockResolvedValue(noneState());
+    renderBuddy();
+
+    await waitFor(() => screen.getByTestId("buddy-more"));
+    fireEvent.press(screen.getByTestId("buddy-more"));
+    fireEvent.press(screen.getByTestId("buddy-block"));
+    await waitFor(() => {
+      expect(blockBuddy).toHaveBeenCalledWith(dave.id);
+      expect(screen.getByTestId("buddy-empty")).toBeTruthy();
+    });
   });
 
   it("declines an incoming invite", async () => {
