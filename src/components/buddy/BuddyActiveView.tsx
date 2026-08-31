@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from "react-na
 import { getErrorMessage } from "../../api/errors";
 import { DAILY_NUDGE_LIMIT } from "../../data/buddySnapshots";
 import { useBuddyStore } from "../../store/buddyStore";
-import type { BuddyPerson, BuddyReaction, BuddyRecord } from "../../types/buddy";
+import type { BuddyPerson, BuddyReaction } from "../../types/buddy";
 import { confirmDestructive } from "../../utils/alerts";
 import {
   buddyFirstName,
@@ -24,18 +24,6 @@ type Props = {
   tabBarInset: number;
 };
 
-function mergeReactions(
-  record: BuddyRecord,
-  extra: BuddyReaction[] | undefined,
-): BuddyRecord {
-  if (!extra?.length) return record;
-  const reactions = [...record.reactions];
-  extra.forEach((reaction) => {
-    if (!reactions.includes(reaction)) reactions.push(reaction);
-  });
-  return { ...record, reactions };
-}
-
 export default function BuddyActiveView({ person, tabBarInset }: Props) {
   const home = useBuddyStore((state) => state.home);
   const nudgesUsed = useBuddyStore((state) => state.nudgesUsed);
@@ -43,9 +31,6 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
   const nudgeDayKey = useBuddyStore((state) => state.nudgeDayKey);
   const nudgeBusy = useBuddyStore((state) => state.nudgeBusy);
   const activity = useBuddyStore((state) => state.activity);
-  const reactionsByRecordId = useBuddyStore(
-    (state) => state.reactionsByRecordId,
-  );
   const sendNudge = useBuddyStore((state) => state.sendNudge);
   const reactToRecord = useBuddyStore((state) => state.reactToRecord);
   const cheerActivity = useBuddyStore((state) => state.cheerActivity);
@@ -64,12 +49,8 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
     home?.buddyWeekSessions ?? 0,
     buddyFirstName(person.name),
   );
-  const yourRecords = (home?.yourRecords ?? []).map((record) =>
-    mergeReactions(record, reactionsByRecordId[record.id]),
-  );
-  const buddyRecords = (home?.buddyRecords ?? []).map((record) =>
-    mergeReactions(record, reactionsByRecordId[record.id]),
-  );
+  const yourRecords = home?.yourRecords ?? [];
+  const buddyRecords = home?.buddyRecords ?? [];
   const updatedAgo = home?.updatedAt ? formatTimeAgo(home.updatedAt) : "";
   const updatedLabel = lastNudgeAt
     ? `Last updated ${formatTimeAgo(lastNudgeAt)}`
@@ -91,6 +72,15 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
           getErrorMessage(error, "Please try again."),
         );
       });
+  };
+
+  const handleReact = (recordId: string, reaction: BuddyReaction) => {
+    void reactToRecord(recordId, reaction).catch((error: unknown) => {
+      Alert.alert(
+        "Couldn't update reaction",
+        getErrorMessage(error, "Please try again."),
+      );
+    });
   };
 
   const handleCheer = (activityId: string) => {
@@ -164,12 +154,12 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
         <BuddyRecordsList
           title="Your Records"
           records={yourRecords}
-          onReact={reactToRecord}
+          onReact={handleReact}
         />
         <BuddyRecordsList
           title={`${buddyFirstName(person.name)}'s Records`}
           records={buddyRecords}
-          onReact={reactToRecord}
+          onReact={handleReact}
         />
       </ScrollView>
 

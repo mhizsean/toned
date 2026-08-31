@@ -12,6 +12,7 @@ import {
   nudgeBuddy,
   removeBuddy as apiRemoveBuddy,
   setBuddyPresence,
+  toggleBuddyRecordReaction,
   type BuddyInviteTarget,
 } from "../api/buddy";
 import { ApiError } from "../api/errors";
@@ -22,6 +23,7 @@ import type {
   BuddyHome,
   BuddyPerson,
   BuddyReaction,
+  BuddyRecord,
   BuddyState,
   BuddyStatus,
 } from "../types/buddy";
@@ -47,7 +49,6 @@ function fromServer(state: BuddyState): Partial<BuddyStoreState> {
     next.nudgeBusy = false;
     next.lastNudgeAt = null;
     next.activity = [];
-    next.reactionsByRecordId = {};
   }
   return next;
 }
@@ -58,6 +59,30 @@ function applyHome(home: BuddyHome): Partial<BuddyStoreState> {
     person: home.person,
     nudgesUsed: home.nudgesUsed,
     nudgeDayKey: buddyUtcDayKey(),
+  };
+}
+
+function allRecords(home: BuddyHome | null): BuddyRecord[] {
+  if (!home) return [];
+  return [...home.yourRecords, ...home.buddyRecords];
+}
+
+function patchRecordReactions(
+  home: BuddyHome | null,
+  recordId: string,
+  reactions: BuddyReaction[],
+  aliasId?: string,
+): BuddyHome | null {
+  if (!home) return home;
+  const ids = new Set([recordId, aliasId].filter(Boolean) as string[]);
+  const patch = (records: BuddyRecord[]) =>
+    records.map((record) =>
+      ids.has(record.id) ? { ...record, reactions } : record,
+    );
+  return {
+    ...home,
+    yourRecords: patch(home.yourRecords),
+    buddyRecords: patch(home.buddyRecords),
   };
 }
 
@@ -74,7 +99,6 @@ export type BuddyStoreState = {
   nudgeBusy: boolean;
   lastNudgeAt: string | null;
   activity: BuddyActivityItem[];
-  reactionsByRecordId: Record<string, BuddyReaction[]>;
 };
 
 type BuddyStore = BuddyStoreState & {
@@ -93,7 +117,7 @@ type BuddyStore = BuddyStoreState & {
     sessionLabel?: string,
   ) => Promise<void>;
   sendNudge: () => Promise<boolean>;
-  reactToRecord: (recordId: string, reaction: BuddyReaction) => void;
+  reactToRecord: (recordId: string, reaction: BuddyReaction) => Promise<void>;
   cheerActivity: (activityId: string) => Promise<void>;
   reset: () => void;
 };
@@ -111,7 +135,6 @@ export const INITIAL_BUDDY_STATE: BuddyStoreState = {
   nudgeBusy: false,
   lastNudgeAt: null,
   activity: [],
-  reactionsByRecordId: {},
 };
 
 export const useBuddyStore = create<BuddyStore>((set, get) => ({
@@ -299,17 +322,30 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
     }
   },
 
-  reactToRecord: (recordId, reaction) => {
-    const current = get().reactionsByRecordId[recordId] ?? [];
+  reactToRecord: async (recordId, reaction) => {
+    if (get().status !== "active") return;
+    const home = get().home;
+    const current =
+      allRecords(home).find((record) => record.id === recordId)?.reactions ?? [];
     const next = current.includes(reaction)
       ? current.filter((item) => item !== reaction)
       : [...current, reaction];
-    set({
-      reactionsByRecordId: {
-        ...get().reactionsByRecordId,
-        [recordId]: next,
-      },
-    });
+    set({ home: patchRecordReactions(home, recordId, next) });
+    try {
+      const result = await toggleBuddyRecordReaction(recordId, reaction);
+      set({
+        home: patchRecordReactions(
+          get().home,
+          recordId,
+          result.reactions,
+          result.id,
+        ),
+      });
+      await get().refreshActivity();
+    } catch (error) {
+      set({ home: patchRecordReactions(get().home, recordId, current) });
+      throw error;
+    }
   },
 
   cheerActivity: async (activityId) => {

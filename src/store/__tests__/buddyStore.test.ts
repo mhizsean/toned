@@ -12,10 +12,11 @@ import {
   nudgeBuddy,
   removeBuddy,
   setBuddyPresence,
+  toggleBuddyRecordReaction,
 } from "../../api/buddy";
 import { ApiError } from "../../api/errors";
 import { MOCK_BUDDY_USERS } from "../../data/buddyDirectory";
-import type { BuddyActivityItem, BuddyHome, BuddyState } from "../../types/buddy";
+import type { BuddyActivityItem, BuddyHome, BuddyRecord, BuddyState } from "../../types/buddy";
 import { INITIAL_BUDDY_STATE, useBuddyStore } from "../buddyStore";
 
 jest.mock("../../api/buddy", () => ({
@@ -25,6 +26,7 @@ jest.mock("../../api/buddy", () => ({
   setBuddyPresence: jest.fn(),
   nudgeBuddy: jest.fn(),
   cheerBuddyActivity: jest.fn(),
+  toggleBuddyRecordReaction: jest.fn(),
   createBuddyInvite: jest.fn(),
   cancelBuddyInvite: jest.fn(),
   acceptBuddyInvite: jest.fn(),
@@ -109,6 +111,15 @@ const ALEX_COMPLETED: BuddyActivityItem = {
   cheered: false,
 };
 
+const ALEX_SQUAT: BuddyRecord = {
+  id: "alex:Back Squat",
+  owner: "buddy",
+  exercise: "Back Squat",
+  primary: "125kg",
+  ago: "1 day ago",
+  reactions: ["fire"],
+};
+
 describe("buddyStore", () => {
   beforeEach(() => {
     useBuddyStore.getState().reset();
@@ -124,6 +135,7 @@ describe("buddyStore", () => {
     jest.mocked(nudgeBuddy).mockReset();
     jest.mocked(getBuddyActivity).mockReset();
     jest.mocked(cheerBuddyActivity).mockReset();
+    jest.mocked(toggleBuddyRecordReaction).mockReset();
     jest.mocked(getBuddyHome).mockResolvedValue(alexHome());
     jest.mocked(getBuddyActivity).mockResolvedValue({ items: [] });
     jest.mocked(setBuddyPresence).mockResolvedValue(alexHome());
@@ -346,17 +358,58 @@ describe("buddyStore", () => {
     expect(useBuddyStore.getState().activity[0]?.cheered).toBe(false);
   });
 
-  it("toggles a record reaction", () => {
-    useBuddyStore.getState().reactToRecord("rec-1", "clap");
-    useBuddyStore.getState().reactToRecord("rec-1", "fire");
-    expect(useBuddyStore.getState().reactionsByRecordId["rec-1"]).toEqual([
+  it("toggles a record reaction on the home payload", async () => {
+    useBuddyStore.setState({
+      ...activeAlex(),
+      loaded: true,
+      home: alexHome({ buddyRecords: [ALEX_SQUAT] }),
+    });
+    jest
+      .mocked(toggleBuddyRecordReaction)
+      .mockResolvedValueOnce({
+        id: ALEX_SQUAT.id,
+        reactions: ["fire", "clap"],
+      })
+      .mockResolvedValueOnce({
+        id: ALEX_SQUAT.id,
+        reactions: ["fire"],
+      });
+
+    await useBuddyStore.getState().reactToRecord(ALEX_SQUAT.id, "clap");
+    expect(toggleBuddyRecordReaction).toHaveBeenCalledWith(ALEX_SQUAT.id, "clap");
+    expect(useBuddyStore.getState().home?.buddyRecords[0]?.reactions).toEqual([
+      "fire",
       "clap",
+    ]);
+    expect(getBuddyActivity).toHaveBeenCalled();
+
+    await useBuddyStore.getState().reactToRecord(ALEX_SQUAT.id, "clap");
+    expect(useBuddyStore.getState().home?.buddyRecords[0]?.reactions).toEqual([
       "fire",
     ]);
-    useBuddyStore.getState().reactToRecord("rec-1", "clap");
-    expect(useBuddyStore.getState().reactionsByRecordId["rec-1"]).toEqual([
+  });
+
+  it("reverts a record reaction if the request fails", async () => {
+    useBuddyStore.setState({
+      ...activeAlex(),
+      loaded: true,
+      home: alexHome({ buddyRecords: [ALEX_SQUAT] }),
+    });
+    jest
+      .mocked(toggleBuddyRecordReaction)
+      .mockRejectedValue(new ApiError(404, "Record not found"));
+
+    await expect(
+      useBuddyStore.getState().reactToRecord(ALEX_SQUAT.id, "clap"),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(useBuddyStore.getState().home?.buddyRecords[0]?.reactions).toEqual([
       "fire",
     ]);
+  });
+
+  it("skips record reactions when unpaired", async () => {
+    await useBuddyStore.getState().reactToRecord("alex:Back Squat", "clap");
+    expect(toggleBuddyRecordReaction).not.toHaveBeenCalled();
   });
 
   it("shows a declined notice from GET /buddy", async () => {

@@ -297,11 +297,16 @@ describe("buddy api", () => {
       jsonResponse({ id: "u1:Bench Press", reactions: ["fire"] }),
     );
 
-    await toggleBuddyRecordReaction("u1:Bench Press", "fire");
+    const result = await toggleBuddyRecordReaction("u1:Bench Press", "fire");
 
+    expect(result).toEqual({
+      id: "u1:Bench Press",
+      reactions: ["fire"],
+    });
     expect(String(fetchMock.mock.calls[0][0])).toContain(
       `/buddy/records/${encodeURIComponent("u1:Bench Press")}/reactions`,
     );
+    expect(fetchMock.mock.calls[0][1]?.method).toBe("PUT");
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
       reaction: "fire",
     });

@@ -21,6 +21,7 @@ import {
   nudgeBuddy,
   removeBuddy,
   searchBuddies,
+  toggleBuddyRecordReaction,
 } from "../../api/buddy";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { MOCK_BUDDY_USERS } from "../../data/buddyDirectory";
@@ -57,6 +58,7 @@ jest.mock("../../api/buddy", () => ({
   getBuddyActivity: jest.fn(),
   nudgeBuddy: jest.fn(),
   cheerBuddyActivity: jest.fn(),
+  toggleBuddyRecordReaction: jest.fn(),
   createBuddyInvite: jest.fn(),
   cancelBuddyInvite: jest.fn(),
   acceptBuddyInvite: jest.fn(),
@@ -196,6 +198,10 @@ describe("BuddyScreen", () => {
       cheered: true,
     });
     jest.mocked(getBuddyActivity).mockResolvedValue({ items: [] });
+    jest.mocked(toggleBuddyRecordReaction).mockResolvedValue({
+      id: DAVE_SQUAT.id,
+      reactions: ["fire", "clap"],
+    });
     jest.mocked(getBuddyHome).mockImplementation(async () => {
       const person = useBuddyStore.getState().person ?? dave;
       return homeFor(
@@ -427,9 +433,17 @@ describe("BuddyScreen", () => {
     fireEvent.press(screen.getByTestId("buddy-activity-close"));
     fireEvent.press(screen.getByTestId("buddy-record-add-buddy:dave:squat"));
     fireEvent.press(screen.getByTestId("buddy-react-buddy:dave:squat-clap"));
-    expect(useBuddyStore.getState().reactionsByRecordId["buddy:dave:squat"]).toEqual(
-      ["clap"],
-    );
+    await waitFor(() => {
+      expect(toggleBuddyRecordReaction).toHaveBeenCalledWith(
+        "buddy:dave:squat",
+        "clap",
+      );
+    });
+    expect(
+      useBuddyStore.getState().home?.buddyRecords.find(
+        (record) => record.id === "buddy:dave:squat",
+      )?.reactions,
+    ).toEqual(["fire", "clap"]);
   });
 
   it("removes a buddy from the overflow menu", async () => {

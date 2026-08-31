@@ -205,14 +205,22 @@ export function cheerBuddyActivity(activityId: string): Promise<BuddyCheerResult
   }));
 }
 
+export type BuddyRecordReactionsResult = {
+  id: string;
+  reactions: BuddyReaction[];
+};
+
 export function toggleBuddyRecordReaction(
   recordId: string,
   reaction: BuddyReaction,
-) {
+): Promise<BuddyRecordReactionsResult> {
   return apiRequest<BuddyRecordReactionsResponse>(
     `/buddy/records/${encodePath(recordId)}/reactions`,
     { method: "PUT", body: { reaction } },
-  );
+  ).then((res) => ({
+    id: res.id,
+    reactions: [...(res.reactions ?? [])],
+  }));
 }
 
 export function registerBuddyPushToken(token: string) {
