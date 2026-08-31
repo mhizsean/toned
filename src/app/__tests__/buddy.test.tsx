@@ -1,0 +1,240 @@
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from "@jest/globals";
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import React from "react";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { ThemeProvider } from "../../context/ThemeContext";
+import { MOCK_BUDDY_USERS } from "../../data/buddyDirectory";
+import { useBuddyStore } from "../../store/buddyStore";
+import { useProfileStore } from "../../store/profileStore";
+import { EMPTY_PROFILE } from "../../types/profile";
+import { promptSignIn } from "../../utils/alerts";
+import BuddyScreen from "../buddy";
+
+jest.mock("@expo/vector-icons", () => {
+  const React = require("react");
+  const { Text } = require("react-native");
+  return {
+    Ionicons: ({ name }: { name: string }) =>
+      React.createElement(Text, null, name),
+  };
+});
+
+jest.mock("../../utils/alerts", () => {
+  const actual = jest.requireActual("../../utils/alerts") as object;
+  return {
+    ...actual,
+    promptSignIn: jest.fn(() => true),
+    confirmDestructive: jest.fn(({ onConfirm }: { onConfirm: () => void }) =>
+      onConfirm(),
+    ),
+  };
+});
+
+const TEST_SAFE_AREA = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 47, left: 0, right: 0, bottom: 34 },
+};
+
+function renderBuddy() {
+  return render(
+    <SafeAreaProvider initialMetrics={TEST_SAFE_AREA}>
+      <ThemeProvider>
+        <BuddyScreen />
+      </ThemeProvider>
+    </SafeAreaProvider>,
+  );
+}
+
+describe("BuddyScreen", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    useBuddyStore.getState().reset();
+    useProfileStore.setState({
+      isSignedIn: true,
+      loaded: true,
+      profile: {
+        ...EMPTY_PROFILE,
+        name: "Sean",
+        username: "seanseun",
+        email: "sean@example.com",
+      },
+    });
+    (promptSignIn as jest.MockedFunction<typeof promptSignIn>).mockReturnValue(
+      true,
+    );
+  });
+
+  it("shows the empty invite state", () => {
+    renderBuddy();
+
+    expect(screen.getByTestId("buddy-screen")).toBeTruthy();
+    expect(screen.getByText("FIND A WORKOUT BUDDY")).toBeTruthy();
+    expect(screen.getByText("Invite a friend to be your buddy")).toBeTruthy();
+    expect(screen.getByText("You can only have 1 buddy at a time")).toBeTruthy();
+    expect(screen.getByTestId("buddy-invite")).toBeTruthy();
+    expect(screen.getByText("Search for users")).toBeTruthy();
+  });
+
+  it("asks guests to sign in before inviting", () => {
+    useProfileStore.setState({ isSignedIn: false, profile: null });
+    (promptSignIn as jest.MockedFunction<typeof promptSignIn>).mockReturnValue(
+      false,
+    );
+    renderBuddy();
+
+    fireEvent.press(screen.getByTestId("buddy-invite"));
+    expect(promptSignIn).toHaveBeenCalled();
+    expect(screen.queryByTestId("buddy-invite-sheet")).toBeNull();
+  });
+
+  it("sends an email invite and shows the pending card", () => {
+    renderBuddy();
+
+    fireEvent.press(screen.getByTestId("buddy-invite"));
+    fireEvent.changeText(
+      screen.getByTestId("buddy-invite-email-input"),
+      "dave@example.com",
+    );
+    fireEvent.press(screen.getByTestId("buddy-send-email-invite"));
+
+    expect(screen.getByText("BUDDY REQUEST PENDING")).toBeTruthy();
+    expect(screen.getByText("Dave")).toBeTruthy();
+    expect(screen.getByText("@davefitness")).toBeTruthy();
+    expect(
+      screen.getByText("Waiting for @davefitness to accept your invite"),
+    ).toBeTruthy();
+    expect(screen.getByText("You invited Dave to be your buddy")).toBeTruthy();
+    expect(screen.queryByText("Join Dave in working out")).toBeNull();
+    expect(screen.getByText("Build Muscle")).toBeTruthy();
+    expect(screen.getByText("Cancel invite")).toBeTruthy();
+    expect(useBuddyStore.getState().status).toBe("outgoing");
+  });
+
+  it("searches users and sends an invite", () => {
+    renderBuddy();
+
+    fireEvent.press(screen.getByTestId("buddy-search-users"));
+    fireEvent.press(screen.getByTestId("buddy-result-rita"));
+
+    expect(screen.getByText("Rita")).toBeTruthy();
+    expect(screen.getByText("@rita")).toBeTruthy();
+    expect(useBuddyStore.getState().status).toBe("outgoing");
+  });
+
+  it("cancels an outgoing invite", () => {
+    useBuddyStore.getState().sendInvite(MOCK_BUDDY_USERS[0]);
+    renderBuddy();
+
+    fireEvent.press(screen.getByTestId("buddy-cancel-invite"));
+    expect(screen.getByTestId("buddy-empty")).toBeTruthy();
+    expect(useBuddyStore.getState().status).toBe("none");
+  });
+
+  it("shows the incoming accept screen from Alex", () => {
+    renderBuddy();
+
+    fireEvent.press(screen.getByTestId("buddy-search-users"));
+    fireEvent.press(screen.getByTestId("buddy-result-alex"));
+
+    expect(screen.getByText("BUDDY INVITE")).toBeTruthy();
+    expect(screen.getByText("Alex")).toBeTruthy();
+    expect(screen.getByText("Alex wants to be your workout buddy")).toBeTruthy();
+    expect(screen.getByText("Join Alex in working out")).toBeTruthy();
+    expect(screen.getByTestId("buddy-accept-invite")).toBeTruthy();
+    expect(screen.getByTestId("buddy-decline-invite")).toBeTruthy();
+    expect(useBuddyStore.getState().status).toBe("incoming");
+  });
+
+  it("accepts an incoming invite and shows the active buddy home", () => {
+    useBuddyStore.getState().receiveInvite(MOCK_BUDDY_USERS[2]);
+    renderBuddy();
+
+    fireEvent.press(screen.getByTestId("buddy-accept-invite"));
+    expect(screen.getByText("YOUR BUDDY")).toBeTruthy();
+    expect(screen.getByTestId("buddy-active")).toBeTruthy();
+    expect(screen.getByTestId("buddy-status-card")).toBeTruthy();
+    expect(screen.getByTestId("buddy-training-status")).toHaveTextContent(
+      "○ Not started",
+    );
+    expect(screen.getByText("This Week's Sessions")).toBeTruthy();
+    expect(screen.getByText("Alex's Records")).toBeTruthy();
+    expect(screen.queryByTestId("buddy-invite")).toBeNull();
+    expect(useBuddyStore.getState().sendInvite(MOCK_BUDDY_USERS[0])).toBe(
+      false,
+    );
+  });
+
+  it("shows in-progress status, nudges, activity, and reactions for Dave", () => {
+    useBuddyStore.setState({
+      status: "active",
+      person: MOCK_BUDDY_USERS[0],
+    });
+    renderBuddy();
+
+    expect(screen.getByTestId("buddy-training-status")).toHaveTextContent(
+      "⌛ In progress",
+    );
+    expect(screen.getByText("Upper Body · 45 min ago")).toBeTruthy();
+    expect(screen.getByTestId("buddy-streak")).toHaveTextContent("🔥 7-day");
+    expect(screen.getByText("💪 Nudge 1/3")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("buddy-nudge"));
+    expect(screen.getByText("Nudge sent!")).toBeTruthy();
+    expect(screen.getByText("2/3 nudges left today")).toBeTruthy();
+    expect(useBuddyStore.getState().nudgesUsed).toBe(1);
+
+    fireEvent.press(screen.getByTestId("buddy-nudge-sent"));
+    fireEvent.press(screen.getByTestId("buddy-view-activity"));
+    expect(screen.getByText("Buddy Activity")).toBeTruthy();
+    expect(screen.getByText("You nudged Dave")).toBeTruthy();
+    expect(screen.getByText("Dave completed Upper Body")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("buddy-activity-close"));
+    fireEvent.press(screen.getByTestId("buddy-record-add-buddy:dave:squat"));
+    fireEvent.press(screen.getByTestId("buddy-react-buddy:dave:squat-clap"));
+    expect(useBuddyStore.getState().reactionsByRecordId["buddy:dave:squat"]).toEqual(
+      ["clap"],
+    );
+  });
+
+  it("removes a buddy from the overflow menu", () => {
+    useBuddyStore.setState({
+      status: "active",
+      person: MOCK_BUDDY_USERS[0],
+    });
+    renderBuddy();
+
+    fireEvent.press(screen.getByTestId("buddy-more"));
+    fireEvent.press(screen.getByTestId("buddy-remove"));
+    expect(useBuddyStore.getState().status).toBe("none");
+    expect(screen.getByTestId("buddy-empty")).toBeTruthy();
+  });
+
+  it("declines an incoming invite", () => {
+    useBuddyStore.getState().receiveInvite(MOCK_BUDDY_USERS[2]);
+    renderBuddy();
+
+    fireEvent.press(screen.getByTestId("buddy-decline-invite"));
+    expect(screen.getByTestId("buddy-empty")).toBeTruthy();
+  });
+
+  it("shows the declined toast and can send another invite", () => {
+    useBuddyStore.setState({
+      status: "none",
+      person: null,
+      declinedNotice: true,
+    });
+    renderBuddy();
+
+    expect(screen.getByText("They declined your invite")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("buddy-send-another"));
+    expect(screen.getByTestId("buddy-invite-sheet")).toBeTruthy();
+    expect(useBuddyStore.getState().declinedNotice).toBe(false);
+  });
+});

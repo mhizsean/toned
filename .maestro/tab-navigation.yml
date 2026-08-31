@@ -21,10 +21,10 @@ appId: com.mzsean.Toned
 - assertVisible: "SESSIONS"
 - assertVisible: "Full Body Activation"
 
-# PRs
+# Buddy
 - tapOn:
-    id: "tab-prs"
-- assertVisible: "NO PRs YET"
+    id: "tab-buddy"
+- assertVisible: "Invite a friend to be your buddy"
 
 # Settings → History
 - tapOn:

@@ -1,0 +1,109 @@
+import { describe, expect, it } from "@jest/globals";
+import {
+  buddyCardCopy,
+  buddyFirstName,
+  buddyStatusLabel,
+  canStartBuddyInvite,
+  findDirectoryUserByEmail,
+  formatTimeAgo,
+  isCurrentUserPerson,
+  nextNudgeLabel,
+  personFromEmail,
+  rankWeekSessions,
+  searchBuddyDirectory,
+} from "../buddy";
+
+describe("buddy helpers", () => {
+  it("only allows a new invite when the user has no buddy thread", () => {
+    expect(canStartBuddyInvite("none")).toBe(true);
+    expect(canStartBuddyInvite("outgoing")).toBe(false);
+    expect(canStartBuddyInvite("incoming")).toBe(false);
+    expect(canStartBuddyInvite("active")).toBe(false);
+  });
+
+  it("uses the first name for invite copy", () => {
+    expect(buddyFirstName("Dave")).toBe("Dave");
+    expect(buddyFirstName("Alex Rivera")).toBe("Alex");
+  });
+
+  it("keeps Join-in-working-out copy on the invitee card only", () => {
+    const dave = { name: "Dave", username: "davefitness" };
+    expect(buddyCardCopy("outgoing", dave)).toEqual({
+      waiting: "Waiting for @davefitness to accept your invite",
+      headline: "You invited Dave to be your buddy",
+    });
+    expect(buddyCardCopy("incoming", dave)).toEqual({
+      waiting: "Dave wants to be your workout buddy",
+      headline: "Join Dave in working out",
+    });
+    expect(buddyCardCopy("outgoing", { name: "Sam", username: "" })).toEqual({
+      waiting: "Waiting for Sam to accept your invite",
+      headline: "You invited Sam to be your buddy",
+    });
+  });
+
+  it("resolves known emails to directory users", () => {
+    expect(findDirectoryUserByEmail("dave@example.com")?.username).toBe(
+      "davefitness",
+    );
+    expect(personFromEmail("new.friend@email.com")).toEqual(
+      expect.objectContaining({
+        name: "New.friend",
+        email: "new.friend@email.com",
+        username: "",
+      }),
+    );
+  });
+
+  it("searches the local directory by name, username, or email", () => {
+    expect(searchBuddyDirectory("").map((user) => user.id)).toEqual([
+      "dave",
+      "rita",
+      "alex",
+    ]);
+    expect(searchBuddyDirectory("@dave").map((user) => user.id)).toEqual([
+      "dave",
+    ]);
+    expect(searchBuddyDirectory("rita@").map((user) => user.id)).toEqual([
+      "rita",
+    ]);
+    expect(searchBuddyDirectory("zzz")).toEqual([]);
+  });
+
+  it("labels training status and nudge counts", () => {
+    expect(buddyStatusLabel("in_progress")).toBe("In progress");
+    expect(buddyStatusLabel("completed")).toBe("Completed today");
+    expect(buddyStatusLabel("not_started")).toBe("Not started");
+    expect(nextNudgeLabel(0)).toBe("Nudge 1/3");
+    expect(nextNudgeLabel(2)).toBe("Nudge 3/3");
+    expect(nextNudgeLabel(3)).toBe("Nudge 3/3");
+  });
+
+  it("gives gold to the higher weekly session count", () => {
+    expect(rankWeekSessions(5, 3, "Dave")).toEqual([
+      { id: "you", label: "You", count: 5, place: 1, gold: true },
+      { id: "buddy", label: "Dave", count: 3, place: 2, gold: false },
+    ]);
+    expect(rankWeekSessions(1, 1, "Dave")[0]?.gold).toBe(true);
+    expect(rankWeekSessions(1, 1, "Dave")[1]?.gold).toBe(true);
+  });
+
+  it("formats relative timestamps", () => {
+    const now = new Date("2026-08-31T12:00:00.000Z");
+    expect(formatTimeAgo("2026-08-31T11:15:00.000Z", now)).toBe("45 min ago");
+    expect(formatTimeAgo("2026-08-24T12:00:00.000Z", now)).toBe("1 week ago");
+  });
+
+  it("detects the current user by email or username", () => {
+    const dave = personFromEmail("dave@example.com");
+    expect(
+      isCurrentUserPerson(dave, { email: "dave@example.com", username: "x" }),
+    ).toBe(true);
+    expect(
+      isCurrentUserPerson(dave, { email: "me@example.com", username: "davefitness" }),
+    ).toBe(true);
+    expect(
+      isCurrentUserPerson(dave, { email: "me@example.com", username: "rita" }),
+    ).toBe(false);
+  });
+});

@@ -456,6 +456,16 @@ export default function SettingsScreen() {
             s={s}
             showDivider
           />
+          <SettingsRow
+            icon="trophy-outline"
+            title="Records"
+            subtitle="Best sets per exercise"
+            onPress={() => router.push("/prs")}
+            testID="settings-records"
+            colors={colors}
+            s={s}
+            showDivider
+          />
         </View>
 
         {isSignedIn ? (

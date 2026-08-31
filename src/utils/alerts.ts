@@ -51,6 +51,11 @@ export const SIGN_IN_TO_EDIT_TEMPLATE = {
   message: "Sign in to edit and save this template.",
 };
 
+export const SIGN_IN_TO_INVITE_BUDDY = {
+  title: "Sign in to invite",
+  message: "Sign in to invite a workout buddy.",
+};
+
 type SignInPrompt = {
   title: string;
   message: string;

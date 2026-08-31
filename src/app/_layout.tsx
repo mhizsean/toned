@@ -269,10 +269,17 @@ function AppLayout() {
         <Tabs.Screen
           name="prs"
           options={{
-            title: "PRs",
-            tabBarButtonTestID: "tab-prs",
+            href: null,
+            title: "RECORDS",
+          }}
+        />
+        <Tabs.Screen
+          name="buddy"
+          options={{
+            title: "BUDDY",
+            tabBarButtonTestID: "tab-buddy",
             tabBarIcon: ({ color, size }) => (
-              <Ionicons name="trophy-outline" size={size} color={color} />
+              <Ionicons name="people-outline" size={size} color={color} />
             ),
           }}
         />

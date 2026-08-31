@@ -56,9 +56,10 @@ appId: com.mzsean.Toned
 - assertVisible: "1 DAY LOGGED"
 - assertVisible: "Hip Thrust (Barbell)"
 
-# Verify PR
+# Verify records (moved off the tab bar)
 - tapOn:
-    id: "tab-prs"
+    id: "tab-settings"
+- tapOn: "Records"
 - assertVisible: "RECORDS"
 - assertVisible: "1 LIFT TRACKED"
 - assertVisible: "Hip Thrust (Barbell)"

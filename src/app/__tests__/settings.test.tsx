@@ -201,6 +201,8 @@ describe("SettingsScreen account card", () => {
     expect(router.push).toHaveBeenCalledWith("/notification-settings");
     expect(screen.getByTestId("settings-sync-data")).toBeTruthy();
     expect(screen.getByText("Syncing to your account")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("settings-records"));
+    expect(router.push).toHaveBeenCalledWith("/prs");
     expect(screen.getByTestId("settings-reset-data")).toBeTruthy();
     expect(screen.getByTestId("settings-change-password")).toBeTruthy();
     expect(screen.getByTestId("settings-log-out")).toBeTruthy();
