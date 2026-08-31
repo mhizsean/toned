@@ -7,10 +7,12 @@ import {
   declineBuddyInvite,
   getBuddy,
   getBuddyHome,
+  nudgeBuddy,
   removeBuddy as apiRemoveBuddy,
   setBuddyPresence,
   type BuddyInviteTarget,
 } from "../api/buddy";
+import { ApiError } from "../api/errors";
 import type { BuddyPresenceStatus } from "../api/types/buddy";
 import { DAILY_NUDGE_LIMIT } from "../data/buddySnapshots";
 import type {
@@ -21,13 +23,42 @@ import type {
   BuddyState,
   BuddyStatus,
 } from "../types/buddy";
-import { buddyFirstName, canStartBuddyInvite, nudgesLeft } from "../utils/buddy";
+import {
+  buddyFirstName,
+  buddyUtcDayKey,
+  canStartBuddyInvite,
+  nudgesLeft,
+} from "../utils/buddy";
 
-function todayKey(now = new Date()): string {
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+function fromServer(state: BuddyState): Partial<BuddyStoreState> {
+  const next: Partial<BuddyStoreState> = {
+    status: state.status,
+    person: state.person,
+    inviteId: state.inviteId,
+    declinedNotice: state.declinedNotice,
+    loaded: true,
+    busy: false,
+  };
+  if (state.status !== "active") {
+    next.home = null;
+    next.nudgesUsed = 0;
+    next.nudgeDayKey = null;
+    next.nudgeBusy = false;
+    next.lastNudgeAt = null;
+    next.localActivity = [];
+    next.reactionsByRecordId = {};
+    next.cheeredActivityIds = [];
+  }
+  return next;
+}
+
+function applyHome(home: BuddyHome): Partial<BuddyStoreState> {
+  return {
+    home,
+    person: home.person,
+    nudgesUsed: home.nudgesUsed,
+    nudgeDayKey: buddyUtcDayKey(),
+  };
 }
 
 export type BuddyStoreState = {
@@ -40,6 +71,7 @@ export type BuddyStoreState = {
   home: BuddyHome | null;
   nudgesUsed: number;
   nudgeDayKey: string | null;
+  nudgeBusy: boolean;
   lastNudgeAt: string | null;
   localActivity: BuddyActivityItem[];
   reactionsByRecordId: Record<string, BuddyReaction[]>;
@@ -60,7 +92,7 @@ type BuddyStore = BuddyStoreState & {
     status: BuddyPresenceStatus,
     sessionLabel?: string,
   ) => Promise<void>;
-  sendNudge: () => boolean;
+  sendNudge: () => Promise<boolean>;
   reactToRecord: (recordId: string, reaction: BuddyReaction) => void;
   cheerActivity: (activityId: string) => void;
   reset: () => void;
@@ -76,49 +108,12 @@ export const INITIAL_BUDDY_STATE: BuddyStoreState = {
   home: null,
   nudgesUsed: 0,
   nudgeDayKey: null,
+  nudgeBusy: false,
   lastNudgeAt: null,
   localActivity: [],
   reactionsByRecordId: {},
   cheeredActivityIds: [],
 };
-
-function resetNudgeIfNewDay(state: BuddyStoreState): BuddyStoreState {
-  const today = todayKey();
-  if (state.nudgeDayKey === today) return state;
-  return {
-    ...state,
-    nudgesUsed: 0,
-    nudgeDayKey: today,
-  };
-}
-
-function fromServer(state: BuddyState): Partial<BuddyStoreState> {
-  const next: Partial<BuddyStoreState> = {
-    status: state.status,
-    person: state.person,
-    inviteId: state.inviteId,
-    declinedNotice: state.declinedNotice,
-    loaded: true,
-    busy: false,
-  };
-  if (state.status !== "active") {
-    next.home = null;
-    next.nudgesUsed = 0;
-    next.lastNudgeAt = null;
-    next.localActivity = [];
-    next.reactionsByRecordId = {};
-    next.cheeredActivityIds = [];
-  }
-  return next;
-}
-
-function applyHome(home: BuddyHome): Partial<BuddyStoreState> {
-  return {
-    home,
-    person: home.person,
-    nudgesUsed: home.nudgesUsed,
-  };
-}
 
 export const useBuddyStore = create<BuddyStore>((set, get) => ({
   ...INITIAL_BUDDY_STATE,
@@ -242,32 +237,71 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
     }
   },
 
-  sendNudge: () => {
-    const current = resetNudgeIfNewDay(get());
+  sendNudge: async () => {
+    const current = get();
     if (current.status !== "active" || !current.person) return false;
-    if (nudgesLeft(current.nudgesUsed) <= 0) return false;
+    if (current.nudgeBusy) return false;
 
-    const used = current.nudgesUsed + 1;
-    const first = buddyFirstName(current.person.name);
-    const item: BuddyActivityItem = {
-      id: `nudge-${Date.now()}`,
-      section: "today",
-      timeLabel: new Date().toLocaleTimeString("en-US", {
-        hour: "numeric",
-        minute: "2-digit",
-      }),
-      kind: "nudge",
-      title: `You nudged ${first}`,
-      detail: `${used}/${DAILY_NUDGE_LIMIT} nudges used`,
-    };
+    const today = buddyUtcDayKey();
+    const limit = current.home?.nudgeLimit ?? DAILY_NUDGE_LIMIT;
+    const usedSoFar =
+      current.nudgeDayKey === today ? current.nudgesUsed : 0;
+    if (nudgesLeft(usedSoFar, limit) <= 0) return false;
 
-    set({
-      ...current,
-      nudgesUsed: used,
-      lastNudgeAt: new Date().toISOString(),
-      localActivity: [item, ...current.localActivity],
-    });
-    return true;
+    set({ nudgeBusy: true });
+    try {
+      const result = await nudgeBuddy();
+      const person = get().person;
+      if (!person) {
+        set({ nudgeBusy: false });
+        return false;
+      }
+      const first = buddyFirstName(person.name);
+      const item: BuddyActivityItem = {
+        id: `nudge-${Date.now()}`,
+        section: "today",
+        timeLabel: new Date().toLocaleTimeString("en-US", {
+          hour: "numeric",
+          minute: "2-digit",
+        }),
+        kind: "nudge",
+        title: `You nudged ${first}`,
+        detail: `${result.used}/${result.limit} nudges used`,
+      };
+      const home = get().home;
+      set({
+        nudgeBusy: false,
+        nudgesUsed: result.used,
+        nudgeDayKey: today,
+        lastNudgeAt: new Date().toISOString(),
+        home: home
+          ? {
+              ...home,
+              nudgesUsed: result.used,
+              nudgesLeft: result.left,
+              nudgeLimit: result.limit,
+            }
+          : home,
+        localActivity: [item, ...get().localActivity],
+      });
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 429) {
+        const home = get().home;
+        const cap = home?.nudgeLimit ?? DAILY_NUDGE_LIMIT;
+        set({
+          nudgeBusy: false,
+          nudgesUsed: cap,
+          nudgeDayKey: today,
+          home: home
+            ? { ...home, nudgesUsed: cap, nudgesLeft: 0 }
+            : home,
+        });
+        return false;
+      }
+      set({ nudgeBusy: false });
+      throw error;
+    }
   },
 
   reactToRecord: (recordId, reaction) => {

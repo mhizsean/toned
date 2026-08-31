@@ -7,6 +7,7 @@ import type { BuddyPerson, BuddyReaction, BuddyRecord } from "../../types/buddy"
 import { confirmDestructive } from "../../utils/alerts";
 import {
   buddyFirstName,
+  buddyUtcDayKey,
   formatTimeAgo,
   nudgesLeft,
   rankWeekSessions,
@@ -40,6 +41,8 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
   const home = useBuddyStore((state) => state.home);
   const nudgesUsed = useBuddyStore((state) => state.nudgesUsed);
   const lastNudgeAt = useBuddyStore((state) => state.lastNudgeAt);
+  const nudgeDayKey = useBuddyStore((state) => state.nudgeDayKey);
+  const nudgeBusy = useBuddyStore((state) => state.nudgeBusy);
   const localActivity = useBuddyStore((state) => state.localActivity);
   const reactionsByRecordId = useBuddyStore(
     (state) => state.reactionsByRecordId,
@@ -76,9 +79,20 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
       ? `Last updated ${formatTimeAgo(home.updatedAt)}`
       : "";
   const nudgeLimit = home?.nudgeLimit ?? DAILY_NUDGE_LIMIT;
+  const todayKey = buddyUtcDayKey();
+  const shownNudgesUsed = nudgeDayKey === todayKey ? nudgesUsed : 0;
 
   const handleNudge = () => {
-    if (sendNudge()) setNudgeSent(true);
+    void sendNudge()
+      .then((sent) => {
+        if (sent) setNudgeSent(true);
+      })
+      .catch((error: unknown) => {
+        Alert.alert(
+          "Couldn't send nudge",
+          getErrorMessage(error, "Please try again."),
+        );
+      });
   };
 
   const runPairingAction = (action: () => Promise<void>) => {
@@ -111,9 +125,11 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
           sessionLabel={home.sessionLabel}
           updatedAgo={updatedAgo}
           streakDays={home.streakDays}
-          nudgesUsed={nudgesUsed}
+          nudgesUsed={shownNudgesUsed}
           nudgeLimit={nudgeLimit}
-          nudgeDisabled={nudgesLeft(nudgesUsed, nudgeLimit) <= 0}
+          nudgeDisabled={
+            nudgeBusy || nudgesLeft(shownNudgesUsed, nudgeLimit) <= 0
+          }
           onNudge={handleNudge}
           onMore={() => setMoreOpen(true)}
           onViewActivity={() => setActivityOpen(true)}
@@ -177,7 +193,8 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
       <BuddyNudgeSentModal
         visible={nudgeSent}
         buddyName={person.name}
-        nudgesUsed={nudgesUsed}
+        nudgesUsed={shownNudgesUsed}
+        nudgeLimit={nudgeLimit}
         onDismiss={() => setNudgeSent(false)}
       />
     </>

@@ -6,6 +6,7 @@ import {
   createBuddyInvite,
   getBuddy,
   getBuddyHome,
+  nudgeBuddy,
   personFromApi,
   registerBuddyPushToken,
   searchBuddies,
@@ -223,6 +224,16 @@ describe("buddy api", () => {
       status: "started",
       session_label: "Upper Body",
     });
+  });
+
+  it("posts a nudge", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ used: 1, left: 2, limit: 3 }));
+
+    const result = await nudgeBuddy();
+
+    expect(result).toEqual({ used: 1, left: 2, limit: 3 });
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/buddy/nudge");
+    expect(fetchMock.mock.calls[0][1]?.method).toBe("POST");
   });
 
   it("posts the push token under /buddy/push-token", async () => {

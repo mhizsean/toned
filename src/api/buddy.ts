@@ -168,8 +168,20 @@ export function setBuddyPresence(
   }).then(buddyHomeFromApi);
 }
 
-export function nudgeBuddy() {
-  return apiRequest<BuddyNudgeResponse>("/buddy/nudge", { method: "POST" });
+export type BuddyNudgeResult = {
+  used: number;
+  left: number;
+  limit: number;
+};
+
+export function nudgeBuddy(): Promise<BuddyNudgeResult> {
+  return apiRequest<BuddyNudgeResponse>("/buddy/nudge", { method: "POST" }).then(
+    (res) => ({
+      used: res.used,
+      left: res.left,
+      limit: res.limit ?? 3,
+    }),
+  );
 }
 
 export function getBuddyActivity() {

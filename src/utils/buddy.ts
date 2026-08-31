@@ -24,6 +24,11 @@ export function canStartBuddyInvite(status: BuddyStatus): boolean {
   return status === "none";
 }
 
+/** UTC calendar day, matching the backend nudge cap. */
+export function buddyUtcDayKey(now = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}
+
 export function buddyFirstName(name: string): string {
   const first = name.trim().split(/\s+/)[0];
   return first || "them";

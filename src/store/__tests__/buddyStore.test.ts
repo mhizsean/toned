@@ -7,6 +7,7 @@ import {
   declineBuddyInvite,
   getBuddy,
   getBuddyHome,
+  nudgeBuddy,
   removeBuddy,
   setBuddyPresence,
 } from "../../api/buddy";
@@ -19,6 +20,7 @@ jest.mock("../../api/buddy", () => ({
   getBuddy: jest.fn(),
   getBuddyHome: jest.fn(),
   setBuddyPresence: jest.fn(),
+  nudgeBuddy: jest.fn(),
   createBuddyInvite: jest.fn(),
   cancelBuddyInvite: jest.fn(),
   acceptBuddyInvite: jest.fn(),
@@ -97,6 +99,7 @@ describe("buddyStore", () => {
     jest.mocked(declineBuddyInvite).mockReset();
     jest.mocked(removeBuddy).mockReset();
     jest.mocked(blockBuddy).mockReset();
+    jest.mocked(nudgeBuddy).mockReset();
     jest.mocked(getBuddyHome).mockResolvedValue(alexHome());
     jest.mocked(setBuddyPresence).mockResolvedValue(alexHome());
   });
@@ -240,16 +243,43 @@ describe("buddyStore", () => {
     expect(useBuddyStore.getState().person).toBeNull();
   });
 
-  it("allows 3 nudges a day and no more", () => {
+  it("posts nudges until the daily cap", async () => {
     useBuddyStore.setState({ ...activeAlex(), loaded: true });
-    expect(useBuddyStore.getState().sendNudge()).toBe(true);
-    expect(useBuddyStore.getState().sendNudge()).toBe(true);
-    expect(useBuddyStore.getState().sendNudge()).toBe(true);
-    expect(useBuddyStore.getState().sendNudge()).toBe(false);
+    jest
+      .mocked(nudgeBuddy)
+      .mockResolvedValueOnce({ used: 1, left: 2, limit: 3 })
+      .mockResolvedValueOnce({ used: 2, left: 1, limit: 3 })
+      .mockResolvedValueOnce({ used: 3, left: 0, limit: 3 });
+
+    expect(await useBuddyStore.getState().sendNudge()).toBe(true);
+    expect(await useBuddyStore.getState().sendNudge()).toBe(true);
+    expect(await useBuddyStore.getState().sendNudge()).toBe(true);
+    expect(await useBuddyStore.getState().sendNudge()).toBe(false);
+    expect(nudgeBuddy).toHaveBeenCalledTimes(3);
     expect(useBuddyStore.getState().nudgesUsed).toBe(3);
     expect(useBuddyStore.getState().localActivity[0]?.title).toBe(
       "You nudged Alex",
     );
+  });
+
+  it("treats a 429 as the daily cap", async () => {
+    useBuddyStore.setState({
+      ...activeAlex(),
+      loaded: true,
+      home: alexHome({ nudgeLimit: 2, nudgesLeft: 2 }),
+    });
+    jest
+      .mocked(nudgeBuddy)
+      .mockRejectedValue(new ApiError(429, "Daily nudge limit reached"));
+
+    expect(await useBuddyStore.getState().sendNudge()).toBe(false);
+    expect(useBuddyStore.getState().nudgesUsed).toBe(2);
+    expect(useBuddyStore.getState().home?.nudgesLeft).toBe(0);
+  });
+
+  it("skips nudges when unpaired", async () => {
+    expect(await useBuddyStore.getState().sendNudge()).toBe(false);
+    expect(nudgeBuddy).not.toHaveBeenCalled();
   });
 
   it("toggles a record reaction", () => {

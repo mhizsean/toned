@@ -9,6 +9,7 @@ type Props = {
   visible: boolean;
   buddyName: string;
   nudgesUsed: number;
+  nudgeLimit?: number;
   onDismiss: () => void;
 };
 
@@ -16,12 +17,13 @@ export default function BuddyNudgeSentModal({
   visible,
   buddyName,
   nudgesUsed,
+  nudgeLimit = DAILY_NUDGE_LIMIT,
   onDismiss,
 }: Props) {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
-  const left = nudgesLeft(nudgesUsed);
-  const progress = Math.min(1, left / DAILY_NUDGE_LIMIT);
+  const left = nudgesLeft(nudgesUsed, nudgeLimit);
+  const progress = Math.min(1, left / nudgeLimit);
 
   return (
     <Modal
@@ -43,7 +45,7 @@ export default function BuddyNudgeSentModal({
           </Text>
           <View style={s.meter}>
             <Text style={s.meterLabel}>
-              {left}/{DAILY_NUDGE_LIMIT} nudges left today
+              {left}/{nudgeLimit} nudges left today
             </Text>
             <View style={s.track}>
               <View style={[s.fill, { width: `${progress * 100}%` }]} />

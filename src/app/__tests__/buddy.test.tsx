@@ -16,6 +16,7 @@ import {
   declineBuddyInvite,
   getBuddy,
   getBuddyHome,
+  nudgeBuddy,
   removeBuddy,
   searchBuddies,
 } from "../../api/buddy";
@@ -51,6 +52,7 @@ jest.mock("../../api/buddy", () => ({
   searchBuddies: jest.fn(async () => ({ users: [] })),
   getBuddy: jest.fn(),
   getBuddyHome: jest.fn(),
+  nudgeBuddy: jest.fn(),
   createBuddyInvite: jest.fn(),
   cancelBuddyInvite: jest.fn(),
   acceptBuddyInvite: jest.fn(),
@@ -165,6 +167,7 @@ describe("BuddyScreen", () => {
     );
     jest.mocked(searchBuddies).mockResolvedValue({ users: [] });
     jest.mocked(getBuddy).mockResolvedValue(noneState());
+    jest.mocked(nudgeBuddy).mockResolvedValue({ used: 1, left: 2, limit: 3 });
     jest.mocked(getBuddyHome).mockImplementation(async () => {
       const person = useBuddyStore.getState().person ?? dave;
       return homeFor(
@@ -363,7 +366,10 @@ describe("BuddyScreen", () => {
     expect(screen.getByText("💪 Nudge 1/3")).toBeTruthy();
 
     fireEvent.press(screen.getByTestId("buddy-nudge"));
-    expect(screen.getByText("Nudge sent!")).toBeTruthy();
+    await waitFor(() => {
+      expect(nudgeBuddy).toHaveBeenCalled();
+      expect(screen.getByText("Nudge sent!")).toBeTruthy();
+    });
     expect(screen.getByText("2/3 nudges left today")).toBeTruthy();
     expect(useBuddyStore.getState().nudgesUsed).toBe(1);
 
