@@ -10,6 +10,10 @@ export const NOTIFICATION_KINDS = [
   "morningPlan",
   "streakAtRisk",
   "weeklyPlan",
+  "buddyCompleted",
+  "buddyStarted",
+  "buddyNudge",
+  "buddyReacted",
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
@@ -23,18 +27,23 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   morningPlan: true,
   streakAtRisk: true,
   weeklyPlan: true,
+  buddyCompleted: true,
+  buddyStarted: false,
+  buddyNudge: true,
+  buddyReacted: false,
 };
 
-export const NOTIFICATION_IDS: Record<NotificationKind, string> = {
+export const NOTIFICATION_IDS = {
   endOfDay: "toned-end-of-day",
   sessionInactivity: "toned-session-inactivity",
   restComplete: "toned-rest-complete",
   morningPlan: "toned-morning-plan",
   streakAtRisk: "toned-streak-at-risk",
   weeklyPlan: "toned-weekly-plan",
-};
+} as const;
 
-export const END_OF_DAY_HOUR = 20;
+export const END_OF_DAY_HOUR = 19;
+export const END_OF_DAY_MINUTE = 30;
 export const LATEST_NUDGE_HOUR = 22;
 export const LATEST_NUDGE_MINUTE = 30;
 export const LATE_NUDGE_DELAY_MS = 15 * 60 * 1000;

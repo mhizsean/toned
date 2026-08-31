@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "@jest/globals";
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   DEFAULT_NOTIFICATION_PREFS,
@@ -7,8 +7,14 @@ import {
 import {
   anyNotificationEnabled,
   getNotificationPrefs,
+  getNotificationsMaster,
   setNotificationPref,
+  setNotificationsMaster,
 } from "../preferences";
+
+jest.mock("../../api/preferences", () => ({
+  patchPreferences: jest.fn(async () => ({})),
+}));
 
 describe("notification prefs", () => {
   beforeEach(async () => {
@@ -28,9 +34,39 @@ describe("notification prefs", () => {
     expect(anyNotificationEnabled(prefs)).toBe(false);
   });
 
-  it("can turn a single reminder off", async () => {
-    const next = await setNotificationPref("endOfDay", false);
-    expect(next.endOfDay).toBe(false);
-    expect(next.morningPlan).toBe(true);
+  it("keeps older stored prefs and fills new buddy toggles from defaults", async () => {
+    await AsyncStorage.setItem(
+      "toned_notification_prefs",
+      JSON.stringify({
+        endOfDay: false,
+        sessionInactivity: true,
+        restComplete: true,
+        morningPlan: true,
+        streakAtRisk: true,
+        weeklyPlan: true,
+      }),
+    );
+    const prefs = await getNotificationPrefs();
+    expect(prefs.endOfDay).toBe(false);
+    expect(prefs.buddyCompleted).toBe(true);
+    expect(prefs.buddyStarted).toBe(false);
+    expect(prefs.buddyReacted).toBe(false);
+  });
+
+  it("can mute every notification without clearing individual toggles", async () => {
+    await setNotificationPref("endOfDay", false, { syncCloud: false });
+    await setNotificationsMaster(false, { syncCloud: false });
+    await expect(getNotificationsMaster()).resolves.toBe(false);
+    const prefs = await getNotificationPrefs();
+    expect(prefs.endOfDay).toBe(false);
+    expect(prefs.morningPlan).toBe(true);
+    await setNotificationPref("morningPlan", false, { syncCloud: false });
+    await expect(getNotificationsMaster()).resolves.toBe(false);
+    await setNotificationsMaster(true, { syncCloud: false });
+    await expect(getNotificationsMaster()).resolves.toBe(true);
+    await expect(getNotificationPrefs()).resolves.toMatchObject({
+      endOfDay: false,
+      morningPlan: false,
+    });
   });
 });

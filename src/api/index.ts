@@ -56,3 +56,10 @@ export {
   updateTemplate,
 } from "./templates";
 export type * from "./types/templates";
+export { getPreferences, patchPreferences } from "./preferences";
+export type { PreferencesResponse, PreferencesUpdate } from "./preferences";
+export {
+  registerBuddyPushToken,
+  reportBuddyEodNudge,
+  unregisterBuddyPushToken,
+} from "./buddy";

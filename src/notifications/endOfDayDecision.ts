@@ -3,6 +3,7 @@ import type { DaySchedule, Session } from "../types";
 import { isDoneForToday } from "../utils/todayWorkout";
 import {
   END_OF_DAY_HOUR,
+  END_OF_DAY_MINUTE,
   LATE_NUDGE_DELAY_MS,
   LATEST_NUDGE_HOUR,
   LATEST_NUDGE_MINUTE,
@@ -41,7 +42,7 @@ export function decideEndOfDayReminder(input: {
   }
 
   const target = new Date(now);
-  target.setHours(END_OF_DAY_HOUR, 0, 0, 0);
+  target.setHours(END_OF_DAY_HOUR, END_OF_DAY_MINUTE, 0, 0);
 
   const latest = new Date(now);
   latest.setHours(LATEST_NUDGE_HOUR, LATEST_NUDGE_MINUTE, 0, 0);

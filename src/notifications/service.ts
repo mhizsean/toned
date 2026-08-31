@@ -96,3 +96,16 @@ export function addNotificationResponseListener(
     return { remove() {} };
   }
 }
+
+export function addNotificationReceivedListener(
+  handler: (type: string | undefined) => void,
+): { remove: () => void } {
+  try {
+    return Notifications.addNotificationReceivedListener((notification) => {
+      const type = notification.request.content.data?.type;
+      handler(typeof type === "string" ? type : undefined);
+    });
+  } catch {
+    return { remove() {} };
+  }
+}

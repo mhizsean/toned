@@ -1,13 +1,22 @@
 import { getToday } from "../constants/planning";
 import type { Session, WeeklySchedule } from "../types";
-import { NOTIFICATION_IDS, SESSION_INACTIVITY_MS } from "./constants";
+import {
+  NOTIFICATION_IDS,
+  SESSION_INACTIVITY_MS,
+  type NotificationPrefs,
+} from "./constants";
 import { decideEndOfDayReminder, endOfDayCopy } from "./endOfDayDecision";
 import { shouldWatchSessionInactivity } from "./inactivityDecision";
 import { decideMorningPlanReminder, morningPlanCopy } from "./morningDecision";
-import { getNotificationPrefs } from "./preferences";
+import { getNotificationPrefs, getNotificationsMaster } from "./preferences";
 import { cancelNotification, scheduleAt } from "./service";
 import { decideStreakReminder, streakRiskCopy } from "./streakDecision";
 import { decideWeeklyPlanReminder, weeklyPlanCopy } from "./weeklyPlanDecision";
+
+async function livePrefs(): Promise<NotificationPrefs | null> {
+  if (!(await getNotificationsMaster())) return null;
+  return getNotificationPrefs();
+}
 
 export async function syncEndOfDayReminder(input: {
   weeklySchedule: WeeklySchedule;
@@ -15,8 +24,8 @@ export async function syncEndOfDayReminder(input: {
   finishedForTodayDate: string | null | undefined;
   now?: Date;
 }): Promise<void> {
-  const prefs = await getNotificationPrefs();
-  if (!prefs.endOfDay) {
+  const prefs = await livePrefs();
+  if (!prefs?.endOfDay) {
     await cancelNotification(NOTIFICATION_IDS.endOfDay);
     return;
   }
@@ -47,8 +56,8 @@ export async function syncSessionInactivityReminder(
   session: Session | null | undefined,
   now: number = Date.now(),
 ): Promise<void> {
-  const prefs = await getNotificationPrefs();
-  if (!prefs.sessionInactivity || !shouldWatchSessionInactivity(session)) {
+  const prefs = await livePrefs();
+  if (!prefs?.sessionInactivity || !shouldWatchSessionInactivity(session)) {
     await cancelNotification(NOTIFICATION_IDS.sessionInactivity);
     return;
   }
@@ -65,8 +74,8 @@ export async function syncSessionInactivityReminder(
 export async function syncRestCompleteNotification(
   endsAtMs: number | null,
 ): Promise<void> {
-  const prefs = await getNotificationPrefs();
-  if (!prefs.restComplete || endsAtMs == null || endsAtMs <= Date.now()) {
+  const prefs = await livePrefs();
+  if (!prefs?.restComplete || endsAtMs == null || endsAtMs <= Date.now()) {
     await cancelNotification(NOTIFICATION_IDS.restComplete);
     return;
   }
@@ -86,8 +95,8 @@ export async function syncMorningPlanReminder(input: {
   finishedForTodayDate: string | null | undefined;
   now?: Date;
 }): Promise<void> {
-  const prefs = await getNotificationPrefs();
-  if (!prefs.morningPlan) {
+  const prefs = await livePrefs();
+  if (!prefs?.morningPlan) {
     await cancelNotification(NOTIFICATION_IDS.morningPlan);
     return;
   }
@@ -115,8 +124,8 @@ export async function syncStreakReminder(input: {
   sessions: Session[];
   now?: Date;
 }): Promise<void> {
-  const prefs = await getNotificationPrefs();
-  if (!prefs.streakAtRisk) {
+  const prefs = await livePrefs();
+  if (!prefs?.streakAtRisk) {
     await cancelNotification(NOTIFICATION_IDS.streakAtRisk);
     return;
   }
@@ -141,8 +150,8 @@ export async function syncWeeklyPlanReminder(input: {
   weeklySchedule: WeeklySchedule;
   now?: Date;
 }): Promise<void> {
-  const prefs = await getNotificationPrefs();
-  if (!prefs.weeklyPlan) {
+  const prefs = await livePrefs();
+  if (!prefs?.weeklyPlan) {
     await cancelNotification(NOTIFICATION_IDS.weeklyPlan);
     return;
   }

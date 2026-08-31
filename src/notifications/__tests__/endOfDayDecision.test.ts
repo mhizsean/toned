@@ -52,7 +52,7 @@ describe("hasTrainingDaySetup", () => {
 });
 
 describe("decideEndOfDayReminder", () => {
-  it("schedules 8pm when the training day is still open", () => {
+  it("schedules 7:30pm when the training day is still open", () => {
     const now = new Date(2026, 7, 30, 14, 0, 0);
     const decision = decideEndOfDayReminder({
       todayPlan: gymDay,
@@ -62,14 +62,14 @@ describe("decideEndOfDayReminder", () => {
     });
     expect(decision.kind).toBe("at");
     if (decision.kind === "at") {
-      expect(decision.fireAt.getHours()).toBe(20);
-      expect(decision.fireAt.getMinutes()).toBe(0);
+      expect(decision.fireAt.getHours()).toBe(19);
+      expect(decision.fireAt.getMinutes()).toBe(30);
       expect(decision.dayType).toBe("gym");
     }
   });
 
   it("nudges 15 minutes later if it is already evening", () => {
-    const now = new Date(2026, 7, 30, 20, 10, 0);
+    const now = new Date(2026, 7, 30, 19, 40, 0);
     const decision = decideEndOfDayReminder({
       todayPlan: gymDay,
       sessions: [],

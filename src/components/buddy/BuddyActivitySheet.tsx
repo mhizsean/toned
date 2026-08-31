@@ -27,7 +27,7 @@ const SECTION_LABEL = {
 
 function titleColor(kind: BuddyActivityKind, colors: ColorScheme) {
   if (kind === "completed" || kind === "both") return colors.success;
-  if (kind === "nudge" || kind === "pr") return colors.amber;
+  if (kind === "nudge" || kind === "pr" || kind === "eod") return colors.amber;
   return colors.subtext;
 }
 

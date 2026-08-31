@@ -24,7 +24,9 @@ export type BuddyActivityKind =
   | "nudge"
   | "started"
   | "pr"
-  | "both";
+  | "both"
+  | "eod"
+  | "reacted";
 
 export type BuddyActivitySection = "today" | "week";
 

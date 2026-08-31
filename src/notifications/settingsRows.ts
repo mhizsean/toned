@@ -15,7 +15,7 @@ export const NOTIFICATION_SETTING_ROWS: {
     kind: "endOfDay",
     icon: "moon-outline",
     title: "End of day",
-    subtitle: "If you haven’t trained by 8pm",
+    subtitle: "If you haven’t trained by 7:30pm",
     testID: "settings-notify-end-of-day",
   },
   {
@@ -52,5 +52,42 @@ export const NOTIFICATION_SETTING_ROWS: {
     title: "Weekly plan",
     subtitle: "Sunday night if the week has no days set",
     testID: "settings-notify-weekly",
+  },
+];
+
+export const BUDDY_NOTIFICATION_SETTING_ROWS: {
+  kind: NotificationKind;
+  icon: IconName;
+  title: string;
+  subtitle: string;
+  testID: string;
+}[] = [
+  {
+    kind: "buddyCompleted",
+    icon: "checkmark-circle-outline",
+    title: "Buddy finished",
+    subtitle: "When they complete their first workout today",
+    testID: "settings-notify-buddy-completed",
+  },
+  {
+    kind: "buddyStarted",
+    icon: "play-outline",
+    title: "Buddy started",
+    subtitle: "When they begin a workout (off until you opt in)",
+    testID: "settings-notify-buddy-started",
+  },
+  {
+    kind: "buddyNudge",
+    icon: "flash-outline",
+    title: "Nudge received",
+    subtitle: "When your buddy nudges you to train",
+    testID: "settings-notify-buddy-nudge",
+  },
+  {
+    kind: "buddyReacted",
+    icon: "happy-outline",
+    title: "Buddy reacted",
+    subtitle: "When they react to a record (off until you opt in)",
+    testID: "settings-notify-buddy-reacted",
   },
 ];
