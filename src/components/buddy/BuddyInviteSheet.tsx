@@ -1,26 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { searchBuddies } from "../../api/buddy";
+import { getErrorMessage } from "../../api/errors";
 import { ColorScheme, fonts, radius } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import type { BuddyPerson } from "../../types/buddy";
 import { isValidEmail } from "../../utils/authForm";
-import {
-  isCurrentUserPerson,
-  personFromEmail,
-  searchBuddyDirectory,
-} from "../../utils/buddy";
+import { isCurrentUserPerson, personFromEmail } from "../../utils/buddy";
 import AuthPrimaryButton from "../auth/AuthPrimaryButton";
 import AuthTextField from "../auth/AuthTextField";
 import BottomSheet from "../BottomSheet";
 import ProfileAvatar from "../ProfileAvatar";
 
 export type BuddyInviteMode = "email" | "search";
+
+export const BUDDY_SEARCH_DEBOUNCE_MS = 300;
 
 type Props = {
   visible: boolean;
@@ -43,20 +44,61 @@ export default function BuddyInviteSheet({
   const [email, setEmail] = useState("");
   const [query, setQuery] = useState("");
   const [emailError, setEmailError] = useState<string | undefined>();
+  const [results, setResults] = useState<BuddyPerson[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | undefined>();
 
   useEffect(() => {
-    if (!visible) return;
     setSheetMode(mode);
     setEmail("");
     setQuery("");
     setEmailError(undefined);
+    setResults([]);
+    setSearching(false);
+    setSearchError(undefined);
   }, [visible, mode]);
 
-  const results = useMemo(() => {
-    return searchBuddyDirectory(query).filter(
-      (person) => !isCurrentUserPerson(person, currentUser),
-    );
-  }, [query, currentUser]);
+  useEffect(() => {
+    if (!visible || sheetMode !== "search") return;
+
+    const q = query.trim();
+    if (!q) {
+      setResults([]);
+      setSearching(false);
+      setSearchError(undefined);
+      return;
+    }
+
+    let cancelled = false;
+    setSearching(true);
+    setSearchError(undefined);
+    const timer = setTimeout(() => {
+      searchBuddies(q)
+        .then((res) => {
+          if (cancelled) return;
+          setResults(
+            res.users.filter(
+              (person) => !isCurrentUserPerson(person, currentUser),
+            ),
+          );
+        })
+        .catch((error: unknown) => {
+          if (cancelled) return;
+          setResults([]);
+          setSearchError(
+            getErrorMessage(error, "Couldn't search right now"),
+          );
+        })
+        .finally(() => {
+          if (!cancelled) setSearching(false);
+        });
+    }, BUDDY_SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, visible, sheetMode, currentUser]);
 
   const sendEmailInvite = () => {
     const trimmed = email.trim();
@@ -71,6 +113,15 @@ export default function BuddyInviteSheet({
     }
     onSelectPerson(person);
   };
+
+  const trimmedQuery = query.trim();
+  const emptyCopy = !trimmedQuery
+    ? "Type a name, username, or email"
+    : searching
+      ? "Searching…"
+      : searchError
+        ? searchError
+        : "No users found";
 
   return (
     <BottomSheet
@@ -88,7 +139,7 @@ export default function BuddyInviteSheet({
             <Text style={s.subtitle}>
               {sheetMode === "email"
                 ? "Send an invite to their email address."
-                : "Find someone by name or username."}
+                : "Find someone by name, username, or exact email."}
             </Text>
           </View>
           <TouchableOpacity
@@ -142,7 +193,7 @@ export default function BuddyInviteSheet({
               label="SEARCH"
               value={query}
               onChangeText={setQuery}
-              placeholder="Name or @username"
+              placeholder="Name, @username, or email"
               icon="search-outline"
               autoCapitalize="none"
               autoCorrect={false}
@@ -155,8 +206,20 @@ export default function BuddyInviteSheet({
               keyboardShouldPersistTaps="handled"
               testID="buddy-search-results"
             >
-              {results.length === 0 ? (
-                <Text style={s.empty}>No users found</Text>
+              {searching && results.length === 0 ? (
+                <View style={s.loading} testID="buddy-search-loading">
+                  <ActivityIndicator color={colors.amber} />
+                  <Text style={s.empty}>{emptyCopy}</Text>
+                </View>
+              ) : results.length === 0 ? (
+                <Text
+                  style={s.empty}
+                  testID={
+                    searchError ? "buddy-search-error" : "buddy-search-empty"
+                  }
+                >
+                  {emptyCopy}
+                </Text>
               ) : (
                 results.map((person) => (
                   <TouchableOpacity
@@ -168,15 +231,15 @@ export default function BuddyInviteSheet({
                   >
                     <ProfileAvatar
                       name={person.name}
-                      email={person.email || person.username}
+                      email={person.username}
                       avatarId={person.avatarId}
                       size={44}
                     />
                     <View style={s.resultCopy}>
                       <Text style={s.resultName}>{person.name}</Text>
-                      <Text style={s.resultMeta}>
-                        {person.username ? `@${person.username}` : person.email}
-                      </Text>
+                      {person.username ? (
+                        <Text style={s.resultMeta}>@{person.username}</Text>
+                      ) : null}
                     </View>
                     {person.invitedYou ? (
                       <Text style={s.invitedYou}>Invited you</Text>
@@ -258,6 +321,11 @@ function createStyles(colors: ColorScheme) {
       color: colors.muted,
       textAlign: "center",
       paddingVertical: 24,
+    },
+    loading: {
+      alignItems: "center",
+      paddingTop: 12,
+      gap: 12,
     },
     result: {
       flexDirection: "row",

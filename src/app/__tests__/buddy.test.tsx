@@ -5,13 +5,15 @@ import {
   it,
   jest,
 } from "@jest/globals";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { searchBuddies } from "../../api/buddy";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { MOCK_BUDDY_USERS } from "../../data/buddyDirectory";
 import { useBuddyStore } from "../../store/buddyStore";
 import { useProfileStore } from "../../store/profileStore";
+import type { BuddyPerson } from "../../types/buddy";
 import { EMPTY_PROFILE } from "../../types/profile";
 import { promptSignIn } from "../../utils/alerts";
 import BuddyScreen from "../buddy";
@@ -24,6 +26,10 @@ jest.mock("@expo/vector-icons", () => {
       React.createElement(Text, null, name),
   };
 });
+
+jest.mock("../../api/buddy", () => ({
+  searchBuddies: jest.fn(async () => ({ users: [] })),
+}));
 
 jest.mock("../../utils/alerts", () => {
   const actual = jest.requireActual("../../utils/alerts") as object;
@@ -51,6 +57,19 @@ function renderBuddy() {
   );
 }
 
+function asSearchHit(user: (typeof MOCK_BUDDY_USERS)[number]): BuddyPerson {
+  return {
+    id: user.id,
+    name: user.name,
+    username: user.username,
+    avatarId: user.avatarId ?? null,
+    goals: user.goals,
+    experience: user.experience,
+    frequency: user.frequency,
+    invitedYou: user.invitedYou,
+  };
+}
+
 describe("BuddyScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -68,6 +87,7 @@ describe("BuddyScreen", () => {
     (promptSignIn as jest.MockedFunction<typeof promptSignIn>).mockReturnValue(
       true,
     );
+    jest.mocked(searchBuddies).mockResolvedValue({ users: [] });
   });
 
   it("shows the empty invite state", () => {
@@ -116,10 +136,17 @@ describe("BuddyScreen", () => {
     expect(useBuddyStore.getState().status).toBe("outgoing");
   });
 
-  it("searches users and sends an invite", () => {
+  it("searches users and sends an invite", async () => {
+    jest.mocked(searchBuddies).mockResolvedValue({
+      users: [asSearchHit(MOCK_BUDDY_USERS[1])],
+    });
     renderBuddy();
 
     fireEvent.press(screen.getByTestId("buddy-search-users"));
+    fireEvent.changeText(screen.getByTestId("buddy-search-input-input"), "rita");
+    await waitFor(() => {
+      expect(screen.getByTestId("buddy-result-rita")).toBeTruthy();
+    });
     fireEvent.press(screen.getByTestId("buddy-result-rita"));
 
     expect(screen.getByText("Rita")).toBeTruthy();
@@ -136,10 +163,17 @@ describe("BuddyScreen", () => {
     expect(useBuddyStore.getState().status).toBe("none");
   });
 
-  it("shows the incoming accept screen from Alex", () => {
+  it("shows the incoming accept screen from Alex", async () => {
+    jest.mocked(searchBuddies).mockResolvedValue({
+      users: [asSearchHit(MOCK_BUDDY_USERS[2])],
+    });
     renderBuddy();
 
     fireEvent.press(screen.getByTestId("buddy-search-users"));
+    fireEvent.changeText(screen.getByTestId("buddy-search-input-input"), "alex");
+    await waitFor(() => {
+      expect(screen.getByTestId("buddy-result-alex")).toBeTruthy();
+    });
     fireEvent.press(screen.getByTestId("buddy-result-alex"));
 
     expect(screen.getByText("BUDDY INVITE")).toBeTruthy();
