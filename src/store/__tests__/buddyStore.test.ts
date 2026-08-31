@@ -3,9 +3,11 @@ import {
   acceptBuddyInvite,
   blockBuddy,
   cancelBuddyInvite,
+  cheerBuddyActivity,
   createBuddyInvite,
   declineBuddyInvite,
   getBuddy,
+  getBuddyActivity,
   getBuddyHome,
   nudgeBuddy,
   removeBuddy,
@@ -13,14 +15,16 @@ import {
 } from "../../api/buddy";
 import { ApiError } from "../../api/errors";
 import { MOCK_BUDDY_USERS } from "../../data/buddyDirectory";
-import type { BuddyHome, BuddyState } from "../../types/buddy";
+import type { BuddyActivityItem, BuddyHome, BuddyState } from "../../types/buddy";
 import { INITIAL_BUDDY_STATE, useBuddyStore } from "../buddyStore";
 
 jest.mock("../../api/buddy", () => ({
   getBuddy: jest.fn(),
   getBuddyHome: jest.fn(),
+  getBuddyActivity: jest.fn(),
   setBuddyPresence: jest.fn(),
   nudgeBuddy: jest.fn(),
+  cheerBuddyActivity: jest.fn(),
   createBuddyInvite: jest.fn(),
   cancelBuddyInvite: jest.fn(),
   acceptBuddyInvite: jest.fn(),
@@ -87,6 +91,24 @@ function alexHome(overrides: Partial<BuddyHome> = {}): BuddyHome {
   };
 }
 
+const ALEX_NUDGE: BuddyActivityItem = {
+  id: "nudge:1",
+  section: "today",
+  timeLabel: "5:00 PM",
+  kind: "nudge",
+  title: "You nudged Alex",
+};
+
+const ALEX_COMPLETED: BuddyActivityItem = {
+  id: "completed:alex:today",
+  section: "today",
+  timeLabel: "3:10 PM",
+  kind: "completed",
+  title: "Alex completed Upper Body",
+  canCheer: true,
+  cheered: false,
+};
+
 describe("buddyStore", () => {
   beforeEach(() => {
     useBuddyStore.getState().reset();
@@ -100,7 +122,10 @@ describe("buddyStore", () => {
     jest.mocked(removeBuddy).mockReset();
     jest.mocked(blockBuddy).mockReset();
     jest.mocked(nudgeBuddy).mockReset();
+    jest.mocked(getBuddyActivity).mockReset();
+    jest.mocked(cheerBuddyActivity).mockReset();
     jest.mocked(getBuddyHome).mockResolvedValue(alexHome());
+    jest.mocked(getBuddyActivity).mockResolvedValue({ items: [] });
     jest.mocked(setBuddyPresence).mockResolvedValue(alexHome());
   });
 
@@ -161,6 +186,7 @@ describe("buddyStore", () => {
     await useBuddyStore.getState().acceptInvite();
     expect(acceptBuddyInvite).toHaveBeenCalledWith("inv-2");
     expect(getBuddyHome).toHaveBeenCalled();
+    expect(getBuddyActivity).toHaveBeenCalled();
     expect(useBuddyStore.getState().status).toBe("active");
     expect(useBuddyStore.getState().home?.person.id).toBe(alex.id);
     expect(await useBuddyStore.getState().invite({ username: "davefitness" })).toBe(
@@ -177,13 +203,16 @@ describe("buddyStore", () => {
         streakDays: 7,
       }),
     );
+    jest.mocked(getBuddyActivity).mockResolvedValue({ items: [ALEX_COMPLETED] });
     await useBuddyStore.getState().refresh();
     expect(getBuddyHome).toHaveBeenCalled();
+    expect(getBuddyActivity).toHaveBeenCalled();
     expect(useBuddyStore.getState().home).toMatchObject({
       trainingStatus: "in_progress",
       sessionLabel: "Upper Body",
       streakDays: 7,
     });
+    expect(useBuddyStore.getState().activity).toEqual([ALEX_COMPLETED]);
   });
 
   it("posts presence and stores the returned home", async () => {
@@ -250,6 +279,7 @@ describe("buddyStore", () => {
       .mockResolvedValueOnce({ used: 1, left: 2, limit: 3 })
       .mockResolvedValueOnce({ used: 2, left: 1, limit: 3 })
       .mockResolvedValueOnce({ used: 3, left: 0, limit: 3 });
+    jest.mocked(getBuddyActivity).mockResolvedValue({ items: [ALEX_NUDGE] });
 
     expect(await useBuddyStore.getState().sendNudge()).toBe(true);
     expect(await useBuddyStore.getState().sendNudge()).toBe(true);
@@ -257,9 +287,8 @@ describe("buddyStore", () => {
     expect(await useBuddyStore.getState().sendNudge()).toBe(false);
     expect(nudgeBuddy).toHaveBeenCalledTimes(3);
     expect(useBuddyStore.getState().nudgesUsed).toBe(3);
-    expect(useBuddyStore.getState().localActivity[0]?.title).toBe(
-      "You nudged Alex",
-    );
+    expect(getBuddyActivity).toHaveBeenCalled();
+    expect(useBuddyStore.getState().activity[0]?.title).toBe("You nudged Alex");
   });
 
   it("treats a 429 as the daily cap", async () => {
@@ -280,6 +309,41 @@ describe("buddyStore", () => {
   it("skips nudges when unpaired", async () => {
     expect(await useBuddyStore.getState().sendNudge()).toBe(false);
     expect(nudgeBuddy).not.toHaveBeenCalled();
+  });
+
+  it("cheers a completed workout", async () => {
+    useBuddyStore.setState({
+      ...activeAlex(),
+      loaded: true,
+      activity: [ALEX_COMPLETED],
+    });
+    jest.mocked(cheerBuddyActivity).mockResolvedValue({
+      id: ALEX_COMPLETED.id,
+      cheered: true,
+    });
+
+    await useBuddyStore.getState().cheerActivity(ALEX_COMPLETED.id);
+    await useBuddyStore.getState().cheerActivity(ALEX_COMPLETED.id);
+
+    expect(cheerBuddyActivity).toHaveBeenCalledTimes(1);
+    expect(cheerBuddyActivity).toHaveBeenCalledWith(ALEX_COMPLETED.id);
+    expect(useBuddyStore.getState().activity[0]?.cheered).toBe(true);
+  });
+
+  it("reverts a cheer if the request fails", async () => {
+    useBuddyStore.setState({
+      ...activeAlex(),
+      loaded: true,
+      activity: [ALEX_COMPLETED],
+    });
+    jest
+      .mocked(cheerBuddyActivity)
+      .mockRejectedValue(new ApiError(404, "Activity not found"));
+
+    await expect(
+      useBuddyStore.getState().cheerActivity(ALEX_COMPLETED.id),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(useBuddyStore.getState().activity[0]?.cheered).toBe(false);
   });
 
   it("toggles a record reaction", () => {

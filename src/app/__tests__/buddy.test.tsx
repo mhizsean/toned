@@ -12,9 +12,11 @@ import {
   acceptBuddyInvite,
   blockBuddy,
   cancelBuddyInvite,
+  cheerBuddyActivity,
   createBuddyInvite,
   declineBuddyInvite,
   getBuddy,
+  getBuddyActivity,
   getBuddyHome,
   nudgeBuddy,
   removeBuddy,
@@ -24,7 +26,7 @@ import { ThemeProvider } from "../../context/ThemeContext";
 import { MOCK_BUDDY_USERS } from "../../data/buddyDirectory";
 import { useBuddyStore } from "../../store/buddyStore";
 import { useProfileStore } from "../../store/profileStore";
-import type { BuddyHome, BuddyPerson, BuddyState } from "../../types/buddy";
+import type { BuddyActivityItem, BuddyHome, BuddyPerson, BuddyState } from "../../types/buddy";
 import { EMPTY_PROFILE } from "../../types/profile";
 import { promptSignIn } from "../../utils/alerts";
 import BuddyScreen from "../buddy";
@@ -52,7 +54,9 @@ jest.mock("../../api/buddy", () => ({
   searchBuddies: jest.fn(async () => ({ users: [] })),
   getBuddy: jest.fn(),
   getBuddyHome: jest.fn(),
+  getBuddyActivity: jest.fn(),
   nudgeBuddy: jest.fn(),
+  cheerBuddyActivity: jest.fn(),
   createBuddyInvite: jest.fn(),
   cancelBuddyInvite: jest.fn(),
   acceptBuddyInvite: jest.fn(),
@@ -135,6 +139,25 @@ const ALEX_PRESS: BuddyHome["buddyRecords"][number] = {
   reactions: [],
 };
 
+const DAVE_COMPLETED: BuddyActivityItem = {
+  id: "completed:dave:today",
+  section: "today",
+  timeLabel: "3:10 PM",
+  kind: "completed",
+  title: "Dave completed Upper Body",
+  detail: "5 exercises · 45 min",
+  canCheer: true,
+  cheered: false,
+};
+
+const YOU_NUDGED_DAVE: BuddyActivityItem = {
+  id: "nudge:dave-1",
+  section: "today",
+  timeLabel: "5:04 PM",
+  kind: "nudge",
+  title: "You nudged Dave",
+};
+
 const DAVE_SQUAT: BuddyHome["buddyRecords"][number] = {
   id: "buddy:dave:squat",
   owner: "buddy",
@@ -168,6 +191,11 @@ describe("BuddyScreen", () => {
     jest.mocked(searchBuddies).mockResolvedValue({ users: [] });
     jest.mocked(getBuddy).mockResolvedValue(noneState());
     jest.mocked(nudgeBuddy).mockResolvedValue({ used: 1, left: 2, limit: 3 });
+    jest.mocked(cheerBuddyActivity).mockResolvedValue({
+      id: DAVE_COMPLETED.id,
+      cheered: true,
+    });
+    jest.mocked(getBuddyActivity).mockResolvedValue({ items: [] });
     jest.mocked(getBuddyHome).mockImplementation(async () => {
       const person = useBuddyStore.getState().person ?? dave;
       return homeFor(
@@ -355,6 +383,12 @@ describe("BuddyScreen", () => {
         buddyRecords: [DAVE_SQUAT],
       }),
     );
+    jest.mocked(getBuddyActivity).mockImplementation(async () => ({
+      items:
+        useBuddyStore.getState().nudgesUsed > 0
+          ? [YOU_NUDGED_DAVE, DAVE_COMPLETED]
+          : [DAVE_COMPLETED],
+    }));
     renderBuddy();
 
     await waitFor(() => screen.getByTestId("buddy-status-card"));
@@ -375,9 +409,20 @@ describe("BuddyScreen", () => {
 
     fireEvent.press(screen.getByTestId("buddy-nudge-sent"));
     fireEvent.press(screen.getByTestId("buddy-view-activity"));
-    expect(screen.getByText("Buddy Activity")).toBeTruthy();
-    expect(screen.getByText("You nudged Dave")).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByText("Buddy Activity")).toBeTruthy();
+      expect(screen.getByText("You nudged Dave")).toBeTruthy();
+    });
     expect(screen.getByText("Dave completed Upper Body")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId(`buddy-cheer-${DAVE_COMPLETED.id}`));
+    await waitFor(() => {
+      expect(cheerBuddyActivity).toHaveBeenCalledWith(DAVE_COMPLETED.id);
+    });
+    expect(
+      useBuddyStore.getState().activity.find((item) => item.id === DAVE_COMPLETED.id)
+        ?.cheered,
+    ).toBe(true);
 
     fireEvent.press(screen.getByTestId("buddy-activity-close"));
     fireEvent.press(screen.getByTestId("buddy-record-add-buddy:dave:squat"));

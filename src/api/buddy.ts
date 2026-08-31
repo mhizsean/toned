@@ -190,11 +190,19 @@ export function getBuddyActivity() {
   }));
 }
 
-export function cheerBuddyActivity(activityId: string) {
+export type BuddyCheerResult = {
+  id: string;
+  cheered: boolean;
+};
+
+export function cheerBuddyActivity(activityId: string): Promise<BuddyCheerResult> {
   return apiRequest<BuddyCheerResponse>(
     `/buddy/activity/${encodePath(activityId)}/cheer`,
     { method: "POST" },
-  );
+  ).then((res) => ({
+    id: res.id,
+    cheered: Boolean(res.cheered),
+  }));
 }
 
 export function toggleBuddyRecordReaction(

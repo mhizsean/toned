@@ -3,9 +3,11 @@ import {
   acceptBuddyInvite,
   blockBuddy as apiBlockBuddy,
   cancelBuddyInvite,
+  cheerBuddyActivity,
   createBuddyInvite,
   declineBuddyInvite,
   getBuddy,
+  getBuddyActivity,
   getBuddyHome,
   nudgeBuddy,
   removeBuddy as apiRemoveBuddy,
@@ -24,7 +26,6 @@ import type {
   BuddyStatus,
 } from "../types/buddy";
 import {
-  buddyFirstName,
   buddyUtcDayKey,
   canStartBuddyInvite,
   nudgesLeft,
@@ -45,9 +46,8 @@ function fromServer(state: BuddyState): Partial<BuddyStoreState> {
     next.nudgeDayKey = null;
     next.nudgeBusy = false;
     next.lastNudgeAt = null;
-    next.localActivity = [];
+    next.activity = [];
     next.reactionsByRecordId = {};
-    next.cheeredActivityIds = [];
   }
   return next;
 }
@@ -73,9 +73,8 @@ export type BuddyStoreState = {
   nudgeDayKey: string | null;
   nudgeBusy: boolean;
   lastNudgeAt: string | null;
-  localActivity: BuddyActivityItem[];
+  activity: BuddyActivityItem[];
   reactionsByRecordId: Record<string, BuddyReaction[]>;
-  cheeredActivityIds: string[];
 };
 
 type BuddyStore = BuddyStoreState & {
@@ -88,13 +87,14 @@ type BuddyStore = BuddyStoreState & {
   removeBuddy: () => Promise<void>;
   blockBuddy: () => Promise<void>;
   refreshHome: () => Promise<void>;
+  refreshActivity: () => Promise<void>;
   reportPresence: (
     status: BuddyPresenceStatus,
     sessionLabel?: string,
   ) => Promise<void>;
   sendNudge: () => Promise<boolean>;
   reactToRecord: (recordId: string, reaction: BuddyReaction) => void;
-  cheerActivity: (activityId: string) => void;
+  cheerActivity: (activityId: string) => Promise<void>;
   reset: () => void;
 };
 
@@ -110,9 +110,8 @@ export const INITIAL_BUDDY_STATE: BuddyStoreState = {
   nudgeDayKey: null,
   nudgeBusy: false,
   lastNudgeAt: null,
-  localActivity: [],
+  activity: [],
   reactionsByRecordId: {},
-  cheeredActivityIds: [],
 };
 
 export const useBuddyStore = create<BuddyStore>((set, get) => ({
@@ -123,7 +122,7 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
       const state = await getBuddy();
       set(fromServer(state));
       if (state.status === "active") {
-        await get().refreshHome();
+        await Promise.all([get().refreshHome(), get().refreshActivity()]);
       }
     } catch {
       set({ loaded: true, busy: false });
@@ -164,7 +163,7 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
       const state = await acceptBuddyInvite(inviteId);
       set(fromServer(state));
       if (state.status === "active") {
-        await get().refreshHome();
+        await Promise.all([get().refreshHome(), get().refreshActivity()]);
       }
     } catch (error) {
       set({ busy: false });
@@ -227,6 +226,19 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
     }
   },
 
+  refreshActivity: async () => {
+    if (get().status !== "active") {
+      set({ activity: [] });
+      return;
+    }
+    try {
+      const { items } = await getBuddyActivity();
+      set({ activity: items });
+    } catch {
+      // Keep the last good feed if the request fails.
+    }
+  },
+
   reportPresence: async (status, sessionLabel) => {
     if (get().status !== "active") return;
     try {
@@ -251,23 +263,6 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
     set({ nudgeBusy: true });
     try {
       const result = await nudgeBuddy();
-      const person = get().person;
-      if (!person) {
-        set({ nudgeBusy: false });
-        return false;
-      }
-      const first = buddyFirstName(person.name);
-      const item: BuddyActivityItem = {
-        id: `nudge-${Date.now()}`,
-        section: "today",
-        timeLabel: new Date().toLocaleTimeString("en-US", {
-          hour: "numeric",
-          minute: "2-digit",
-        }),
-        kind: "nudge",
-        title: `You nudged ${first}`,
-        detail: `${result.used}/${result.limit} nudges used`,
-      };
       const home = get().home;
       set({
         nudgeBusy: false,
@@ -282,8 +277,8 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
               nudgeLimit: result.limit,
             }
           : home,
-        localActivity: [item, ...get().localActivity],
       });
+      await get().refreshActivity();
       return true;
     } catch (error) {
       if (error instanceof ApiError && error.status === 429) {
@@ -317,9 +312,26 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
     });
   },
 
-  cheerActivity: (activityId) => {
-    if (get().cheeredActivityIds.includes(activityId)) return;
-    set({ cheeredActivityIds: [...get().cheeredActivityIds, activityId] });
+  cheerActivity: async (activityId) => {
+    if (get().status !== "active") return;
+    const match = get().activity.find((item) => item.id === activityId);
+    if (!match?.canCheer || match.cheered) return;
+
+    set({
+      activity: get().activity.map((item) =>
+        item.id === activityId ? { ...item, cheered: true } : item,
+      ),
+    });
+    try {
+      await cheerBuddyActivity(activityId);
+    } catch (error) {
+      set({
+        activity: get().activity.map((item) =>
+          item.id === activityId ? { ...item, cheered: false } : item,
+        ),
+      });
+      throw error;
+    }
   },
 
   reset: () => set({ ...INITIAL_BUDDY_STATE }),

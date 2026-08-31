@@ -8,6 +8,8 @@ import {
   getBuddyHome,
   nudgeBuddy,
   personFromApi,
+  cheerBuddyActivity,
+  getBuddyActivity,
   registerBuddyPushToken,
   searchBuddies,
   setBuddyPresence,
@@ -234,6 +236,51 @@ describe("buddy api", () => {
     expect(result).toEqual({ used: 1, left: 2, limit: 3 });
     expect(String(fetchMock.mock.calls[0][0])).toContain("/buddy/nudge");
     expect(fetchMock.mock.calls[0][1]?.method).toBe("POST");
+  });
+
+  it("loads activity and cheers a completed workout", async () => {
+    const activityId = "completed:dave:2026-08-31";
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        items: [
+          {
+            id: activityId,
+            section: "today",
+            time_label: "3:10 PM",
+            kind: "completed",
+            title: "Dave completed Upper Body",
+            detail: "2 exercises · 2 sets",
+            can_cheer: true,
+            cheered: false,
+          },
+        ],
+      }),
+    );
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ id: activityId, cheered: true }),
+    );
+
+    const feed = await getBuddyActivity();
+    expect(feed.items).toEqual([
+      {
+        id: activityId,
+        section: "today",
+        timeLabel: "3:10 PM",
+        kind: "completed",
+        title: "Dave completed Upper Body",
+        detail: "2 exercises · 2 sets",
+        canCheer: true,
+        cheered: false,
+      },
+    ]);
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/buddy/activity");
+
+    const cheer = await cheerBuddyActivity(activityId);
+    expect(cheer).toEqual({ id: activityId, cheered: true });
+    expect(String(fetchMock.mock.calls[1][0])).toContain(
+      `/buddy/activity/${encodeURIComponent(activityId)}/cheer`,
+    );
+    expect(fetchMock.mock.calls[1][1]?.method).toBe("POST");
   });
 
   it("posts the push token under /buddy/push-token", async () => {

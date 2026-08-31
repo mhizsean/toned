@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from "react-native";
 import { getErrorMessage } from "../../api/errors";
-import { DAILY_NUDGE_LIMIT, getBuddySnapshot } from "../../data/buddySnapshots";
+import { DAILY_NUDGE_LIMIT } from "../../data/buddySnapshots";
 import { useBuddyStore } from "../../store/buddyStore";
 import type { BuddyPerson, BuddyReaction, BuddyRecord } from "../../types/buddy";
 import { confirmDestructive } from "../../utils/alerts";
@@ -37,20 +37,19 @@ function mergeReactions(
 }
 
 export default function BuddyActiveView({ person, tabBarInset }: Props) {
-  const snapshot = useMemo(() => getBuddySnapshot(person.id), [person.id]);
   const home = useBuddyStore((state) => state.home);
   const nudgesUsed = useBuddyStore((state) => state.nudgesUsed);
   const lastNudgeAt = useBuddyStore((state) => state.lastNudgeAt);
   const nudgeDayKey = useBuddyStore((state) => state.nudgeDayKey);
   const nudgeBusy = useBuddyStore((state) => state.nudgeBusy);
-  const localActivity = useBuddyStore((state) => state.localActivity);
+  const activity = useBuddyStore((state) => state.activity);
   const reactionsByRecordId = useBuddyStore(
     (state) => state.reactionsByRecordId,
   );
-  const cheeredActivityIds = useBuddyStore((state) => state.cheeredActivityIds);
   const sendNudge = useBuddyStore((state) => state.sendNudge);
   const reactToRecord = useBuddyStore((state) => state.reactToRecord);
   const cheerActivity = useBuddyStore((state) => state.cheerActivity);
+  const refreshActivity = useBuddyStore((state) => state.refreshActivity);
   const removeBuddy = useBuddyStore((state) => state.removeBuddy);
   const blockBuddy = useBuddyStore((state) => state.blockBuddy);
 
@@ -71,7 +70,6 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
   const buddyRecords = (home?.buddyRecords ?? []).map((record) =>
     mergeReactions(record, reactionsByRecordId[record.id]),
   );
-  const activity = [...localActivity, ...snapshot.activity];
   const updatedAgo = home?.updatedAt ? formatTimeAgo(home.updatedAt) : "";
   const updatedLabel = lastNudgeAt
     ? `Last updated ${formatTimeAgo(lastNudgeAt)}`
@@ -93,6 +91,20 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
           getErrorMessage(error, "Please try again."),
         );
       });
+  };
+
+  const handleCheer = (activityId: string) => {
+    void cheerActivity(activityId).catch((error: unknown) => {
+      Alert.alert(
+        "Couldn't send cheer",
+        getErrorMessage(error, "Please try again."),
+      );
+    });
+  };
+
+  const openActivity = () => {
+    setActivityOpen(true);
+    void refreshActivity();
   };
 
   const runPairingAction = (action: () => Promise<void>) => {
@@ -132,7 +144,7 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
           }
           onNudge={handleNudge}
           onMore={() => setMoreOpen(true)}
-          onViewActivity={() => setActivityOpen(true)}
+          onViewActivity={openActivity}
           onViewLeaderboard={() =>
             scrollRef.current?.scrollTo({
               y: weekOffset.current,
@@ -164,9 +176,8 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
       <BuddyActivitySheet
         visible={activityOpen}
         items={activity}
-        cheeredIds={cheeredActivityIds}
         onClose={() => setActivityOpen(false)}
-        onCheer={cheerActivity}
+        onCheer={handleCheer}
       />
       <BuddyMoreSheet
         visible={moreOpen}

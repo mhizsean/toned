@@ -77,4 +77,4 @@ export {
   toggleBuddyRecordReaction,
   unregisterBuddyPushToken,
 } from "./buddy";
-export type { BuddyInviteTarget, BuddyNudgeResult } from "./buddy";
+export type { BuddyInviteTarget, BuddyNudgeResult, BuddyCheerResult } from "./buddy";

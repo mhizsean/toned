@@ -15,7 +15,6 @@ import BottomSheet from "../BottomSheet";
 type Props = {
   visible: boolean;
   items: BuddyActivityItem[];
-  cheeredIds: string[];
   onClose: () => void;
   onCheer: (activityId: string) => void;
 };
@@ -34,7 +33,6 @@ function titleColor(kind: BuddyActivityKind, colors: ColorScheme) {
 export default function BuddyActivitySheet({
   visible,
   items,
-  cheeredIds,
   onClose,
   onCheer,
 }: Props) {
@@ -62,7 +60,6 @@ export default function BuddyActivitySheet({
           <Section
             label={SECTION_LABEL.today}
             items={today}
-            cheeredIds={cheeredIds}
             onCheer={onCheer}
             s={s}
             colors={colors}
@@ -70,7 +67,6 @@ export default function BuddyActivitySheet({
           <Section
             label={SECTION_LABEL.week}
             items={week}
-            cheeredIds={cheeredIds}
             onCheer={onCheer}
             s={s}
             colors={colors}
@@ -87,14 +83,12 @@ export default function BuddyActivitySheet({
 function Section({
   label,
   items,
-  cheeredIds,
   onCheer,
   s,
   colors,
 }: {
   label: string;
   items: BuddyActivityItem[];
-  cheeredIds: string[];
   onCheer: (activityId: string) => void;
   s: ReturnType<typeof createStyles>;
   colors: ColorScheme;
@@ -113,11 +107,11 @@ function Section({
             {item.detail ? <Text style={s.itemDetail}>{item.detail}</Text> : null}
             {item.canCheer ? (
               <TouchableOpacity
-                style={[
-                  s.cheer,
-                  cheeredIds.includes(item.id) && s.cheerOn,
-                ]}
-                onPress={() => onCheer(item.id)}
+                style={[s.cheer, item.cheered && s.cheerOn]}
+                onPress={() => {
+                  if (!item.cheered) onCheer(item.id);
+                }}
+                disabled={item.cheered}
                 testID={`buddy-cheer-${item.id}`}
               >
                 <Text style={s.cheerLabel}>👏</Text>
