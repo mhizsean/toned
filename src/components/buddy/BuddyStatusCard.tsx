@@ -21,6 +21,7 @@ type Props = {
   updatedAgo: string;
   streakDays: number;
   nudgesUsed: number;
+  nudgeLimit?: number;
   nudgeDisabled: boolean;
   onNudge: () => void;
   onMore: () => void;
@@ -35,6 +36,7 @@ export default function BuddyStatusCard({
   updatedAgo,
   streakDays,
   nudgesUsed,
+  nudgeLimit,
   nudgeDisabled,
   onNudge,
   onMore,
@@ -83,7 +85,7 @@ export default function BuddyStatusCard({
       <View style={s.actions}>
         <View style={s.nudgeWrap}>
           <AuthPrimaryButton
-            label={`💪 ${nextNudgeLabel(nudgesUsed)}`}
+            label={`💪 ${nextNudgeLabel(nudgesUsed, nudgeLimit)}`}
             onPress={onNudge}
             disabled={nudgeDisabled}
             testID="buddy-nudge"

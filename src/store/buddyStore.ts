@@ -6,12 +6,16 @@ import {
   createBuddyInvite,
   declineBuddyInvite,
   getBuddy,
+  getBuddyHome,
   removeBuddy as apiRemoveBuddy,
+  setBuddyPresence,
   type BuddyInviteTarget,
 } from "../api/buddy";
+import type { BuddyPresenceStatus } from "../api/types/buddy";
 import { DAILY_NUDGE_LIMIT } from "../data/buddySnapshots";
 import type {
   BuddyActivityItem,
+  BuddyHome,
   BuddyPerson,
   BuddyReaction,
   BuddyState,
@@ -33,6 +37,7 @@ export type BuddyStoreState = {
   declinedNotice: boolean;
   loaded: boolean;
   busy: boolean;
+  home: BuddyHome | null;
   nudgesUsed: number;
   nudgeDayKey: string | null;
   lastNudgeAt: string | null;
@@ -50,6 +55,11 @@ type BuddyStore = BuddyStoreState & {
   dismissDeclinedNotice: () => void;
   removeBuddy: () => Promise<void>;
   blockBuddy: () => Promise<void>;
+  refreshHome: () => Promise<void>;
+  reportPresence: (
+    status: BuddyPresenceStatus,
+    sessionLabel?: string,
+  ) => Promise<void>;
   sendNudge: () => boolean;
   reactToRecord: (recordId: string, reaction: BuddyReaction) => void;
   cheerActivity: (activityId: string) => void;
@@ -63,6 +73,7 @@ export const INITIAL_BUDDY_STATE: BuddyStoreState = {
   declinedNotice: false,
   loaded: false,
   busy: false,
+  home: null,
   nudgesUsed: 0,
   nudgeDayKey: null,
   lastNudgeAt: null,
@@ -91,6 +102,7 @@ function fromServer(state: BuddyState): Partial<BuddyStoreState> {
     busy: false,
   };
   if (state.status !== "active") {
+    next.home = null;
     next.nudgesUsed = 0;
     next.lastNudgeAt = null;
     next.localActivity = [];
@@ -100,6 +112,14 @@ function fromServer(state: BuddyState): Partial<BuddyStoreState> {
   return next;
 }
 
+function applyHome(home: BuddyHome): Partial<BuddyStoreState> {
+  return {
+    home,
+    person: home.person,
+    nudgesUsed: home.nudgesUsed,
+  };
+}
+
 export const useBuddyStore = create<BuddyStore>((set, get) => ({
   ...INITIAL_BUDDY_STATE,
 
@@ -107,6 +127,9 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
     try {
       const state = await getBuddy();
       set(fromServer(state));
+      if (state.status === "active") {
+        await get().refreshHome();
+      }
     } catch {
       set({ loaded: true, busy: false });
     }
@@ -145,6 +168,9 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
     try {
       const state = await acceptBuddyInvite(inviteId);
       set(fromServer(state));
+      if (state.status === "active") {
+        await get().refreshHome();
+      }
     } catch (error) {
       set({ busy: false });
       throw error;
@@ -190,6 +216,29 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
     } catch (error) {
       set({ busy: false });
       throw error;
+    }
+  },
+
+  refreshHome: async () => {
+    if (get().status !== "active") {
+      set({ home: null });
+      return;
+    }
+    try {
+      const home = await getBuddyHome();
+      set(applyHome(home));
+    } catch {
+      set({ home: null });
+    }
+  },
+
+  reportPresence: async (status, sessionLabel) => {
+    if (get().status !== "active") return;
+    try {
+      const home = await setBuddyPresence(status, sessionLabel);
+      set(applyHome(home));
+    } catch {
+      // Offline or unpaired — training still continues locally.
     }
   },
 

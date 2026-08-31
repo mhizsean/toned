@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+  buddyHomeFromApi,
   buddyStateFromApi,
   createBuddyInvite,
   getBuddy,
+  getBuddyHome,
   personFromApi,
   registerBuddyPushToken,
   searchBuddies,
+  setBuddyPresence,
   toggleBuddyRecordReaction,
 } from "../buddy";
 import { clearAuthTokens, setAuthTokens } from "../tokenStorage";
@@ -122,6 +125,103 @@ describe("buddy api", () => {
     expect(inviteInit?.method).toBe("POST");
     expect(JSON.parse(String(inviteInit?.body))).toEqual({
       username: "davefitness",
+    });
+  });
+
+  it("maps paired home and never copies email", () => {
+    const home = buddyHomeFromApi({
+      person: {
+        ...publicDave,
+        email: "secret@example.com",
+      } as BuddyPersonPublic,
+      training_status: "in_progress",
+      session_label: "Upper Body",
+      updated_at: "2026-08-31T15:00:00.000Z",
+      streak_days: 7,
+      your_week_sessions: 2,
+      buddy_week_sessions: 3,
+      your_records: [],
+      buddy_records: [
+        {
+          id: "buddy:dave:squat",
+          owner: "buddy",
+          exercise: "Back Squat",
+          primary: "125kg",
+          achieved_on: "2026-08-24",
+          ago: "1 week ago",
+          reactions: ["fire"],
+        },
+      ],
+      nudges_used: 1,
+      nudges_left: 2,
+      nudge_limit: 3,
+    });
+
+    expect(home.person).not.toHaveProperty("email");
+    expect(home).toMatchObject({
+      trainingStatus: "in_progress",
+      sessionLabel: "Upper Body",
+      streakDays: 7,
+      buddyWeekSessions: 3,
+      nudgesUsed: 1,
+      nudgeLimit: 3,
+    });
+    expect(home.buddyRecords[0]).toEqual({
+      id: "buddy:dave:squat",
+      owner: "buddy",
+      exercise: "Back Squat",
+      primary: "125kg",
+      ago: "1 week ago",
+      reactions: ["fire"],
+    });
+  });
+
+  it("loads home and posts presence", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        person: publicDave,
+        training_status: "not_started",
+        session_label: "",
+        updated_at: null,
+        streak_days: 0,
+        your_week_sessions: 0,
+        buddy_week_sessions: 0,
+        your_records: [],
+        buddy_records: [],
+        nudges_used: 0,
+        nudges_left: 3,
+        nudge_limit: 3,
+      }),
+    );
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        person: publicDave,
+        training_status: "in_progress",
+        session_label: "Upper Body",
+        updated_at: "2026-08-31T15:00:00.000Z",
+        streak_days: 0,
+        your_week_sessions: 0,
+        buddy_week_sessions: 0,
+        your_records: [],
+        buddy_records: [],
+        nudges_used: 0,
+        nudges_left: 3,
+        nudge_limit: 3,
+      }),
+    );
+
+    const home = await getBuddyHome();
+    expect(home.trainingStatus).toBe("not_started");
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/buddy/home");
+
+    const presence = await setBuddyPresence("started", "Upper Body");
+    expect(presence.trainingStatus).toBe("in_progress");
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(String(url)).toContain("/buddy/presence");
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      status: "started",
+      session_label: "Upper Body",
     });
   });
 

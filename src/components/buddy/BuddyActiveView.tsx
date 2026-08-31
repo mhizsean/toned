@@ -1,9 +1,8 @@
 import { useMemo, useRef, useState } from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from "react-native";
 import { getErrorMessage } from "../../api/errors";
-import { getBuddySnapshot } from "../../data/buddySnapshots";
+import { DAILY_NUDGE_LIMIT, getBuddySnapshot } from "../../data/buddySnapshots";
 import { useBuddyStore } from "../../store/buddyStore";
-import { useWorkoutStore } from "../../store/workoutStore";
 import type { BuddyPerson, BuddyReaction, BuddyRecord } from "../../types/buddy";
 import { confirmDestructive } from "../../utils/alerts";
 import {
@@ -11,9 +10,7 @@ import {
   formatTimeAgo,
   nudgesLeft,
   rankWeekSessions,
-  recordsFromSessions,
 } from "../../utils/buddy";
-import { buildWeekProgress } from "../../utils/homeWeek";
 import BuddyActivitySheet from "./BuddyActivitySheet";
 import BuddyMoreSheet from "./BuddyMoreSheet";
 import BuddyNudgeSentModal from "./BuddyNudgeSentModal";
@@ -40,7 +37,7 @@ function mergeReactions(
 
 export default function BuddyActiveView({ person, tabBarInset }: Props) {
   const snapshot = useMemo(() => getBuddySnapshot(person.id), [person.id]);
-  const sessions = useWorkoutStore((state) => state.sessions);
+  const home = useBuddyStore((state) => state.home);
   const nudgesUsed = useBuddyStore((state) => state.nudgesUsed);
   const lastNudgeAt = useBuddyStore((state) => state.lastNudgeAt);
   const localActivity = useBuddyStore((state) => state.localActivity);
@@ -60,22 +57,25 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
   const scrollRef = useRef<ScrollView>(null);
   const weekOffset = useRef(0);
 
-  const yourCount = buildWeekProgress(sessions).completedCount;
   const weekRows = rankWeekSessions(
-    yourCount,
-    snapshot.weekSessions,
+    home?.yourWeekSessions ?? 0,
+    home?.buddyWeekSessions ?? 0,
     buddyFirstName(person.name),
   );
-  const yourRecords = recordsFromSessions(sessions).map((record) =>
+  const yourRecords = (home?.yourRecords ?? []).map((record) =>
     mergeReactions(record, reactionsByRecordId[record.id]),
   );
-  const buddyRecords = snapshot.records.map((record) =>
+  const buddyRecords = (home?.buddyRecords ?? []).map((record) =>
     mergeReactions(record, reactionsByRecordId[record.id]),
   );
   const activity = [...localActivity, ...snapshot.activity];
+  const updatedAgo = home?.updatedAt ? formatTimeAgo(home.updatedAt) : "";
   const updatedLabel = lastNudgeAt
     ? `Last updated ${formatTimeAgo(lastNudgeAt)}`
-    : "Last updated 5 min ago";
+    : home?.updatedAt
+      ? `Last updated ${formatTimeAgo(home.updatedAt)}`
+      : "";
+  const nudgeLimit = home?.nudgeLimit ?? DAILY_NUDGE_LIMIT;
 
   const handleNudge = () => {
     if (sendNudge()) setNudgeSent(true);
@@ -90,6 +90,14 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
     });
   };
 
+  if (!home) {
+    return (
+      <View style={s.loading} testID="buddy-home-loading">
+        <ActivityIndicator color="#C4A35A" />
+      </View>
+    );
+  }
+
   return (
     <>
       <ScrollView
@@ -99,12 +107,13 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
       >
         <BuddyStatusCard
           person={person}
-          trainingStatus={snapshot.trainingStatus}
-          sessionLabel={snapshot.sessionLabel}
-          updatedAgo={snapshot.updatedAgo}
-          streakDays={snapshot.streakDays}
+          trainingStatus={home.trainingStatus}
+          sessionLabel={home.sessionLabel}
+          updatedAgo={updatedAgo}
+          streakDays={home.streakDays}
           nudgesUsed={nudgesUsed}
-          nudgeDisabled={nudgesLeft(nudgesUsed) <= 0}
+          nudgeLimit={nudgeLimit}
+          nudgeDisabled={nudgesLeft(nudgesUsed, nudgeLimit) <= 0}
           onNudge={handleNudge}
           onMore={() => setMoreOpen(true)}
           onViewActivity={() => setActivityOpen(true)}
@@ -180,5 +189,11 @@ const s = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 16,
     gap: 16,
+  },
+  loading: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingTop: 48,
   },
 });

@@ -6,15 +6,19 @@ import {
   createBuddyInvite,
   declineBuddyInvite,
   getBuddy,
+  getBuddyHome,
   removeBuddy,
+  setBuddyPresence,
 } from "../../api/buddy";
 import { ApiError } from "../../api/errors";
 import { MOCK_BUDDY_USERS } from "../../data/buddyDirectory";
-import type { BuddyState } from "../../types/buddy";
+import type { BuddyHome, BuddyState } from "../../types/buddy";
 import { INITIAL_BUDDY_STATE, useBuddyStore } from "../buddyStore";
 
 jest.mock("../../api/buddy", () => ({
   getBuddy: jest.fn(),
+  getBuddyHome: jest.fn(),
+  setBuddyPresence: jest.fn(),
   createBuddyInvite: jest.fn(),
   cancelBuddyInvite: jest.fn(),
   acceptBuddyInvite: jest.fn(),
@@ -63,16 +67,38 @@ function activeAlex(): BuddyState {
   };
 }
 
+function alexHome(overrides: Partial<BuddyHome> = {}): BuddyHome {
+  return {
+    person: alex,
+    trainingStatus: "not_started",
+    sessionLabel: "",
+    updatedAt: null,
+    streakDays: 2,
+    yourWeekSessions: 0,
+    buddyWeekSessions: 1,
+    yourRecords: [],
+    buddyRecords: [],
+    nudgesUsed: 0,
+    nudgesLeft: 3,
+    nudgeLimit: 3,
+    ...overrides,
+  };
+}
+
 describe("buddyStore", () => {
   beforeEach(() => {
     useBuddyStore.getState().reset();
     jest.mocked(getBuddy).mockReset();
+    jest.mocked(getBuddyHome).mockReset();
+    jest.mocked(setBuddyPresence).mockReset();
     jest.mocked(createBuddyInvite).mockReset();
     jest.mocked(cancelBuddyInvite).mockReset();
     jest.mocked(acceptBuddyInvite).mockReset();
     jest.mocked(declineBuddyInvite).mockReset();
     jest.mocked(removeBuddy).mockReset();
     jest.mocked(blockBuddy).mockReset();
+    jest.mocked(getBuddyHome).mockResolvedValue(alexHome());
+    jest.mocked(setBuddyPresence).mockResolvedValue(alexHome());
   });
 
   it("hydrates from GET /buddy", async () => {
@@ -131,10 +157,59 @@ describe("buddyStore", () => {
     jest.mocked(acceptBuddyInvite).mockResolvedValue(activeAlex());
     await useBuddyStore.getState().acceptInvite();
     expect(acceptBuddyInvite).toHaveBeenCalledWith("inv-2");
+    expect(getBuddyHome).toHaveBeenCalled();
     expect(useBuddyStore.getState().status).toBe("active");
+    expect(useBuddyStore.getState().home?.person.id).toBe(alex.id);
     expect(await useBuddyStore.getState().invite({ username: "davefitness" })).toBe(
       false,
     );
+  });
+
+  it("loads paired home after GET /buddy when active", async () => {
+    jest.mocked(getBuddy).mockResolvedValue(activeAlex());
+    jest.mocked(getBuddyHome).mockResolvedValue(
+      alexHome({
+        trainingStatus: "in_progress",
+        sessionLabel: "Upper Body",
+        streakDays: 7,
+      }),
+    );
+    await useBuddyStore.getState().refresh();
+    expect(getBuddyHome).toHaveBeenCalled();
+    expect(useBuddyStore.getState().home).toMatchObject({
+      trainingStatus: "in_progress",
+      sessionLabel: "Upper Body",
+      streakDays: 7,
+    });
+  });
+
+  it("posts presence and stores the returned home", async () => {
+    useBuddyStore.setState({ ...activeAlex(), loaded: true });
+    jest.mocked(setBuddyPresence).mockResolvedValue(
+      alexHome({
+        trainingStatus: "in_progress",
+        sessionLabel: "Upper Body",
+      }),
+    );
+    await useBuddyStore.getState().reportPresence("started", "Upper Body");
+    expect(setBuddyPresence).toHaveBeenCalledWith("started", "Upper Body");
+    expect(useBuddyStore.getState().home?.trainingStatus).toBe("in_progress");
+  });
+
+  it("skips presence when unpaired", async () => {
+    await useBuddyStore.getState().reportPresence("started", "Upper Body");
+    expect(setBuddyPresence).not.toHaveBeenCalled();
+  });
+
+  it("clears home after remove", async () => {
+    useBuddyStore.setState({
+      ...activeAlex(),
+      loaded: true,
+      home: alexHome(),
+    });
+    jest.mocked(removeBuddy).mockResolvedValue(noneState());
+    await useBuddyStore.getState().removeBuddy();
+    expect(useBuddyStore.getState().home).toBeNull();
   });
 
   it("declines an incoming invite", async () => {

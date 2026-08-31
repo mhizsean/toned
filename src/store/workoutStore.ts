@@ -29,7 +29,7 @@ import {
   upsertDaySchedule as apiUpsertDaySchedule,
 } from '../api/schedule';
 import type { ApiDaySchedule, ScheduleResponse } from '../api/types/schedule';
-import { DAYS } from '../constants/planning';
+import { DAYS, getToday } from '../constants/planning';
 import {
   createCustomExercise as apiCreateCustomExercise,
   deleteCustomExercise as apiDeleteCustomExercise,
@@ -37,6 +37,7 @@ import {
   updateCustomExercise as apiUpdateCustomExercise,
 } from '../api/exercises';
 import { useProfileStore } from './profileStore';
+import { useBuddyStore } from './buddyStore';
 import { migrateDaySchedule, isDayConfigured } from '../data/exerciseTypes';
 import { isFinishedForToday, hasSessionsForDay } from '../utils/todayWorkout';
 import { getCalendarDayKey } from '../utils/sessionHistory';
@@ -438,6 +439,8 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     await AsyncStorage.removeItem(FINISHED_FOR_TODAY_KEY).catch((e) => {
       console.error('Failed to clear finished-for-today state', e);
     });
+    const focus = get().weeklySchedule[getToday()]?.focuses?.[0]?.trim();
+    void useBuddyStore.getState().reportPresence('started', focus || undefined);
   },
 
   addExercise: (name) => {
@@ -530,11 +533,13 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     await AsyncStorage.setItem('toned_sessions', JSON.stringify(updated));
     await persistActiveSession(null);
     await AsyncStorage.setItem(FINISHED_FOR_TODAY_KEY, finishedForTodayDate);
+    void useBuddyStore.getState().reportPresence('finished');
   },
 
   discardSession: () => {
     set({ activeSession: null, sessionSheetOpen: false });
     persistActiveSession(null);
+    void useBuddyStore.getState().reportPresence('finished');
   },
 
   deleteSessionsForDay: async (dayKey: string) => {

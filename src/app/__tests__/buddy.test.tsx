@@ -15,6 +15,7 @@ import {
   createBuddyInvite,
   declineBuddyInvite,
   getBuddy,
+  getBuddyHome,
   removeBuddy,
   searchBuddies,
 } from "../../api/buddy";
@@ -22,7 +23,7 @@ import { ThemeProvider } from "../../context/ThemeContext";
 import { MOCK_BUDDY_USERS } from "../../data/buddyDirectory";
 import { useBuddyStore } from "../../store/buddyStore";
 import { useProfileStore } from "../../store/profileStore";
-import type { BuddyPerson, BuddyState } from "../../types/buddy";
+import type { BuddyHome, BuddyPerson, BuddyState } from "../../types/buddy";
 import { EMPTY_PROFILE } from "../../types/profile";
 import { promptSignIn } from "../../utils/alerts";
 import BuddyScreen from "../buddy";
@@ -49,6 +50,7 @@ jest.mock("expo-router", () => {
 jest.mock("../../api/buddy", () => ({
   searchBuddies: jest.fn(async () => ({ users: [] })),
   getBuddy: jest.fn(),
+  getBuddyHome: jest.fn(),
   createBuddyInvite: jest.fn(),
   cancelBuddyInvite: jest.fn(),
   acceptBuddyInvite: jest.fn(),
@@ -101,6 +103,45 @@ function noneState(overrides: Partial<BuddyState> = {}): BuddyState {
   };
 }
 
+function homeFor(
+  person: BuddyPerson,
+  overrides: Partial<BuddyHome> = {},
+): BuddyHome {
+  return {
+    person,
+    trainingStatus: "not_started",
+    sessionLabel: "",
+    updatedAt: null,
+    streakDays: 0,
+    yourWeekSessions: 0,
+    buddyWeekSessions: 0,
+    yourRecords: [],
+    buddyRecords: [],
+    nudgesUsed: 0,
+    nudgesLeft: 3,
+    nudgeLimit: 3,
+    ...overrides,
+  };
+}
+
+const ALEX_PRESS: BuddyHome["buddyRecords"][number] = {
+  id: "buddy:alex:press",
+  owner: "buddy",
+  exercise: "Bench Press",
+  primary: "70kg",
+  ago: "5 days ago",
+  reactions: [],
+};
+
+const DAVE_SQUAT: BuddyHome["buddyRecords"][number] = {
+  id: "buddy:dave:squat",
+  owner: "buddy",
+  exercise: "Back Squat",
+  primary: "125kg",
+  ago: "1 week ago",
+  reactions: ["fire"],
+};
+
 const dave = asSearchHit(MOCK_BUDDY_USERS[0]);
 const rita = asSearchHit(MOCK_BUDDY_USERS[1]);
 const alex = asSearchHit(MOCK_BUDDY_USERS[2]);
@@ -124,6 +165,13 @@ describe("BuddyScreen", () => {
     );
     jest.mocked(searchBuddies).mockResolvedValue({ users: [] });
     jest.mocked(getBuddy).mockResolvedValue(noneState());
+    jest.mocked(getBuddyHome).mockImplementation(async () => {
+      const person = useBuddyStore.getState().person ?? dave;
+      return homeFor(
+        person,
+        person.id === "alex" ? { buddyRecords: [ALEX_PRESS] } : {},
+      );
+    });
   });
 
   it("shows the empty invite state", async () => {
@@ -294,6 +342,16 @@ describe("BuddyScreen", () => {
       inviteId: null,
       declinedNotice: false,
     });
+    jest.mocked(getBuddyHome).mockResolvedValue(
+      homeFor(dave, {
+        trainingStatus: "in_progress",
+        sessionLabel: "Upper Body",
+        updatedAt: new Date(Date.now() - 45 * 60_000).toISOString(),
+        streakDays: 7,
+        buddyWeekSessions: 3,
+        buddyRecords: [DAVE_SQUAT],
+      }),
+    );
     renderBuddy();
 
     await waitFor(() => screen.getByTestId("buddy-status-card"));
