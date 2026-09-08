@@ -1,5 +1,7 @@
 import { apiRequest } from "./client";
 import type {
+  AddTemplateToPlanRequest,
+  AddTemplateToPlanResponse,
   ApiSessionTemplate,
   ApiSessionTemplateCreate,
   ApiSessionTemplateList,
@@ -56,4 +58,14 @@ export async function deleteTemplate(templateId: string): Promise<void> {
   await apiRequest<null>(`/templates/${encodeURIComponent(templateId)}`, {
     method: "DELETE",
   });
+}
+
+export async function addTemplateToPlan(
+  templateId: string,
+  body: AddTemplateToPlanRequest,
+): Promise<AddTemplateToPlanResponse> {
+  return apiRequest<AddTemplateToPlanResponse>(
+    `/templates/${encodeURIComponent(templateId)}/add-to-plan`,
+    { method: "POST", body },
+  );
 }

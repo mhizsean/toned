@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { useEffect, useMemo, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { goBack, sessionsHref } from "../utils/navigation";
 import { Ionicons } from "@expo/vector-icons";
 import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
@@ -130,11 +130,7 @@ export default function EditSessionTemplateScreen() {
   }
 
   const leaveEdit = () => {
-    if (id) {
-      router.replace(templateReturn);
-      return;
-    }
-    router.replace(sessionsHref(typeof fromTab === "string" ? fromTab : undefined));
+    goBack(id ? templateReturn : sessionsHref(typeof fromTab === "string" ? fromTab : undefined));
   };
 
   const discardAndLeave = () => {
@@ -298,10 +294,7 @@ export default function EditSessionTemplateScreen() {
         : Math.max(template.durationMin, Math.round(nextExercises.length * 2)),
     };
     await saveTemplate(updated);
-    router.replace({
-      pathname: "/session-template",
-      params: { id: template.id, fromTab },
-    });
+    goBack(templateReturn);
   };
 
   return (
@@ -314,9 +307,7 @@ export default function EditSessionTemplateScreen() {
         >
           <Ionicons name="chevron-back" size={22} color={colors.text} />
         </TouchableOpacity>
-        <Text style={s.topTitle}>
-          {isCardio ? "Edit Protocol" : "Edit Template"}
-        </Text>
+        <Text style={s.topTitle}>Edit Template</Text>
         <View style={s.unsavedWrap} testID="edit-template-unsaved">
           {isDirty ? (
             <>

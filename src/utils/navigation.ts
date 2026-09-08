@@ -15,3 +15,11 @@ export function sessionsHref(tab?: string): Href {
   }
   return "/sessions";
 }
+
+/**
+ * Leave template detail without popping tab history.
+ * Edit is a sibling tab, so router.back() can return to the editor.
+ */
+export function leaveTemplateScreen(fromTab?: string) {
+  router.replace(typeof fromTab === "string" ? sessionsHref(fromTab) : "/");
+}

@@ -3,6 +3,8 @@ import type {
   SessionTemplateCategory,
   SessionTemplateExercise,
 } from "../../data/sessionTemplates";
+import type { DayType } from "../../types";
+import type { ScheduleResponse } from "./schedule";
 
 export type ApiTemplateCategory = SessionTemplateCategory;
 export type ApiTemplateSource = "system" | "user";
@@ -62,6 +64,20 @@ export type ApiSessionTemplateUpdate = {
   category?: ApiTemplateCategory;
   duration_min?: number;
   exercises?: ApiTemplateExercise[];
+};
+
+export type AddToPlanMode = "merge" | "replace";
+export type PlanWeekday = "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat" | "Sun";
+
+export type AddTemplateToPlanRequest = {
+  day: PlanWeekday;
+  mode?: AddToPlanMode;
+  day_type?: DayType;
+};
+
+export type AddTemplateToPlanResponse = {
+  schedule: ScheduleResponse;
+  message: string;
 };
 
 export function templateFromApi(item: ApiSessionTemplate): SessionTemplate {

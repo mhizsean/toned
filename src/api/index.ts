@@ -48,6 +48,7 @@ export type * from "./types/schedule";
 export { getProfile, listAvatars, updateProfile } from "./profile";
 export type * from "./types/profile";
 export {
+  addTemplateToPlan,
   createTemplate,
   deleteTemplate,
   getTemplate,

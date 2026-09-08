@@ -172,6 +172,17 @@ describe("EditSessionTemplateScreen", () => {
 
     fireEvent.press(screen.getByTestId("edit-template-back"));
 
+    expect(router.back).toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("replaces to the template when cancel is pressed with no history", () => {
+    (router.canGoBack as jest.Mock).mockReturnValue(false);
+    renderEdit();
+
+    fireEvent.press(screen.getByTestId("edit-template-cancel"));
+
+    expect(router.back).not.toHaveBeenCalled();
     expect(router.replace).toHaveBeenCalledWith({
       pathname: "/session-template",
       params: { id: "glutes-legs-warmup", fromTab: undefined },
@@ -196,10 +207,8 @@ describe("EditSessionTemplateScreen", () => {
       useSessionTemplateStore.getState().overrides["glutes-legs-warmup"]
         ?.source,
     ).toBe("saved");
-    expect(router.replace).toHaveBeenCalledWith({
-      pathname: "/session-template",
-      params: { id: "glutes-legs-warmup", fromTab: undefined },
-    });
+    expect(router.back).toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it("adds an exercise from the picker", () => {
@@ -229,7 +238,7 @@ describe("EditSessionTemplateScreen", () => {
     mockUseLocalSearchParams.mockReturnValue({ id: "hiit-bike" });
     renderEdit();
 
-    expect(screen.getByText("Edit Protocol")).toBeTruthy();
+    expect(screen.getByText("Edit Template")).toBeTruthy();
     expect(screen.getByText("PROTOCOL")).toBeTruthy();
     expect(screen.getByTestId("edit-template-machine").props.value).toBe(
       "Assault Bike",
@@ -266,10 +275,8 @@ describe("EditSessionTemplateScreen", () => {
     expect(saved?.exercises[0]?.durationMin).toBe(3);
     expect(saved?.exercises[0]?.effortLabel).toBe("Speed");
     expect(saved?.exercises).toHaveLength(4);
-    expect(router.replace).toHaveBeenCalledWith({
-      pathname: "/session-template",
-      params: { id: "hiit-bike", fromTab: undefined },
-    });
+    expect(router.back).toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it("lets a cardio block use seconds and decimal speed", () => {

@@ -5,11 +5,12 @@ import {
   ScrollView,
   TouchableOpacity,
   Platform,
+  Alert,
 } from "react-native";
 import { useMemo, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
-import { goBack, sessionsHref } from "../utils/navigation";
+import { leaveTemplateScreen } from "../utils/navigation";
 import { Ionicons } from "@expo/vector-icons";
 import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
@@ -17,6 +18,7 @@ import { WorkoutSet } from "../types";
 import { pluralize } from "../utils/text";
 import RemoveTemplateModal from "../components/RemoveTemplateModal";
 import StartSessionModal from "../components/StartSessionModal";
+import AddTemplateToPlanModal from "../components/AddTemplateToPlanModal";
 import PrimaryButton from "../components/PrimaryButton";
 import {
   cardioProtocolSeconds,
@@ -27,8 +29,17 @@ import {
   uniqueTemplateExerciseNames,
 } from "../data/sessionTemplates";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
-import { promptSignIn, SIGN_IN_TO_EDIT_TEMPLATE, SIGN_IN_TO_SAVE_TEMPLATE } from "../utils/alerts";
+import { useWorkoutStore } from "../store/workoutStore";
+import { getErrorMessage } from "../api/errors";
+import {
+  promptSignIn,
+  SIGN_IN_TO_EDIT_TEMPLATE,
+  SIGN_IN_TO_SAVE_TEMPLATE,
+} from "../utils/alerts";
 import { beginSession } from "../utils/beginSession";
+import { commitTemplateToPlan } from "../utils/commitTemplateToPlan";
+import type { AddToPlanMode, PlanWeekday } from "../api/types/templates";
+import type { PlanDayType } from "../utils/addTemplateToPlan";
 
 export default function SessionTemplateScreen() {
   const { colors } = useTheme();
@@ -37,20 +48,22 @@ export default function SessionTemplateScreen() {
     id?: string;
     fromTab?: string;
   }>();
-  const sessionsBack = sessionsHref(
-    typeof fromTab === "string" ? fromTab : undefined,
-  );
+  const exitTemplate = () =>
+    leaveTemplateScreen(typeof fromTab === "string" ? fromTab : undefined);
   const overrides = useSessionTemplateStore((state) => state.overrides);
   const catalogue = useSessionTemplateStore((state) => state.catalogue);
   const getTemplate = useSessionTemplateStore((state) => state.getTemplate);
   const saveTemplate = useSessionTemplateStore((state) => state.saveTemplate);
   const removeTemplate = useSessionTemplateStore((state) => state.removeTemplate);
+  const weeklySchedule = useWorkoutStore((state) => state.weeklySchedule);
   const template = useMemo(
     () => getTemplate(id),
     [id, getTemplate, overrides, catalogue],
   );
   const [showRemoveModal, setShowRemoveModal] = useState(false);
   const [showStartModal, setShowStartModal] = useState(false);
+  const [showAddToPlanModal, setShowAddToPlanModal] = useState(false);
+  const [addToPlanBusy, setAddToPlanBusy] = useState(false);
 
   if (!template) {
     return (
@@ -58,7 +71,7 @@ export default function SessionTemplateScreen() {
         <View style={s.topBar}>
           <TouchableOpacity
             style={s.iconBtn}
-            onPress={() => goBack(sessionsBack)}
+            onPress={exitTemplate}
             testID="session-template-back"
           >
             <Ionicons name="chevron-back" size={22} color={colors.text} />
@@ -100,7 +113,38 @@ export default function SessionTemplateScreen() {
     const stillAvailable =
       useSessionTemplateStore.getState().getTemplate(templateId) != null;
     if (!stillAvailable) {
-      goBack(sessionsBack);
+      exitTemplate();
+    }
+  };
+
+  const confirmAddToPlan = async (input: {
+    day: PlanWeekday;
+    mode: AddToPlanMode;
+    dayType: PlanDayType;
+  }) => {
+    setAddToPlanBusy(true);
+    try {
+      const message = await commitTemplateToPlan({
+        template,
+        day: input.day,
+        mode: input.mode,
+        dayType: input.dayType,
+      });
+      setShowAddToPlanModal(false);
+      Alert.alert("Added to plan", message, [
+        { text: "OK" },
+        {
+          text: "View plan",
+          onPress: () => router.push("/plan"),
+        },
+      ]);
+    } catch (error: unknown) {
+      Alert.alert(
+        "Couldn't add to plan",
+        getErrorMessage(error, "Please try again."),
+      );
+    } finally {
+      setAddToPlanBusy(false);
     }
   };
 
@@ -109,7 +153,7 @@ export default function SessionTemplateScreen() {
       <View style={s.topBar}>
         <TouchableOpacity
           style={s.iconBtn}
-          onPress={() => goBack(sessionsBack)}
+          onPress={exitTemplate}
           testID="session-template-back"
         >
           <Ionicons name="chevron-back" size={22} color={colors.text} />
@@ -202,6 +246,17 @@ export default function SessionTemplateScreen() {
           onPress={() => setShowStartModal(true)}
           testID="session-template-start"
         />
+        <View>
+          <TouchableOpacity
+            style={s.addToPlanBtn}
+            onPress={() => setShowAddToPlanModal(true)}
+            testID="session-template-add-to-plan"
+          >
+            <Text style={[s.addToPlanBtnText, { color: colors.text }]}>
+              Add to plan
+            </Text>
+          </TouchableOpacity>
+        </View>
         <View style={s.secondaryRow}>
           <TouchableOpacity
             style={s.secondaryBtn}
@@ -250,6 +305,17 @@ export default function SessionTemplateScreen() {
         templateTitle={template.title}
         onCancel={() => setShowRemoveModal(false)}
         onConfirm={() => void confirmRemove()}
+      />
+      <AddTemplateToPlanModal
+        visible={showAddToPlanModal}
+        template={template}
+        weeklySchedule={weeklySchedule}
+        busy={addToPlanBusy}
+        onCancel={() => {
+          if (addToPlanBusy) return;
+          setShowAddToPlanModal(false);
+        }}
+        onConfirm={(input) => void confirmAddToPlan(input)}
       />
     </SafeAreaView>
   );
@@ -402,6 +468,21 @@ function createStyles(colors: ColorScheme) {
     secondaryBtnText: {
       fontFamily: fonts.bodySemi,
       fontSize: 14,
+      color: colors.text,
+    },
+    addToPlanBtn: {
+      borderRadius: radius.lg,
+      paddingVertical: 14,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    addToPlanBtnText: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 14,
+      fontWeight: "600",
       color: colors.text,
     },
     removeBtn: {

@@ -18,6 +18,15 @@ import { useSessionTemplateStore } from "../../store/sessionTemplateStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { TEST_SESSION_TEMPLATES, getTestTemplate } from "../../test-utils/sessionTemplateFixtures";
+import { addTemplateToPlan } from "../../api/templates";
+
+jest.mock("../../api/templates", () => {
+  const actual = jest.requireActual("../../api/templates") as object;
+  return {
+    ...actual,
+    addTemplateToPlan: jest.fn(),
+  };
+});
 
 const TEST_SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -367,7 +376,8 @@ describe("SessionTemplateScreen", () => {
     expect(
       useSessionTemplateStore.getState().getTemplate(customId),
     ).toBeUndefined();
-    expect(router.back).toHaveBeenCalled();
+    expect(router.replace).toHaveBeenCalledWith("/");
+    expect(router.back).not.toHaveBeenCalled();
   });
 
   it("unsaves an edited system template back to the original", async () => {
@@ -402,5 +412,81 @@ describe("SessionTemplateScreen", () => {
     renderDetail();
 
     expect(screen.getByText("SESSION NOT FOUND")).toBeTruthy();
+  });
+
+  it("leaves the template instead of returning to the editor", () => {
+    renderDetail();
+    fireEvent.press(screen.getByTestId("session-template-back"));
+
+    expect(router.replace).toHaveBeenCalledWith("/");
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it("returns to the sessions filter the template was opened from", () => {
+    mockUseLocalSearchParams.mockReturnValue({
+      id: "glutes-legs-warmup",
+      fromTab: "pre-workout",
+    });
+    renderDetail();
+    fireEvent.press(screen.getByTestId("session-template-back"));
+
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: "/sessions",
+      params: { tab: "pre-workout" },
+    });
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it("opens add-to-plan and copies the template onto a weekday", async () => {
+    renderDetail();
+    expect(screen.getByText("Add to plan")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("session-template-add-to-plan"));
+
+    expect(screen.getByTestId("add-template-to-plan-modal")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("add-to-plan-day-Mon"));
+    fireEvent.press(screen.getByTestId("add-to-plan-confirm"));
+    await flushPromises();
+
+    expect(addTemplateToPlan).not.toHaveBeenCalled();
+    expect(
+      useWorkoutStore.getState().weeklySchedule.Mon?.exercises.map((ex) => ex.name),
+    ).toContain("Glute Bridge (Bodyweight)");
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "Added to plan",
+      "Added to Mon (replace)",
+      expect.any(Array),
+    );
+  });
+
+  it("sends add-to-plan to the server when signed in", async () => {
+    useProfileStore.setState({ isSignedIn: true, profile: null });
+    jest.mocked(addTemplateToPlan).mockResolvedValue({
+      schedule: {
+        schedule: {
+          Wed: {
+            type: "gym",
+            focuses: ["Glutes & Legs"],
+            exercises: [{ id: null, name: "Bodyweight Squat" }],
+          },
+        },
+        updated_at: "2026-09-08T00:00:00Z",
+      },
+      message: "Added to Wed (merge)",
+    });
+
+    renderDetail();
+    fireEvent.press(screen.getByTestId("session-template-add-to-plan"));
+    fireEvent.press(screen.getByTestId("add-to-plan-day-Wed"));
+    fireEvent.press(screen.getByTestId("add-to-plan-confirm"));
+    await flushPromises();
+
+    expect(addTemplateToPlan).toHaveBeenCalledWith("glutes-legs-warmup", {
+      day: "Wed",
+      mode: "replace",
+      day_type: "gym",
+    });
+    expect(useWorkoutStore.getState().weeklySchedule.Wed?.exercises[0]?.name).toBe(
+      "Bodyweight Squat",
+    );
   });
 });

@@ -874,6 +874,34 @@ describe("workoutStore", () => {
         },
       });
     });
+
+    it("applies a cloud schedule snapshot without uploading it again", async () => {
+      await useWorkoutStore.getState().applyCloudSchedule({
+        schedule: {
+          Wed: {
+            type: "home",
+            focuses: ["Glutes & Legs"],
+            exercises: [{ id: null, name: "Bodyweight Squat" }],
+          },
+        },
+        updated_at: "2026-09-08T00:00:00Z",
+      });
+
+      expect(useWorkoutStore.getState().weeklySchedule.Wed).toEqual({
+        type: "home",
+        focuses: ["Glutes & Legs"],
+        exercises: [{ name: "Bodyweight Squat" }],
+      });
+      expect(JSON.parse((await AsyncStorage.getItem("toned_schedule"))!)).toEqual({
+        Wed: {
+          type: "home",
+          focuses: ["Glutes & Legs"],
+          exercises: [{ name: "Bodyweight Squat" }],
+        },
+      });
+      expect(apiReplaceSchedule).not.toHaveBeenCalled();
+      expect(apiUpsertDaySchedule).not.toHaveBeenCalled();
+    });
   });
 
   describe("resetAllData", () => {

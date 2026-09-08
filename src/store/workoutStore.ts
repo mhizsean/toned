@@ -157,6 +157,7 @@ type WorkoutStore = {
   }) => Promise<void>;
   weeklySchedule: WeeklySchedule;
   loadSchedule: () => void;
+  applyCloudSchedule: (schedule: ScheduleResponse) => Promise<void>;
   saveDaySchedule: (day: string, schedule: DaySchedule) => Promise<void>;
   clearDaySchedule: (day: string) => Promise<void>;
 };
@@ -1065,6 +1066,12 @@ loadSchedule: async () => {
   } finally {
     set({ scheduleLoaded: true });
   }
+},
+
+applyCloudSchedule: async (schedule) => {
+  const weeklySchedule = fromApiSchedule(schedule.schedule);
+  set({ weeklySchedule, scheduleLoaded: true });
+  await persistSchedule(weeklySchedule);
 },
 
 saveDaySchedule: async (day, schedule) => {

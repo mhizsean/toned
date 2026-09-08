@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { router } from "expo-router";
-import { goBack, sessionsHref } from "../navigation";
+import { goBack, leaveTemplateScreen, sessionsHref } from "../navigation";
 
 jest.mock("expo-router", () => ({
   router: {
@@ -40,5 +40,26 @@ describe("sessionsHref", () => {
 
   it("returns the sessions path without a filter", () => {
     expect(sessionsHref()).toBe("/sessions");
+  });
+});
+
+describe("leaveTemplateScreen", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("returns to sessions when opened from a sessions tab", () => {
+    leaveTemplateScreen("cardio");
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: "/sessions",
+      params: { tab: "cardio" },
+    });
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it("returns home when there is no sessions tab to restore", () => {
+    leaveTemplateScreen();
+    expect(router.replace).toHaveBeenCalledWith("/");
+    expect(router.back).not.toHaveBeenCalled();
   });
 });

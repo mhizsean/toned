@@ -390,7 +390,7 @@ function createStyles(colors: ColorScheme, isDark: boolean) {
       color: colors.subtext,
     },
     exTagTextToday: {
-      color: "#F5D9A8",
+      color: isDark ? "#F5D9A8" : "#92400E",
       fontSize: 12.5,
     },
     exTagMore: {
