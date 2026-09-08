@@ -19,6 +19,12 @@ import {
 } from "../../api/schedule";
 import { getLibrary as apiGetLibrary } from "../../api/library";
 import { listCustomExercises as apiListCustomExercises } from "../../api/exercises";
+import {
+  createWorkout as apiCreateWorkout,
+  deleteWorkout as apiDeleteWorkout,
+  listAllWorkouts as apiListAllWorkouts,
+} from "../../api/workouts";
+import type { WorkoutLogRead } from "../../api/types/workouts";
 
 jest.mock("../../api/schedule", () => ({
   getSchedule: jest.fn(async () => ({ schedule: {}, updated_at: null })),
@@ -39,6 +45,21 @@ jest.mock("../../api/exercises", () => ({
   deleteCustomExercise: jest.fn(),
   listCustomExercises: jest.fn(async () => []),
   updateCustomExercise: jest.fn(),
+}));
+
+jest.mock("../../api/workouts", () => ({
+  createWorkout: jest.fn(async () => ({
+    id: "session-1",
+    user_id: "user-1",
+    client_id: "session-1",
+    date: "2026-09-08T12:00:00.000Z",
+    elapsed_ms: 0,
+    exercises: [],
+    created_at: "2026-09-08T12:00:00.000Z",
+    updated_at: "2026-09-08T12:00:00.000Z",
+  })),
+  deleteWorkout: jest.fn(async () => undefined),
+  listAllWorkouts: jest.fn(async () => []),
 }));
 
 const ACTIVE_SESSION_KEY = "toned_active_session";
@@ -94,6 +115,10 @@ describe("workoutStore", () => {
       updated_at: null,
     });
     jest.mocked(apiListCustomExercises).mockResolvedValue([]);
+    jest.mocked(apiCreateWorkout).mockClear();
+    jest.mocked(apiDeleteWorkout).mockClear();
+    jest.mocked(apiListAllWorkouts).mockReset();
+    jest.mocked(apiListAllWorkouts).mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -903,6 +928,129 @@ describe("workoutStore", () => {
       expect(await AsyncStorage.getItem(CUSTOM_EXERCISES_KEY)).toBeNull();
       expect(await AsyncStorage.getItem("toned_schedule")).toBeNull();
       expect(await AsyncStorage.getItem("toned_theme")).toBe("dark");
+    });
+  });
+
+  describe("cloud workouts", () => {
+    function cloudLog(
+      id: string,
+      date: string,
+      name = "Push-Up",
+    ): WorkoutLogRead {
+      return {
+        id,
+        user_id: "user-1",
+        client_id: id,
+        date,
+        elapsed_ms: 8_000,
+        exercises: [{ name, sets: [{ weight: 0, reps: 10 }] }],
+        created_at: date,
+        updated_at: date,
+      };
+    }
+
+    it("does not upload a finished session when signed out", async () => {
+      useWorkoutStore.getState().startSession([
+        { name: "Push-Up", sets: [{ weight: 0, reps: 12 }] },
+      ]);
+
+      await useWorkoutStore.getState().finishSession();
+      await flushPromises();
+
+      expect(apiCreateWorkout).not.toHaveBeenCalled();
+    });
+
+    it("uploads a finished session when signed in", async () => {
+      useProfileStore.setState({ isSignedIn: true });
+      useWorkoutStore.getState().startSession([
+        { name: "Push-Up", sets: [{ weight: 0, reps: 12 }] },
+      ]);
+
+      await useWorkoutStore.getState().finishSession();
+      await flushPromises();
+
+      expect(apiCreateWorkout).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "1700000000000",
+          client_id: "1700000000000",
+          exercises: [
+            { name: "Push-Up", sets: [{ weight: 0, reps: 12 }] },
+          ],
+        }),
+      );
+    });
+
+    it("deletes a session from the API when signed in", async () => {
+      useProfileStore.setState({ isSignedIn: true });
+      useWorkoutStore.setState({
+        sessions: [
+          { id: "1", date: "2026-06-01", exercises: [] },
+          { id: "2", date: "2026-06-02", exercises: [] },
+        ],
+      });
+
+      await useWorkoutStore.getState().deleteSession("1");
+      await flushPromises();
+
+      expect(apiDeleteWorkout).toHaveBeenCalledWith("1");
+    });
+
+    it("deletes every session for a day from the API when signed in", async () => {
+      useProfileStore.setState({ isSignedIn: true });
+      useWorkoutStore.setState({
+        sessions: [
+          { id: "1", date: "2026-06-17T08:00:00.000Z", exercises: [] },
+          { id: "2", date: "2026-06-17T18:00:00.000Z", exercises: [] },
+          { id: "3", date: "2026-06-16T10:00:00.000Z", exercises: [] },
+        ],
+      });
+
+      await useWorkoutStore.getState().deleteSessionsForDay("2026-06-17");
+      await flushPromises();
+
+      expect(apiDeleteWorkout).toHaveBeenCalledWith("1");
+      expect(apiDeleteWorkout).toHaveBeenCalledWith("2");
+      expect(apiDeleteWorkout).not.toHaveBeenCalledWith("3");
+    });
+
+    it("merges cloud workouts and uploads local-only sessions", async () => {
+      useProfileStore.setState({ isSignedIn: true });
+      useWorkoutStore.setState({
+        sessions: [
+          {
+            id: "local-only",
+            date: "2026-09-08T10:00:00.000Z",
+            elapsedMs: 15_000,
+            timerStatus: "stopped",
+            exercises: [{ name: "Push-Up", sets: [{ weight: 0, reps: 12 }] }],
+          },
+        ],
+      });
+      jest.mocked(apiListAllWorkouts).mockResolvedValue([
+        cloudLog("cloud-only", "2026-09-09T12:00:00.000Z", "Squat"),
+      ]);
+
+      await useWorkoutStore.getState().pullCloudWorkouts();
+      await flushPromises();
+
+      const { sessions } = useWorkoutStore.getState();
+      expect(sessions.map((session) => session.id)).toEqual([
+        "cloud-only",
+        "local-only",
+      ]);
+      expect(sessions[0].elapsedMs).toBe(8_000);
+      expect(apiCreateWorkout).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "local-only",
+          client_id: "local-only",
+          elapsed_ms: 15_000,
+        }),
+      );
+    });
+
+    it("does not pull workouts when signed out", async () => {
+      await useWorkoutStore.getState().pullCloudWorkouts();
+      expect(apiListAllWorkouts).not.toHaveBeenCalled();
     });
   });
 });

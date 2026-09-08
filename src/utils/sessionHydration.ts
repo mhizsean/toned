@@ -36,9 +36,10 @@ export async function syncLocalProfileFromMe(
   return result;
 }
 
-/** Pull library, schedule, profile, and saved templates after a session is confirmed. */
+/** Pull library, schedule, workouts, profile, and saved templates after a session is confirmed. */
 export function pullSignedInCloudData() {
   void useWorkoutStore.getState().pullCloudLibraryAndCustoms();
+  void useWorkoutStore.getState().pullCloudWorkouts();
   void useProfileStore.getState().pullCloudProfile();
   void useProfileStore.getState().loadAvatars();
   void useSessionTemplateStore.getState().pullCloudTemplates();

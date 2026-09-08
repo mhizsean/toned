@@ -56,6 +56,16 @@ export {
   updateTemplate,
 } from "./templates";
 export type * from "./types/templates";
+export {
+  WORKOUT_PAGE_SIZE,
+  createWorkout,
+  deleteWorkout,
+  getWorkout,
+  listAllWorkouts,
+  listWorkouts,
+  updateWorkout,
+} from "./workouts";
+export type * from "./types/workouts";
 export { getPreferences, patchPreferences } from "./preferences";
 export type { PreferencesResponse, PreferencesUpdate } from "./preferences";
 export {

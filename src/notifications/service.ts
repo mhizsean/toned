@@ -1,3 +1,4 @@
+import "./silenceExpoGoPush";
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import { ANDROID_CHANNEL_ID } from "./constants";

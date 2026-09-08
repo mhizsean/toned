@@ -36,6 +36,11 @@ import {
   listCustomExercises as apiListCustomExercises,
   updateCustomExercise as apiUpdateCustomExercise,
 } from '../api/exercises';
+import {
+  createWorkout as apiCreateWorkout,
+  deleteWorkout as apiDeleteWorkout,
+  listAllWorkouts as apiListAllWorkouts,
+} from '../api/workouts';
 import { useProfileStore } from './profileStore';
 import { useBuddyStore } from './buddyStore';
 import { migrateDaySchedule, isDayConfigured } from '../data/exerciseTypes';
@@ -47,6 +52,11 @@ import {
   withResumedTimer,
   withStoppedTimer,
 } from '../utils/sessionTimer';
+import {
+  mergeLocalAndCloudSessions,
+  sessionFromApi,
+  sessionToCreate,
+} from '../utils/workoutSync';
 
 const ACTIVE_SESSION_KEY = 'toned_active_session';
 const CUSTOM_EXERCISES_KEY = 'toned_custom_exercises';
@@ -122,6 +132,7 @@ type WorkoutStore = {
   ) => Promise<void>;
   deleteCustomExercise: (name: string) => Promise<void>;
   pullCloudLibraryAndCustoms: () => Promise<void>;
+  pullCloudWorkouts: () => Promise<void>;
   weeklySchedule: WeeklySchedule;
   loadSchedule: () => void;
   saveDaySchedule: (day: string, schedule: DaySchedule) => Promise<void>;
@@ -147,6 +158,10 @@ async function persistActiveSession(session: Session | null) {
   } catch (e) {
     console.error('Failed to persist active session', e);
   }
+}
+
+async function persistSessions(sessions: Session[]) {
+  await AsyncStorage.setItem('toned_sessions', JSON.stringify(sessions));
 }
 
 function reconcileFinishedForToday(
@@ -289,6 +304,18 @@ function pushDayUpsert(day: string, schedule: DaySchedule) {
 function pushDayClear(day: string) {
   if (!isSignedIn()) return;
   void apiClearDaySchedule(day).catch(() => {});
+}
+
+function pushFinishedWorkout(session: Session) {
+  if (!isSignedIn()) return;
+  void apiCreateWorkout(sessionToCreate(session)).catch(() => {});
+}
+
+function deleteCloudWorkouts(ids: string[]) {
+  if (!isSignedIn() || ids.length === 0) return;
+  for (const id of ids) {
+    void apiDeleteWorkout(id).catch(() => {});
+  }
 }
 
 function notesFromInput(notes?: string): string {
@@ -530,10 +557,11 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
       sessionSheetOpen: false,
       finishedForTodayDate,
     });
-    await AsyncStorage.setItem('toned_sessions', JSON.stringify(updated));
+    await persistSessions(updated);
     await persistActiveSession(null);
     await AsyncStorage.setItem(FINISHED_FOR_TODAY_KEY, finishedForTodayDate);
     void useBuddyStore.getState().reportPresence('finished');
+    pushFinishedWorkout(stopped);
   },
 
   discardSession: () => {
@@ -585,16 +613,18 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     }
 
     if (sessionsForDay.length) {
-      await AsyncStorage.setItem('toned_sessions', JSON.stringify(updated));
+      await persistSessions(updated);
+      deleteCloudWorkouts(sessionsForDay.map((session) => session.id));
     }
   },
 
   deleteSession: async (id: string) => {
-  const { sessions } = get();
-  const updated = sessions.filter((s) => s.id !== id);
-  set({ sessions: updated });
-  await AsyncStorage.setItem('toned_sessions', JSON.stringify(updated));
-},
+    const { sessions } = get();
+    const updated = sessions.filter((s) => s.id !== id);
+    set({ sessions: updated });
+    await persistSessions(updated);
+    deleteCloudWorkouts([id]);
+  },
 
   resetAllData: async () => {
     syncCustomExercises([]);
@@ -890,6 +920,25 @@ pullCloudLibraryAndCustoms: async () => {
     }
   } catch {
     // Cloud pull failed; keep local state
+  }
+},
+
+pullCloudWorkouts: async () => {
+  if (!isSignedIn()) return;
+  try {
+    const cloudLogs = await apiListAllWorkouts();
+    const cloudSessions = migrateSessions(cloudLogs.map(sessionFromApi));
+    const { merged, toUpload } = mergeLocalAndCloudSessions(
+      get().sessions,
+      cloudSessions,
+    );
+    set({ sessions: merged });
+    await persistSessions(merged);
+    await Promise.allSettled(
+      toUpload.map((session) => apiCreateWorkout(sessionToCreate(session))),
+    );
+  } catch {
+    // Cloud pull failed; keep local sessions
   }
 },
 

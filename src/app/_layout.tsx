@@ -1,3 +1,4 @@
+import "../notifications/silenceExpoGoPush";
 import { Tabs, router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Platform, View, StyleSheet } from "react-native";
