@@ -28,11 +28,11 @@ export type PreferencesUpdate = Partial<
 >;
 
 export function getPreferences() {
-  return apiRequest<PreferencesResponse>("/api/v1/preferences");
+  return apiRequest<PreferencesResponse>("/preferences");
 }
 
 export function patchPreferences(body: PreferencesUpdate) {
-  return apiRequest<PreferencesResponse>("/api/v1/preferences", {
+  return apiRequest<PreferencesResponse>("/preferences", {
     method: "PATCH",
     body,
   });
