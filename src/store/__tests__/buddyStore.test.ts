@@ -307,14 +307,14 @@ describe("buddyStore", () => {
     useBuddyStore.setState({
       ...activeAlex(),
       loaded: true,
-      home: alexHome({ nudgeLimit: 2, nudgesLeft: 2 }),
+      home: alexHome(),
     });
     jest
       .mocked(nudgeBuddy)
       .mockRejectedValue(new ApiError(429, "Daily nudge limit reached"));
 
     expect(await useBuddyStore.getState().sendNudge()).toBe(false);
-    expect(useBuddyStore.getState().nudgesUsed).toBe(2);
+    expect(useBuddyStore.getState().nudgesUsed).toBe(3);
     expect(useBuddyStore.getState().home?.nudgesLeft).toBe(0);
   });
 

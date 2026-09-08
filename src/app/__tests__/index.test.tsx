@@ -15,6 +15,7 @@ import { libraryItemsFromNames } from "../../types/library";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { getCalendarDayKey } from "../../utils/sessionHistory";
+import { formatDate } from "../../constants/storage";
 import { Session } from "../../types";
 
 jest.mock("@expo/vector-icons", () => {
@@ -115,12 +116,12 @@ describe("HomeScreen", () => {
     jest.restoreAllMocks();
   });
 
-  it("renders the greeting, streak, and week tracker without home stats", () => {
+  it("renders the date, streak, and week tracker without home stats", () => {
     setTodayPlan();
     renderHome();
 
-    expect(screen.getByTestId("home-greeting")).toBeTruthy();
-    expect(screen.getByText("Hi 👋🏾")).toBeTruthy();
+    expect(screen.getByTestId("home-date")).toHaveTextContent(formatDate());
+    expect(screen.queryByText("Hi 👋🏾")).toBeNull();
     expect(screen.getByTestId("home-streak-chip")).toBeTruthy();
     expect(screen.getByTestId("week-progress-card")).toBeTruthy();
     expect(screen.queryByText("SESSIONS")).toBeNull();

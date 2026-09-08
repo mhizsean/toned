@@ -57,7 +57,7 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
     : home?.updatedAt
       ? `Last updated ${formatTimeAgo(home.updatedAt)}`
       : "";
-  const nudgeLimit = home?.nudgeLimit ?? DAILY_NUDGE_LIMIT;
+  const nudgeLimit = DAILY_NUDGE_LIMIT;
   const todayKey = buddyUtcDayKey();
   const shownNudgesUsed = nudgeDayKey === todayKey ? nudgesUsed : 0;
 

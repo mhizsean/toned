@@ -12,6 +12,7 @@ import { useProfileStore } from "../../store/profileStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { EMPTY_PROFILE } from "../../types/profile";
+import { checkUsernameAvailable } from "../../api/auth";
 
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
@@ -29,6 +30,13 @@ jest.mock("expo-router", () => ({
     replace: jest.fn(),
     canGoBack: jest.fn(() => true),
   },
+}));
+
+jest.mock("../../api/auth", () => ({
+  checkUsernameAvailable: jest.fn(async () => ({
+    available: true,
+    reason: null,
+  })),
 }));
 
 jest.mock("../../api/profile", () => ({
@@ -125,6 +133,10 @@ function renderProfile() {
 describe("ProfileScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(checkUsernameAvailable).mockResolvedValue({
+      available: true,
+      reason: null,
+    });
     useProfileStore.setState({
       isSignedIn: true,
       loaded: true,
@@ -291,5 +303,22 @@ describe("ProfileScreen", () => {
     renderProfile();
 
     expect(router.replace).toHaveBeenCalledWith("/settings");
+  });
+
+  it("blocks save when the new username is taken", async () => {
+    jest.mocked(checkUsernameAvailable).mockResolvedValue({
+      available: false,
+      reason: "That username is taken",
+    });
+    renderProfile();
+
+    fireEvent.changeText(screen.getByTestId("profile-username-input"), "lifted");
+
+    await waitFor(() => {
+      expect(screen.getByText("That username is taken")).toBeTruthy();
+    });
+    expect(screen.getByTestId("profile-save-footer").props.accessibilityState).toEqual(
+      expect.objectContaining({ disabled: true }),
+    );
   });
 });

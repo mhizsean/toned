@@ -15,6 +15,7 @@ import type {
   ResetPasswordRequest,
   SignInRequest,
   SignUpRequest,
+  UsernameAvailableResponse,
   VerifyOtpRequest,
 } from "./types/auth";
 
@@ -171,6 +172,16 @@ export async function resetPassword(
 
 export async function getMe(): Promise<AuthMeResponse> {
   return apiRequest<AuthMeResponse>("/auth/me");
+}
+
+export function checkUsernameAvailable(
+  username: string,
+  signal?: AbortSignal,
+): Promise<UsernameAvailableResponse> {
+  const qs = `?username=${encodeURIComponent(username.trim())}`;
+  return apiRequest<UsernameAvailableResponse>(`/auth/username-available${qs}`, {
+    signal,
+  });
 }
 
 export async function resetCloudData(): Promise<MessageResponse> {

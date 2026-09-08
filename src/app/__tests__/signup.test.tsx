@@ -8,14 +8,18 @@ import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useProfileStore } from "../../store/profileStore";
 import { ApiError } from "../../api/errors";
-import type { signUp } from "../../api/auth";
+import type { checkUsernameAvailable, signUp } from "../../api/auth";
 import { syncLocalProfileFromMe } from "../../utils/sessionHydration";
 
 const mockSignUp = jest.fn<typeof signUp>();
+const mockCheckUsernameAvailable = jest.fn<typeof checkUsernameAvailable>();
 const mockSyncLocalProfileFromMe = jest.fn<typeof syncLocalProfileFromMe>();
 
 jest.mock("../../api/auth", () => ({
   signUp: (...args: Parameters<typeof signUp>) => mockSignUp(...args),
+  checkUsernameAvailable: (
+    ...args: Parameters<typeof checkUsernameAvailable>
+  ) => mockCheckUsernameAvailable(...args),
 }));
 
 jest.mock("../../utils/sessionHydration", () => ({
@@ -83,6 +87,10 @@ function fillSignUp({
 describe("SignUpScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockCheckUsernameAvailable.mockResolvedValue({
+      available: true,
+      reason: null,
+    });
     mockSignUp.mockResolvedValue({
       access_token: null,
       refresh_token: null,
@@ -160,12 +168,18 @@ describe("SignUpScreen", () => {
     renderSignUp();
     fillSignUp();
 
-    const submit = screen.getByTestId("auth-signup-submit");
-    expect(submit.props.accessibilityState).toEqual(
-      expect.objectContaining({ disabled: false }),
-    );
+    await waitFor(() => {
+      expect(mockCheckUsernameAvailable).toHaveBeenCalledWith(
+        "seanseun",
+        expect.any(AbortSignal),
+      );
+      expect(
+        screen.getByTestId("auth-signup-submit").props.accessibilityState,
+      ).toEqual(expect.objectContaining({ disabled: false }));
+    });
+    expect(screen.getByText("Username is available")).toBeTruthy();
 
-    fireEvent.press(submit);
+    fireEvent.press(screen.getByTestId("auth-signup-submit"));
 
     await waitFor(() => {
       expect(mockSignUp).toHaveBeenCalledWith({
@@ -191,6 +205,11 @@ describe("SignUpScreen", () => {
     });
     renderSignUp();
     fillSignUp();
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("auth-signup-submit").props.accessibilityState,
+      ).toEqual(expect.objectContaining({ disabled: false }));
+    });
     fireEvent.press(screen.getByTestId("auth-signup-submit"));
 
     await waitFor(() => {
@@ -207,6 +226,11 @@ describe("SignUpScreen", () => {
     mockSignUp.mockRejectedValue(new ApiError(400, "User already registered"));
     renderSignUp();
     fillSignUp();
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("auth-signup-submit").props.accessibilityState,
+      ).toEqual(expect.objectContaining({ disabled: false }));
+    });
     fireEvent.press(screen.getByTestId("auth-signup-submit"));
 
     await waitFor(() => {
@@ -223,5 +247,24 @@ describe("SignUpScreen", () => {
 
     expect(mockSignUp).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("blocks signup when the username is taken", async () => {
+    mockCheckUsernameAvailable.mockResolvedValue({
+      available: false,
+      reason: "That username is taken",
+    });
+    renderSignUp();
+    fillSignUp();
+
+    await waitFor(() => {
+      expect(screen.getByText("That username is taken")).toBeTruthy();
+    });
+    expect(screen.getByTestId("auth-signup-submit").props.accessibilityState).toEqual(
+      expect.objectContaining({ disabled: true }),
+    );
+
+    fireEvent.press(screen.getByTestId("auth-signup-submit"));
+    expect(mockSignUp).not.toHaveBeenCalled();
   });
 });

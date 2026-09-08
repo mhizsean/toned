@@ -278,10 +278,9 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
     if (current.nudgeBusy) return false;
 
     const today = buddyUtcDayKey();
-    const limit = current.home?.nudgeLimit ?? DAILY_NUDGE_LIMIT;
     const usedSoFar =
       current.nudgeDayKey === today ? current.nudgesUsed : 0;
-    if (nudgesLeft(usedSoFar, limit) <= 0) return false;
+    if (nudgesLeft(usedSoFar, DAILY_NUDGE_LIMIT) <= 0) return false;
 
     set({ nudgeBusy: true });
     try {
@@ -297,7 +296,7 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
               ...home,
               nudgesUsed: result.used,
               nudgesLeft: result.left,
-              nudgeLimit: result.limit,
+              nudgeLimit: DAILY_NUDGE_LIMIT,
             }
           : home,
       });
@@ -306,13 +305,17 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
     } catch (error) {
       if (error instanceof ApiError && error.status === 429) {
         const home = get().home;
-        const cap = home?.nudgeLimit ?? DAILY_NUDGE_LIMIT;
         set({
           nudgeBusy: false,
-          nudgesUsed: cap,
+          nudgesUsed: DAILY_NUDGE_LIMIT,
           nudgeDayKey: today,
           home: home
-            ? { ...home, nudgesUsed: cap, nudgesLeft: 0 }
+            ? {
+                ...home,
+                nudgesUsed: DAILY_NUDGE_LIMIT,
+                nudgesLeft: 0,
+                nudgeLimit: DAILY_NUDGE_LIMIT,
+              }
             : home,
         });
         return false;

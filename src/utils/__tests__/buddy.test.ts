@@ -81,7 +81,6 @@ describe("buddy helpers", () => {
     expect(nextNudgeLabel(0)).toBe("Nudge 1/3");
     expect(nextNudgeLabel(2)).toBe("Nudge 3/3");
     expect(nextNudgeLabel(3)).toBe("Nudge 3/3");
-    expect(nextNudgeLabel(0, 2)).toBe("Nudge 1/2");
     expect(buddyUtcDayKey(new Date("2026-08-31T23:30:00.000Z"))).toBe(
       "2026-08-31",
     );

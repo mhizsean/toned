@@ -62,3 +62,8 @@ export type AuthMeResponse = {
     created_at: string;
   };
 };
+
+export type UsernameAvailableResponse = {
+  available: boolean;
+  reason: string | null;
+};

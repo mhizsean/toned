@@ -31,7 +31,8 @@ import { useTheme } from "../../context/ThemeContext";
 import { useProfileStore } from "../../store/profileStore";
 import { EMPTY_PROFILE, UserProfile } from "../../types/profile";
 import { cloneProfile, profilesEqual } from "../../utils/profile";
-import { formatUsernameInput, isValidUsername } from "../../utils/username";
+import { formatUsernameInput, isValidUsername, normalizeUsername } from "../../utils/username";
+import { useUsernameAvailability } from "../../hooks/useUsernameAvailability";
 
 export default function ProfileScreen() {
   const { colors, isDark } = useTheme();
@@ -59,7 +60,28 @@ export default function ProfileScreen() {
   }, [draft, profile]);
   const usernameValid =
     draft.username.trim() === "" || isValidUsername(draft.username);
-  const canSave = isDirty && usernameValid;
+  const usernameCheck = useUsernameAvailability(draft.username, {
+    currentUsername: profile?.username,
+  });
+  const usernamePending =
+    isValidUsername(draft.username) &&
+    usernameCheck.status !== "available" &&
+    usernameCheck.status !== "error";
+  const usernameChanged =
+    normalizeUsername(draft.username) !==
+    normalizeUsername(profile?.username ?? "");
+  const usernameHint = !usernameChanged
+    ? undefined
+    : usernameCheck.status === "checking"
+      ? "Checking…"
+      : usernameCheck.status === "available"
+        ? "Username is available"
+        : undefined;
+  const canSave =
+    isDirty &&
+    usernameValid &&
+    usernameCheck.status !== "taken" &&
+    !usernamePending;
 
   const patchDraft = (patch: Partial<UserProfile>) => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -156,6 +178,17 @@ export default function ProfileScreen() {
             email={draft.email}
             age={draft.age}
             gender={draft.gender}
+            usernameError={
+              usernameCheck.status === "taken"
+                ? (usernameCheck.reason ?? "That username is taken")
+                : undefined
+            }
+            usernameHint={usernameHint}
+            usernameHintTone={
+              usernameChanged && usernameCheck.status === "available"
+                ? "success"
+                : "muted"
+            }
             onChangeName={(name) => patchDraft({ name })}
             onChangeUsername={(username) => patchDraft({ username })}
             onChangeAge={(age) => patchDraft({ age })}

@@ -2,7 +2,7 @@ import { apiRequest } from "./client";
 
 export type PreferencesResponse = {
   weight_unit: "kg" | "lb";
-  buddy_nudge_limit: 2 | 3;
+  buddy_nudge_limit: 3;
   notify_buddy_completed: boolean;
   notify_buddy_started: boolean;
   notify_buddy_nudge: boolean;
@@ -18,7 +18,6 @@ export type PreferencesUpdate = Partial<
   Pick<
     PreferencesResponse,
     | "weight_unit"
-    | "buddy_nudge_limit"
     | "notify_buddy_completed"
     | "notify_buddy_started"
     | "notify_buddy_nudge"

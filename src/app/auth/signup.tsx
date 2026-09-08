@@ -9,6 +9,7 @@ import PasswordStrengthMeter from "../../components/auth/PasswordStrengthMeter";
 import { AUTH_ROUTES } from "../../constants/auth";
 import { fonts } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
+import { useUsernameAvailability } from "../../hooks/useUsernameAvailability";
 import { canSubmitSignUp } from "../../utils/authForm";
 import {
   formatUsernameInput,
@@ -35,12 +36,16 @@ export default function SignUpScreen() {
   const usernameRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
   const confirmRef = useRef<TextInput>(null);
+  const usernameCheck = useUsernameAvailability(username);
 
+  const usernameReady =
+    usernameCheck.status === "available" || usernameCheck.status === "error";
   const canSubmit = useMemo(
     () =>
       canSubmitSignUp(email, password, confirmPassword, username) &&
+      usernameReady &&
       !submitting,
-    [email, password, confirmPassword, username, submitting],
+    [email, password, confirmPassword, username, usernameReady, submitting],
   );
   const confirmError =
     confirmPassword.length > 0 && confirmPassword !== password
@@ -50,7 +55,8 @@ export default function SignUpScreen() {
   const handleSubmit = () => {
     if (
       !canSubmitSignUp(email, password, confirmPassword, username) ||
-      submitting
+      submitting ||
+      (usernameCheck.status !== "available" && usernameCheck.status !== "error")
     )
       return;
     void (async () => {
@@ -156,13 +162,32 @@ export default function SignUpScreen() {
           error={
             username.length > 0 && !isValidUsername(username)
               ? USERNAME_HINT
-              : undefined
+              : usernameCheck.status === "taken"
+                ? (usernameCheck.reason ?? "That username is taken")
+                : undefined
           }
           testID="auth-signup-username"
         />
         {username.length === 0 ? (
-          <Text style={[styles.hint, { color: colors.muted }]}>
+          <Text
+            style={[styles.hint, { color: colors.muted }]}
+            testID="auth-signup-username-hint"
+          >
             Unique. Letters, numbers, and underscores.
+          </Text>
+        ) : usernameCheck.status === "checking" ? (
+          <Text
+            style={[styles.hint, { color: colors.muted }]}
+            testID="auth-signup-username-hint"
+          >
+            Checking…
+          </Text>
+        ) : usernameCheck.status === "available" ? (
+          <Text
+            style={[styles.hint, { color: colors.success }]}
+            testID="auth-signup-username-hint"
+          >
+            Username is available
           </Text>
         ) : null}
       </View>

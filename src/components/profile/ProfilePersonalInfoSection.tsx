@@ -18,6 +18,9 @@ type Props = {
   email: string;
   age: string;
   gender: GenderId | null;
+  usernameError?: string;
+  usernameHint?: string;
+  usernameHintTone?: "muted" | "success";
   onChangeName: (value: string) => void;
   onChangeUsername: (value: string) => void;
   onChangeAge: (value: string) => void;
@@ -30,6 +33,9 @@ export default function ProfilePersonalInfoSection({
   email,
   age,
   gender,
+  usernameError,
+  usernameHint,
+  usernameHintTone = "muted",
   onChangeName,
   onChangeUsername,
   onChangeAge,
@@ -65,14 +71,21 @@ export default function ProfilePersonalInfoSection({
           textContentType="username"
           maxLength={20}
           error={
-            username.length > 0 && !isValidUsername(username)
+            usernameError ??
+            (username.length > 0 && !isValidUsername(username)
               ? USERNAME_HINT
-              : undefined
+              : undefined)
           }
           testID="profile-username"
         />
-        <Text style={s.helper}>
-          Unique. This is shown on your account card.
+        <Text
+          style={[
+            s.helper,
+            usernameHintTone === "success" && { color: colors.success },
+          ]}
+          testID="profile-username-hint"
+        >
+          {usernameHint ?? "Unique. This is shown on your account card."}
         </Text>
       </View>
 
@@ -90,6 +103,7 @@ export default function ProfilePersonalInfoSection({
           editable={false}
           testID="profile-email"
         />
+        <Text style={s.helper}>Email can’t be changed here</Text>
       </View>
 
       <AuthTextField

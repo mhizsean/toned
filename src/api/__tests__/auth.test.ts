@@ -8,6 +8,7 @@ import {
   restoreSession,
   resetCloudData,
   hydrateSessionFromMe,
+  checkUsernameAvailable,
 } from "../auth";
 import {
   getAccessToken,
@@ -213,5 +214,19 @@ describe("auth api", () => {
     const result = await hydrateSessionFromMe();
     expect(result).toEqual({ status: "unavailable" });
     expect(await getAccessToken()).toBe("access");
+  });
+
+  it("checks username availability without requiring a body", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ available: true, reason: null }),
+    );
+
+    const result = await checkUsernameAvailable("open_handle");
+
+    expect(result).toEqual({ available: true, reason: null });
+    expect(String(fetchMock.mock.calls[0][0])).toContain(
+      "/auth/username-available?username=open_handle",
+    );
+    expect(fetchMock.mock.calls[0][1]?.method).toBe("GET");
   });
 });

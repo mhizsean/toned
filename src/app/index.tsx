@@ -112,9 +112,6 @@ export default function HomeScreen() {
     return parts.join(" · ");
   }, [sessions]);
 
-  // Signed-in name comes later with accounts; local-only greeting for now.
-  const greeting = "Hi 👋🏾";
-
   const handleStartWithPlan = async () => {
     if (!todayPlan || todayPlan.type === "rest") return;
     const exercises = todayPlan.exercises.map((ex) => ({
@@ -170,12 +167,9 @@ export default function HomeScreen() {
         contentContainerStyle={[s.scroll, { paddingBottom: tabBarInset }]}
       >
         <View style={s.header}>
-          <View style={s.headerText}>
-            <Text style={s.greeting} testID="home-greeting">
-              {greeting}
-            </Text>
-            <Text style={s.date}>{formatDate()}</Text>
-          </View>
+          <Text style={s.date} testID="home-date">
+            {formatDate()}
+          </Text>
 
           <View style={s.streakChip} testID="home-streak-chip">
             <Text style={s.streakEmoji}>🔥</Text>
@@ -329,27 +323,16 @@ function createStyles(colors: ColorScheme) {
     header: {
       flexDirection: "row",
       justifyContent: "space-between",
-      alignItems: "flex-start",
+      alignItems: "center",
       marginBottom: spacing.sectionGap,
     },
-    headerText: {
+    date: {
       flex: 1,
       paddingRight: 12,
-    },
-    greeting: {
-      fontFamily: fonts.display,
-      fontSize: 34,
-      color: colors.text,
-      letterSpacing: 1,
-      lineHeight: 36,
-      includeFontPadding: false,
-    },
-    date: {
       fontFamily: fonts.mono,
       fontSize: 10,
       color: colors.subtext,
       letterSpacing: 2,
-      marginTop: 6,
     },
     streakChip: {
       flexDirection: "row",
