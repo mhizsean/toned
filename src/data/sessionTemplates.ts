@@ -69,6 +69,38 @@ export function filterSessionTemplates(
   return templates.filter((template) => template.category === filter);
 }
 
+const QUICK_START_CATEGORIES: SessionTemplateCategory[] = [
+  "pre-workout",
+  "cardio",
+  "post-workout",
+];
+
+const QUICK_START_FEATURED_IDS: Partial<Record<SessionTemplateCategory, string>> =
+  {
+    "pre-workout": "core-activation",
+  };
+
+/** One featured template per category for Home Quick Start. */
+export function pickQuickStartTemplates(
+  templates: SessionTemplate[],
+): SessionTemplate[] {
+  const cards: SessionTemplate[] = [];
+  for (const category of QUICK_START_CATEGORIES) {
+    const inCategory = templates.filter(
+      (template) => template.category === category,
+    );
+    const featuredId = QUICK_START_FEATURED_IDS[category];
+    const featured =
+      (featuredId
+        ? inCategory.find((template) => template.id === featuredId)
+        : undefined) ??
+      inCategory.find((template) => template.source === "saved") ??
+      inCategory[0];
+    if (featured) cards.push(featured);
+  }
+  return cards;
+}
+
 export const CARDIO_PHASES = [
   "Warmup",
   "Work",

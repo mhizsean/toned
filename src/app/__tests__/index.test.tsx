@@ -17,6 +17,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { getCalendarDayKey } from "../../utils/sessionHistory";
 import { formatDate } from "../../constants/storage";
 import { Session } from "../../types";
+import { useSessionTemplateStore } from "../../store/sessionTemplateStore";
+import { TEST_SESSION_TEMPLATES } from "../../test-utils/sessionTemplateFixtures";
 
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
@@ -81,6 +83,12 @@ function resetStore() {
     scheduleLoaded: false,
     libraryExercises: libraryItemsFromNames(["Push-Up"]),
     weeklySchedule: {},
+  });
+  useSessionTemplateStore.setState({
+    catalogue: TEST_SESSION_TEMPLATES,
+    overrides: {},
+    cloudIds: {},
+    loaded: true,
   });
 }
 
@@ -149,7 +157,7 @@ describe("HomeScreen", () => {
     expect(screen.getByTestId("quick-start-sessions")).toBeTruthy();
     expect(screen.getByText("QUICK START SESSIONS")).toBeTruthy();
     expect(screen.getByTestId("quick-start-pre-workout")).toBeTruthy();
-    expect(screen.getByText("Pre-Workout")).toBeTruthy();
+    expect(screen.getByText("Core & Posture Activation")).toBeTruthy();
   });
 
   it("shows quick start for new users without a top quote", () => {
@@ -157,16 +165,16 @@ describe("HomeScreen", () => {
 
     expect(screen.queryByTestId("home-quote-card")).toBeNull();
     expect(screen.getByTestId("quick-start-sessions")).toBeTruthy();
-    expect(screen.getByText("Pre-Workout")).toBeTruthy();
+    expect(screen.getByText("Core & Posture Activation")).toBeTruthy();
   });
 
-  it("opens sessions on the matching filter from quick start", () => {
+  it("opens the featured template from quick start", () => {
     renderHome();
     fireEvent.press(screen.getByTestId("quick-start-cardio"));
 
     expect(router.push).toHaveBeenCalledWith({
-      pathname: "/sessions",
-      params: { tab: "cardio" },
+      pathname: "/session-template",
+      params: { id: "steady-state-treadmill" },
     });
   });
 

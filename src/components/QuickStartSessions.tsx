@@ -10,47 +10,35 @@ import { fonts, ColorScheme, radius, spacing } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { router } from "expo-router";
 import {
+  formatSessionTemplateMeta,
+  pickQuickStartTemplates,
   SessionTemplateCategory,
 } from "../data/sessionTemplates";
+import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 
-const PLACEHOLDERS: {
-  id: SessionTemplateCategory;
-  title: string;
-  subtitle: string;
-  emoji: string;
-  accent: string;
-}[] = [
-  {
-    id: "pre-workout",
-    title: "Pre-Workout",
-    subtitle: "5-min mobility",
-    emoji: "🧘",
-    accent: "#2A221C",
-  },
-  {
-    id: "cardio",
-    title: "Cardio",
-    subtitle: "20-min steady state",
-    emoji: "🏃",
-    accent: "#3A241C",
-  },
-  {
-    id: "post-workout",
-    title: "Post-Workout",
-    subtitle: "Cool-down stretch",
-    emoji: "💆",
-    accent: "#241C18",
-  },
-];
+const CATEGORY_ACCENT: Record<SessionTemplateCategory, string> = {
+  "pre-workout": "#2A221C",
+  cardio: "#3A241C",
+  "post-workout": "#241C18",
+};
 
 export default function QuickStartSessions() {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
+  const getTemplates = useSessionTemplateStore((state) => state.getTemplates);
+  const catalogue = useSessionTemplateStore((state) => state.catalogue);
+  const overrides = useSessionTemplateStore((state) => state.overrides);
+  const cards = useMemo(
+    () => pickQuickStartTemplates(getTemplates()),
+    [getTemplates, catalogue, overrides],
+  );
 
-  const openSessions = (category: SessionTemplateCategory) => {
+  if (cards.length === 0) return null;
+
+  const openTemplate = (id: string) => {
     router.push({
-      pathname: "/sessions",
-      params: { tab: category },
+      pathname: "/session-template",
+      params: { id },
     });
   };
 
@@ -62,17 +50,21 @@ export default function QuickStartSessions() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={s.row}
       >
-        {PLACEHOLDERS.map((card) => (
+        {cards.map((template) => (
           <TouchableOpacity
-            key={card.id}
-            style={[s.card, { backgroundColor: card.accent }]}
-            onPress={() => openSessions(card.id)}
+            key={template.id}
+            style={[s.card, { backgroundColor: CATEGORY_ACCENT[template.category] }]}
+            onPress={() => openTemplate(template.id)}
             activeOpacity={0.85}
-            testID={`quick-start-${card.id}`}
+            testID={`quick-start-${template.category}`}
           >
-            <Text style={s.emoji}>{card.emoji}</Text>
-            <Text style={s.title}>{card.title}</Text>
-            <Text style={s.subtitle}>{card.subtitle}</Text>
+            <Text style={s.emoji}>{template.emoji}</Text>
+            <Text style={s.title} numberOfLines={2}>
+              {template.title}
+            </Text>
+            <Text style={s.subtitle} numberOfLines={1}>
+              {formatSessionTemplateMeta(template)}
+            </Text>
           </TouchableOpacity>
         ))}
       </ScrollView>

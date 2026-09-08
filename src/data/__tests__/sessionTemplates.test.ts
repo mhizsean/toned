@@ -10,9 +10,11 @@ import {
   isCardioTemplate,
   nextSessionTemplateSort,
   parseSessionTemplateFilter,
+  pickQuickStartTemplates,
   sortSessionTemplates,
 } from "../sessionTemplates";
 import {
+  CORE_ACTIVATION,
   GLUTES_LEGS_WARMUP,
   HIIT_BIKE,
   STAIRMASTER,
@@ -60,6 +62,19 @@ describe("sessionTemplates", () => {
       "incline-walk",
     ]);
     expect(filterSessionTemplates(SAMPLE, "saved")).toEqual([]);
+  });
+
+  it("picks Core & Posture Activation for the pre-workout card", () => {
+    const savedCardio = { ...HIIT_BIKE, id: "my-hiit", source: "saved" as const };
+    const picks = pickQuickStartTemplates([
+      ...SAMPLE,
+      CORE_ACTIVATION,
+      savedCardio,
+    ]);
+    expect(picks.map((template) => template.id)).toEqual([
+      "core-activation",
+      "my-hiit",
+    ]);
   });
 
   it("formats duration and exercise count", () => {
