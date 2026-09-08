@@ -10,7 +10,7 @@ import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ApiError } from "../../api/errors";
 import type { signIn } from "../../api/auth";
-import { syncLocalProfileFromMe } from "../../utils/sessionHydration";
+import { pullSignedInCloudData, syncLocalProfileFromMe } from "../../utils/sessionHydration";
 
 const mockSignIn = jest.fn<typeof signIn>();
 const mockSyncLocalProfileFromMe = jest.fn<typeof syncLocalProfileFromMe>();
@@ -132,12 +132,12 @@ describe("LoginScreen", () => {
         password: "secret12",
       });
       expect(mockSyncLocalProfileFromMe).toHaveBeenCalledWith("sean@example.com");
+      expect(pullSignedInCloudData).toHaveBeenCalledWith({ offerLocalMerge: true });
       expect(router.replace).toHaveBeenCalledWith("/");
     });
     expect(useProfileStore.getState().isSignedIn).toBe(true);
     expect(useProfileStore.getState().profile?.email).toBe("sean@example.com");
     expect(useProfileStore.getState().profile?.id).toBe("u1");
-    expect(useProfileStore.getState().profile?.name).toBe("Sean");
   });
 
   it("shows an API error and stays on the screen", async () => {

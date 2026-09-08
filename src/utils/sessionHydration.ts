@@ -5,6 +5,7 @@ import {
 import { useProfileStore } from "../store/profileStore";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { useWorkoutStore } from "../store/workoutStore";
+import { syncSignedInCloudData } from "./cloudSync";
 import { refreshCatalogueForCurrentUser } from "./exerciseCatalogue";
 
 /**
@@ -36,12 +37,20 @@ export async function syncLocalProfileFromMe(
   return result;
 }
 
-/** Pull library, schedule, workouts, profile, and saved templates after a session is confirmed. */
-export function pullSignedInCloudData() {
-  void useWorkoutStore.getState().pullCloudLibraryAndCustoms();
-  void useWorkoutStore.getState().pullCloudWorkouts();
-  void useProfileStore.getState().pullCloudProfile();
+/** Merge or full-sync workouts, library, schedule, templates, and prefs after a session is confirmed. */
+export async function pullSignedInCloudData(options?: {
+  offerLocalMerge?: boolean;
+}) {
   void useProfileStore.getState().loadAvatars();
-  void useSessionTemplateStore.getState().pullCloudTemplates();
+  void useProfileStore.getState().pullCloudProfile();
   void refreshCatalogueForCurrentUser();
+  try {
+    await syncSignedInCloudData(
+      options?.offerLocalMerge ? "after-auth" : "auto",
+    );
+  } catch {
+    void useWorkoutStore.getState().pullCloudLibraryAndCustoms();
+    void useWorkoutStore.getState().pullCloudWorkouts();
+    void useSessionTemplateStore.getState().pullCloudTemplates();
+  }
 }

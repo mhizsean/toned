@@ -66,6 +66,8 @@ export {
   updateWorkout,
 } from "./workouts";
 export type * from "./types/workouts";
+export { fullSync, mergeSync, pullSync, pushSync } from "./sync";
+export type * from "./types/sync";
 export { getPreferences, patchPreferences } from "./preferences";
 export type { PreferencesResponse, PreferencesUpdate } from "./preferences";
 export {

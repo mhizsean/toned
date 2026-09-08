@@ -29,6 +29,10 @@ import {
   upsertDaySchedule as apiUpsertDaySchedule,
 } from '../api/schedule';
 import type { ApiDaySchedule, ScheduleResponse } from '../api/types/schedule';
+import type { LibraryResponse } from '../api/types/library';
+import type { ApiExercise } from '../api/types/exercise';
+import type { SyncCustomExercise } from '../api/types/sync';
+import type { WorkoutLogCreate, WorkoutLogRead } from '../api/types/workouts';
 import { DAYS, getToday } from '../constants/planning';
 import {
   createCustomExercise as apiCreateCustomExercise,
@@ -133,6 +137,24 @@ type WorkoutStore = {
   deleteCustomExercise: (name: string) => Promise<void>;
   pullCloudLibraryAndCustoms: () => Promise<void>;
   pullCloudWorkouts: () => Promise<void>;
+  getLocalSyncSlice: () => {
+    workouts: WorkoutLogCreate[];
+    schedule: Record<string, ApiDaySchedule>;
+    library: LibraryItem[];
+    custom_exercises: SyncCustomExercise[];
+  };
+  applySyncSlice: (slice: {
+    workouts: WorkoutLogRead[];
+    schedule: ScheduleResponse;
+    library: LibraryResponse;
+    custom_exercises: ApiExercise[];
+  }) => Promise<void>;
+  unionCloudSlice: (slice: {
+    workouts: WorkoutLogRead[];
+    schedule: ScheduleResponse;
+    library: LibraryResponse;
+    custom_exercises: ApiExercise[];
+  }) => Promise<void>;
   weeklySchedule: WeeklySchedule;
   loadSchedule: () => void;
   saveDaySchedule: (day: string, schedule: DaySchedule) => Promise<void>;
@@ -940,6 +962,98 @@ pullCloudWorkouts: async () => {
   } catch {
     // Cloud pull failed; keep local sessions
   }
+},
+
+getLocalSyncSlice: () => {
+  const { sessions, weeklySchedule, libraryExercises, customExercises } = get();
+  return {
+    workouts: sessions.map(sessionToCreate),
+    schedule: toApiSchedule(weeklySchedule),
+    library: libraryExercises,
+    custom_exercises: customExercises.map((custom) => ({
+      id: custom.id,
+      ...toCustomApiBody(custom),
+    })),
+  };
+},
+
+applySyncSlice: async ({ workouts, schedule, library, custom_exercises }) => {
+  const sessions = migrateSessions(workouts.map(sessionFromApi));
+  const mergedCustoms = custom_exercises.map((apiEx) => ({
+    id: apiEx.id,
+    name: apiEx.name,
+    category: apiEx.category as CustomExercise['category'],
+    equipment: apiEx.equipment || 'Custom',
+    repLabel: (apiEx.rep_label as CustomExercise['repLabel']) || 'reps',
+    notes: notesFromSteps(apiEx.steps),
+  }));
+  const libraryExercises = normalizeLibraryItems(library.items);
+  const weeklySchedule = fromApiSchedule(schedule.schedule);
+
+  syncCustomExercises(mergedCustoms);
+  set({
+    sessions,
+    customExercises: mergedCustoms,
+    libraryExercises,
+    weeklySchedule,
+  });
+  await persistSessions(sessions);
+  await persistCustomExercises(mergedCustoms);
+  await persistLibrary(libraryExercises);
+  await persistSchedule(weeklySchedule);
+},
+
+unionCloudSlice: async ({ workouts, schedule, library, custom_exercises }) => {
+  const cloudSessions = migrateSessions(workouts.map(sessionFromApi));
+  const { merged: sessions } = mergeLocalAndCloudSessions(
+    get().sessions,
+    cloudSessions,
+  );
+
+  const { customExercises: localCustoms, libraryExercises: localLib } = get();
+  const mergedCustomsMap = new Map<string, CustomExercise>();
+  for (const custom of localCustoms) {
+    mergedCustomsMap.set(custom.name, custom);
+  }
+  for (const apiEx of custom_exercises) {
+    mergedCustomsMap.set(apiEx.name, {
+      id: apiEx.id,
+      name: apiEx.name,
+      category: apiEx.category as CustomExercise['category'],
+      equipment: apiEx.equipment || 'Custom',
+      repLabel: (apiEx.rep_label as CustomExercise['repLabel']) || 'reps',
+      notes: notesFromSteps(apiEx.steps),
+    });
+  }
+  const mergedCustoms = Array.from(mergedCustomsMap.values());
+
+  const mergedLibMap = new Map<string, LibraryItem>();
+  for (const item of localLib) {
+    mergedLibMap.set(item.name, item);
+  }
+  for (const item of library.items) {
+    const existing = mergedLibMap.get(item.name);
+    if (!existing || (!existing.id && item.id)) {
+      mergedLibMap.set(item.name, item);
+    }
+  }
+  const libraryExercises = Array.from(mergedLibMap.values());
+  const weeklySchedule = mergeSchedules(
+    get().weeklySchedule,
+    fromApiSchedule(schedule.schedule),
+  );
+
+  syncCustomExercises(mergedCustoms);
+  set({
+    sessions,
+    customExercises: mergedCustoms,
+    libraryExercises,
+    weeklySchedule,
+  });
+  await persistSessions(sessions);
+  await persistCustomExercises(mergedCustoms);
+  await persistLibrary(libraryExercises);
+  await persistSchedule(weeklySchedule);
 },
 
 loadSchedule: async () => {

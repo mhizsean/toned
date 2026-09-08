@@ -55,7 +55,8 @@ export default function LoginScreen() {
         if (hydrated.status === "unavailable") {
           await signInLocal({ email: trimmed });
         }
-        void pullSignedInCloudData();
+        setSubmitting(false);
+        await pullSignedInCloudData({ offerLocalMerge: true });
         router.replace("/");
       } catch (err) {
         setError(getErrorMessage(err, "Could not sign in"));

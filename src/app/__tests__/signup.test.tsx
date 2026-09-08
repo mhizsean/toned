@@ -9,7 +9,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useProfileStore } from "../../store/profileStore";
 import { ApiError } from "../../api/errors";
 import type { checkUsernameAvailable, signUp } from "../../api/auth";
-import { syncLocalProfileFromMe } from "../../utils/sessionHydration";
+import { pullSignedInCloudData, syncLocalProfileFromMe } from "../../utils/sessionHydration";
 
 const mockSignUp = jest.fn<typeof signUp>();
 const mockCheckUsernameAvailable = jest.fn<typeof checkUsernameAvailable>();
@@ -219,6 +219,7 @@ describe("SignUpScreen", () => {
       });
     });
     expect(mockSyncLocalProfileFromMe).toHaveBeenCalledWith("you@example.com");
+    expect(pullSignedInCloudData).toHaveBeenCalledWith({ offerLocalMerge: true });
     expect(useProfileStore.getState().isSignedIn).toBe(true);
   });
 

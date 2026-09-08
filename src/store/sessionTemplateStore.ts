@@ -12,6 +12,7 @@ import {
   templateToCreateBody,
   templateToUpdateBody,
 } from "../api/types/templates";
+import type { ApiSessionTemplate, ApiSessionTemplateCreate } from "../api/types/templates";
 import { SessionTemplate } from "../data/sessionTemplates";
 import { useProfileStore } from "./profileStore";
 
@@ -27,6 +28,9 @@ type SessionTemplateStore = {
   loadTemplates: () => Promise<void>;
   loadOverrides: () => Promise<void>;
   pullCloudTemplates: () => Promise<void>;
+  getLocalSyncTemplates: () => ApiSessionTemplateCreate[];
+  applySyncedTemplates: (templates: ApiSessionTemplate[]) => void;
+  applySyncedTemplatesKeepLocal: (templates: ApiSessionTemplate[]) => void;
   saveTemplate: (template: SessionTemplate) => Promise<void>;
   removeTemplate: (id: string) => Promise<void>;
   resetAllTemplates: () => Promise<void>;
@@ -117,6 +121,44 @@ export const useSessionTemplateStore = create<SessionTemplateStore>(
 
     pullCloudTemplates: async () => {
       await get().loadTemplates();
+    },
+
+    getLocalSyncTemplates: () => {
+      const { overrides, cloudIds, catalogue } = get();
+      return Object.values(overrides).map((template) => {
+        const body = templateToCreateBody(template);
+        const cloudId = cloudIds[template.id];
+        return {
+          ...body,
+          ...(cloudId ? { id: cloudId } : {}),
+          origin_id: isSystemTemplate(template.id, catalogue)
+            ? template.id
+            : undefined,
+        };
+      });
+    },
+
+    applySyncedTemplates: (templates) => {
+      const overrides: Record<string, SessionTemplate> = {};
+      const cloudIds: Record<string, string> = {};
+      for (const item of templates) {
+        const mapped = templateFromApi(item);
+        overrides[mapped.id] = mapped;
+        cloudIds[mapped.id] = item.id;
+      }
+      set({ overrides, cloudIds });
+    },
+
+    applySyncedTemplatesKeepLocal: (templates) => {
+      const overrides = { ...get().overrides };
+      const cloudIds = { ...get().cloudIds };
+      for (const item of templates) {
+        const mapped = templateFromApi(item);
+        if (overrides[mapped.id]) continue;
+        overrides[mapped.id] = mapped;
+        cloudIds[mapped.id] = item.id;
+      }
+      set({ overrides, cloudIds });
     },
 
     saveTemplate: async (template) => {

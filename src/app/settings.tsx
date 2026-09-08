@@ -26,6 +26,8 @@ import { deleteAccount, logout, resetCloudData } from "../api/auth";
 import { getErrorMessage } from "../api/errors";
 import { confirmDestructive } from "../utils/alerts";
 import { refreshCatalogueForCurrentUser } from "../utils/exerciseCatalogue";
+import { SYNC_ENABLED_KEY } from "../constants/sync";
+import { syncSignedInCloudData } from "../utils/cloudSync";
 import {
   profileDisplayHandle,
   profileDisplayName,
@@ -36,7 +38,7 @@ import PrimaryButton, {
 import ProfileAvatar from "../components/ProfileAvatar";
 import DeleteAccountModal from "../components/DeleteAccountModal";
 
-export const SYNC_ENABLED_KEY = "toned_sync_enabled";
+export { SYNC_ENABLED_KEY } from "../constants/sync";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -135,6 +137,9 @@ export default function SettingsScreen() {
   const handleSyncToggle = (value: boolean) => {
     setSyncEnabled(value);
     void AsyncStorage.setItem(SYNC_ENABLED_KEY, String(value));
+    if (value && isSignedIn) {
+      void syncSignedInCloudData("push-pull").catch(() => {});
+    }
   };
 
   const openPrivacy = () => {

@@ -56,6 +56,10 @@ export const SIGN_IN_TO_INVITE_BUDDY = {
   message: "Sign in to invite a workout buddy.",
 };
 
+export const SYNC_LOCAL_DATA_TITLE = "Add this device's data?";
+export const SYNC_LOCAL_DATA_MESSAGE =
+  "You have workouts, a weekly plan, or a saved library on this phone. Add them to your account so they're backed up and available on other devices?";
+
 type SignInPrompt = {
   title: string;
   message: string;
@@ -72,4 +76,25 @@ export function promptSignIn({ title, message }: SignInPrompt): boolean {
     },
   ]);
   return false;
+}
+
+/** Ask whether guest data on this device should be uploaded after sign-in. */
+export function confirmSyncLocalData(): Promise<boolean> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value: boolean) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+    Alert.alert(
+      SYNC_LOCAL_DATA_TITLE,
+      SYNC_LOCAL_DATA_MESSAGE,
+      [
+        { text: "Not now", style: "cancel", onPress: () => finish(false) },
+        { text: "Add to account", onPress: () => finish(true) },
+      ],
+      { cancelable: true, onDismiss: () => finish(false) },
+    );
+  });
 }

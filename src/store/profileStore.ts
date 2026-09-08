@@ -30,6 +30,9 @@ import {
   BUNDLED_AVATAR_OPTIONS,
   mergeAvatarCatalogues,
 } from "../data/profileAvatars";
+import { applyCloudBuddyPrefs } from "../notifications/preferences";
+import type { PreferencesResponse } from "../api/preferences";
+import { SYNC_MERGED_USER_KEY, SYNC_SKIP_LOCAL_UPLOAD_KEY } from "../constants/sync";
 
 export const PROFILE_STORAGE_KEY = "toned_user_profile";
 const AVATARS_CACHE_KEY = "toned_profile_avatars";
@@ -45,6 +48,7 @@ type ProfileStore = {
   completeOnboarding: (input: CompleteOnboardingInput) => Promise<void>;
   updateProfile: (patch: Partial<UserProfile>) => Promise<void>;
   pullCloudProfile: () => Promise<void>;
+  applySyncedPreferences: (prefs: PreferencesResponse) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -239,8 +243,23 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
     }
   },
 
+  applySyncedPreferences: async (prefs) => {
+    await applyCloudBuddyPrefs(prefs);
+    const current = get().profile;
+    if (!current) return;
+    const weightUnit: WeightUnit = prefs.weight_unit === "lb" ? "lbs" : "kg";
+    if (current.weightUnit === weightUnit) return;
+    const next = { ...current, weightUnit };
+    set({ profile: next });
+    await persist(next);
+  },
+
   signOut: async () => {
     set({ profile: null, isSignedIn: false, loaded: true });
     await persist(null);
+    await AsyncStorage.multiRemove([
+      SYNC_MERGED_USER_KEY,
+      SYNC_SKIP_LOCAL_UPLOAD_KEY,
+    ]).catch(() => {});
   },
 }));

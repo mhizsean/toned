@@ -22,7 +22,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useProfileStore } from "../../store/profileStore";
 import { ApiError } from "../../api/errors";
 import type { verifyOtp, resendOtp } from "../../api/auth";
-import { syncLocalProfileFromMe } from "../../utils/sessionHydration";
+import { pullSignedInCloudData, syncLocalProfileFromMe } from "../../utils/sessionHydration";
 
 const mockVerifyOtp = jest.fn<typeof verifyOtp>();
 const mockResendOtp = jest.fn<typeof resendOtp>();
@@ -170,6 +170,7 @@ describe("VerifyScreen", () => {
         type: "signup",
       });
       expect(mockSyncLocalProfileFromMe).toHaveBeenCalledWith("you@example.com");
+      expect(pullSignedInCloudData).toHaveBeenCalledWith({ offerLocalMerge: true });
       expect(router.push).toHaveBeenCalledWith({
         pathname: AUTH_ROUTES.getToKnowYou,
         params: { email: "you@example.com" },
