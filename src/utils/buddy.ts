@@ -7,17 +7,14 @@ import { MOCK_BUDDY_USERS } from "../data/buddyDirectory";
 import { DAILY_NUDGE_LIMIT } from "../data/buddySnapshots";
 import type {
   BuddyPerson,
+  BuddyReaction,
   BuddyRecord,
   BuddyStatus,
   BuddyTrainingStatus,
 } from "../types/buddy";
 import { Session } from "../types";
 import { displayNameFromEmail } from "./profile";
-import {
-  calculatePRs,
-  comparePRs,
-  formatPRPrimary,
-} from "./prCalculations";
+import { formatPRPrimary, rankedPersonalRecords } from "./prCalculations";
 import { normalizeUsername, profileDisplayHandle } from "./username";
 
 export function canStartBuddyInvite(status: BuddyStatus): boolean {
@@ -198,24 +195,53 @@ export function formatTimeAgo(date: Date | string, now: Date = new Date()): stri
   return months <= 1 ? "1 month ago" : `${months} months ago`;
 }
 
+export const BUDDY_YOUR_RECORD_LIMIT = 3;
+
+export type RecordsFromSessionsOptions = {
+  ownerUserId?: string | null;
+  limit?: number;
+  cloudRecords?: BuddyRecord[];
+};
+
+function yourRecordId(ownerUserId: string | null | undefined, exercise: string): string {
+  const owner = ownerUserId?.trim();
+  return `${owner || "you"}:${exercise}`;
+}
+
+function overlayCloudReactions(
+  records: BuddyRecord[],
+  cloudRecords: BuddyRecord[] | undefined,
+): BuddyRecord[] {
+  if (!cloudRecords?.length) return records;
+  const byId = new Map(cloudRecords.map((record) => [record.id, record]));
+  const byExercise = new Map(
+    cloudRecords.map((record) => [record.exercise.toLowerCase(), record]),
+  );
+  return records.map((record) => {
+    const cloud =
+      byId.get(record.id) ?? byExercise.get(record.exercise.toLowerCase());
+    if (!cloud) return record;
+    return { ...record, reactions: cloud.reactions };
+  });
+}
+
 export function recordsFromSessions(
   sessions: Session[],
   now: Date = new Date(),
+  options: RecordsFromSessionsOptions = {},
 ): BuddyRecord[] {
-  return Object.entries(calculatePRs(sessions))
-    .sort(
-      ([nameA, prA], [nameB, prB]) =>
-        comparePRs(nameA, prA, prB) || nameA.localeCompare(nameB),
-    )
-    .slice(0, 3)
-    .map(([name, pr]) => ({
-      id: `you:${name}`,
-      owner: "you" as const,
+  const { ownerUserId, limit = BUDDY_YOUR_RECORD_LIMIT, cloudRecords } = options;
+  const records = rankedPersonalRecords(sessions)
+    .slice(0, limit)
+    .map(([name, pr]): BuddyRecord => ({
+      id: yourRecordId(ownerUserId, name),
+      owner: "you",
       exercise: name,
       primary: formatPRPrimary(name, pr),
       ago: formatTimeAgo(pr.date, now),
-      reactions: [],
+      reactions: [] as BuddyReaction[],
     }));
+  return overlayCloudReactions(records, cloudRecords);
 }
 
 export function nextNudgeLabel(used: number, limit = DAILY_NUDGE_LIMIT): string {

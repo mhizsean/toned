@@ -27,6 +27,7 @@ import { ThemeProvider } from "../../context/ThemeContext";
 import { MOCK_BUDDY_USERS } from "../../data/buddyDirectory";
 import { useBuddyStore } from "../../store/buddyStore";
 import { useProfileStore } from "../../store/profileStore";
+import { useWorkoutStore } from "../../store/workoutStore";
 import type { BuddyActivityItem, BuddyHome, BuddyPerson, BuddyState } from "../../types/buddy";
 import { EMPTY_PROFILE } from "../../types/profile";
 import { promptSignIn } from "../../utils/alerts";
@@ -177,11 +178,13 @@ describe("BuddyScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     useBuddyStore.getState().reset();
+    useWorkoutStore.setState({ sessions: [] });
     useProfileStore.setState({
       isSignedIn: true,
       loaded: true,
       profile: {
         ...EMPTY_PROFILE,
+        id: "user-1",
         name: "Sean",
         username: "seanseun",
         email: "sean@example.com",
@@ -444,6 +447,53 @@ describe("BuddyScreen", () => {
         (record) => record.id === "buddy:dave:squat",
       )?.reactions,
     ).toEqual(["fire", "clap"]);
+  });
+
+  it("shows Your Records from local sessions, not a stale cloud PR", async () => {
+    useWorkoutStore.setState({
+      sessions: [
+        {
+          id: "s1",
+          date: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString(),
+          exercises: [
+            {
+              name: "Hip Thrust (Barbell)",
+              sets: [{ weight: 100, reps: 5 }],
+            },
+          ],
+        },
+      ],
+    });
+    jest.mocked(getBuddy).mockResolvedValue({
+      status: "active",
+      person: dave,
+      inviteId: null,
+      declinedNotice: false,
+    });
+    jest.mocked(getBuddyHome).mockResolvedValue(
+      homeFor(dave, {
+        yourRecords: [
+          {
+            id: "user-1:Hip Thrust (Barbell)",
+            owner: "you",
+            exercise: "Hip Thrust (Barbell)",
+            primary: "90kg",
+            ago: "1 month ago",
+            reactions: ["clap"],
+          },
+        ],
+        buddyRecords: [DAVE_SQUAT],
+      }),
+    );
+    renderBuddy();
+
+    await waitFor(() => screen.getByText("Your Records"));
+    expect(screen.getByText("Hip Thrust (Barbell)")).toBeTruthy();
+    expect(screen.getByText("100kg · 1 week ago")).toBeTruthy();
+    expect(screen.queryByText("90kg · 1 month ago")).toBeNull();
+    expect(
+      screen.getByTestId("buddy-record-user-1:Hip Thrust (Barbell)"),
+    ).toBeTruthy();
   });
 
   it("removes a buddy from the overflow menu", async () => {

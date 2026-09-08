@@ -6,6 +6,7 @@ import {
   formatPRPrimary,
   formatPRSecondary,
   PersonalRecord,
+  rankedPersonalRecords,
 } from "../prCalculations";
 
 function makeSession(
@@ -163,6 +164,26 @@ describe("calculatePRs", () => {
       date: "2026-06-01",
       repLabel: "per leg",
     });
+  });
+});
+
+describe("rankedPersonalRecords", () => {
+  it("orders lifts the same way the Records screen does", () => {
+    const sessions = [
+      makeSession("1", "2026-06-01", [
+        { name: "Push-Up", sets: [{ weight: 0, reps: 20 }] },
+        { name: "Hip Thrust (Barbell)", sets: [{ weight: 100, reps: 5 }] },
+        { name: "Bench Press", sets: [{ weight: 80, reps: 5 }] },
+        { name: "Jump Rope", sets: [{ weight: 0, reps: 45 }] },
+      ]),
+    ];
+
+    expect(rankedPersonalRecords(sessions).map(([name]) => name)).toEqual([
+      "Hip Thrust (Barbell)",
+      "Bench Press",
+      "Jump Rope",
+      "Push-Up",
+    ]);
   });
 });
 

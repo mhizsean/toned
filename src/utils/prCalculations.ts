@@ -120,3 +120,14 @@ export function calculatePRs(
 
   return prs;
 }
+
+/** Best set per exercise, heaviest (or most reps) first — shared by Records and Buddy. */
+export function rankedPersonalRecords(
+  sessions: Session[],
+): [string, PersonalRecord][] {
+  return Object.entries(calculatePRs(sessions)).sort(([nameA, prA], [nameB, prB]) => {
+    if (prA.weight !== prB.weight) return prB.weight - prA.weight;
+    if (prA.reps !== prB.reps) return prB.reps - prA.reps;
+    return nameA.localeCompare(nameB);
+  });
+}

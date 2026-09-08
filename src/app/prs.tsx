@@ -3,7 +3,7 @@ import { ColorScheme, fonts } from "../constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useWorkoutStore } from "../store/workoutStore";
 import { formatDate } from "../constants/storage";
-import { calculatePRs, comparePRs, formatPRPrimary, formatPRSecondary } from "../utils/prCalculations";
+import { formatPRPrimary, formatPRSecondary, rankedPersonalRecords } from "../utils/prCalculations";
 import { useTheme } from "../context/ThemeContext";
 import { useMemo } from "react";
 import { useTabBarInset } from "../hooks/useTabBarInset";
@@ -13,9 +13,7 @@ export default function PRsScreen() {
   const { colors } = useTheme();
   const tabBarInset = useTabBarInset();
   const s = useMemo(() => createStyles(colors), [colors]);
-  const entries = Object.entries(calculatePRs(sessions)).sort(([nameA, prA], [nameB, prB]) =>
-    comparePRs(nameA, prA, prB) || nameA.localeCompare(nameB),
-  );
+  const entries = rankedPersonalRecords(sessions);
 
   if (entries.length === 0) {
     return (

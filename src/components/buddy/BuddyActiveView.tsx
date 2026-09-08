@@ -1,8 +1,10 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from "react-native";
 import { getErrorMessage } from "../../api/errors";
 import { DAILY_NUDGE_LIMIT } from "../../data/buddySnapshots";
 import { useBuddyStore } from "../../store/buddyStore";
+import { useProfileStore } from "../../store/profileStore";
+import { useWorkoutStore } from "../../store/workoutStore";
 import type { BuddyPerson, BuddyReaction } from "../../types/buddy";
 import { confirmDestructive } from "../../utils/alerts";
 import {
@@ -11,6 +13,7 @@ import {
   formatTimeAgo,
   nudgesLeft,
   rankWeekSessions,
+  recordsFromSessions,
 } from "../../utils/buddy";
 import BuddyActivitySheet from "./BuddyActivitySheet";
 import BuddyMoreSheet from "./BuddyMoreSheet";
@@ -44,12 +47,21 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
   const scrollRef = useRef<ScrollView>(null);
   const weekOffset = useRef(0);
 
+  const sessions = useWorkoutStore((state) => state.sessions);
+  const profileId = useProfileStore((state) => state.profile?.id);
   const weekRows = rankWeekSessions(
     home?.yourWeekSessions ?? 0,
     home?.buddyWeekSessions ?? 0,
     buddyFirstName(person.name),
   );
-  const yourRecords = home?.yourRecords ?? [];
+  const yourRecords = useMemo(
+    () =>
+      recordsFromSessions(sessions, new Date(), {
+        ownerUserId: profileId,
+        cloudRecords: home?.yourRecords,
+      }),
+    [sessions, profileId, home?.yourRecords],
+  );
   const buddyRecords = home?.buddyRecords ?? [];
   const updatedAgo = home?.updatedAt ? formatTimeAgo(home.updatedAt) : "";
   const updatedLabel = lastNudgeAt

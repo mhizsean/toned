@@ -14,6 +14,7 @@ import {
   nextNudgeLabel,
   personFromEmail,
   rankWeekSessions,
+  recordsFromSessions,
   searchBuddyDirectory,
 } from "../buddy";
 
@@ -93,6 +94,58 @@ describe("buddy helpers", () => {
     ]);
     expect(rankWeekSessions(1, 1, "Dave")[0]?.gold).toBe(true);
     expect(rankWeekSessions(1, 1, "Dave")[1]?.gold).toBe(true);
+  });
+
+  it("builds Your Records from local sessions and overlays cloud reactions", () => {
+    const now = new Date("2026-06-17T12:00:00.000Z");
+    const sessions = [
+      {
+        id: "1",
+        date: "2026-06-10T10:00:00.000Z",
+        exercises: [
+          { name: "Hip Thrust (Barbell)", sets: [{ weight: 100, reps: 5 }] },
+          { name: "Push-Up", sets: [{ weight: 0, reps: 20 }] },
+          { name: "Jump Rope", sets: [{ weight: 0, reps: 45 }] },
+          { name: "Bench Press", sets: [{ weight: 80, reps: 5 }] },
+        ],
+      },
+    ];
+
+    const records = recordsFromSessions(sessions, now, {
+      ownerUserId: "user-1",
+      cloudRecords: [
+        {
+          id: "user-1:Hip Thrust (Barbell)",
+          owner: "you",
+          exercise: "Hip Thrust (Barbell)",
+          primary: "90kg",
+          ago: "stale",
+          reactions: ["fire"],
+        },
+        {
+          id: "user-1:Cloud Only",
+          owner: "you",
+          exercise: "Cloud Only",
+          primary: "200kg",
+          ago: "1 day ago",
+          reactions: ["clap"],
+        },
+      ],
+    });
+
+    expect(records.map((record) => record.exercise)).toEqual([
+      "Hip Thrust (Barbell)",
+      "Bench Press",
+      "Jump Rope",
+    ]);
+    expect(records[0]).toMatchObject({
+      id: "user-1:Hip Thrust (Barbell)",
+      owner: "you",
+      primary: "100kg",
+      ago: "1 week ago",
+      reactions: ["fire"],
+    });
+    expect(records.some((record) => record.exercise === "Cloud Only")).toBe(false);
   });
 
   it("formats relative timestamps", () => {
