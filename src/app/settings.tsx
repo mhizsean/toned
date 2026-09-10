@@ -351,7 +351,7 @@ export default function SettingsScreen() {
             colors={colors}
             s={s}
           />
-          {/* <SettingsRow
+          <SettingsRow
             icon="chatbubble-ellipses-outline"
             title="Support"
             subtitle="Questions, bugs, or feedback"
@@ -360,7 +360,7 @@ export default function SettingsScreen() {
             colors={colors}
             s={s}
             showDivider
-          /> */}
+          />
         </View>
 
         <Text style={s.sectionLabel}>ABOUT</Text>
