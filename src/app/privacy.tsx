@@ -1,14 +1,7 @@
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-} from "react-native";
+import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { useMemo } from "react";
-import { router } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
+import SettingsStackHeader from "../components/SettingsStackHeader";
 import { fonts, ColorScheme } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { useTabBarInset } from "../hooks/useTabBarInset";
@@ -21,20 +14,10 @@ export default function PrivacyScreen() {
 
   return (
     <SafeAreaView style={s.safe} edges={["top"]}>
-      <View style={s.header}>
-        <TouchableOpacity
-          onPress={() => router.replace("/settings")}
-          style={s.backBtn}
-          accessibilityLabel="Go back"
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Ionicons name="chevron-back" size={28} color={colors.text} />
-        </TouchableOpacity>
-        <View style={s.headerText}>
-          <Text style={s.title}>PRIVACY</Text>
-          <Text style={s.sub}>HOW YOUR DATA IS HANDLED</Text>
-        </View>
-      </View>
+      <SettingsStackHeader
+        title="PRIVACY"
+        subtitle="HOW YOUR DATA IS HANDLED"
+      />
 
       <ScrollView
         contentContainerStyle={[s.scroll, { paddingBottom: tabBarInset }]}
@@ -65,36 +48,6 @@ function createStyles(colors: ColorScheme) {
     safe: {
       flex: 1,
       backgroundColor: colors.background,
-    },
-    header: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      paddingHorizontal: 12,
-      paddingTop: 8,
-      paddingBottom: 8,
-      gap: 4,
-    },
-    backBtn: {
-      padding: 8,
-      marginTop: 2,
-    },
-    headerText: {
-      flex: 1,
-      paddingRight: 20,
-    },
-    title: {
-      fontFamily: fonts.display,
-      fontSize: 36,
-      color: colors.text,
-      letterSpacing: 2,
-      lineHeight: 38,
-    },
-    sub: {
-      fontFamily: fonts.mono,
-      fontSize: 10,
-      color: colors.muted,
-      letterSpacing: 2,
-      marginTop: 4,
     },
     scroll: {
       padding: 20,

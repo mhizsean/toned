@@ -5,12 +5,12 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getPreferences } from "../api/preferences";
+import SettingsStackHeader from "../components/SettingsStackHeader";
 import { ColorScheme, fonts, radius } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { useTabBarInset } from "../hooks/useTabBarInset";
@@ -117,20 +117,11 @@ export default function NotificationSettingsScreen() {
 
   return (
     <SafeAreaView style={s.safe} edges={["top"]}>
-      <View style={s.header}>
-        <TouchableOpacity
-          onPress={() => goBack("/settings")}
-          style={s.backBtn}
-          accessibilityLabel="Go back"
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Ionicons name="chevron-back" size={28} color={colors.text} />
-        </TouchableOpacity>
-        <View style={s.headerText}>
-          <Text style={s.title}>NOTIFICATIONS</Text>
-          <Text style={s.sub}>ALERTS</Text>
-        </View>
-      </View>
+      <SettingsStackHeader
+        title="NOTIFICATIONS"
+        subtitle="ALERTS"
+        onBack={() => goBack("/settings")}
+      />
 
       <ScrollView
         contentContainerStyle={[s.scroll, { paddingBottom: tabBarInset }]}
@@ -249,36 +240,6 @@ function createStyles(colors: ColorScheme) {
     safe: {
       flex: 1,
       backgroundColor: colors.background,
-    },
-    header: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      paddingHorizontal: 12,
-      paddingTop: 8,
-      paddingBottom: 8,
-      gap: 4,
-    },
-    backBtn: {
-      padding: 8,
-      marginTop: 2,
-    },
-    headerText: {
-      flex: 1,
-      paddingRight: 20,
-    },
-    title: {
-      fontFamily: fonts.display,
-      fontSize: 36,
-      color: colors.text,
-      letterSpacing: 2,
-      lineHeight: 38,
-    },
-    sub: {
-      fontFamily: fonts.mono,
-      fontSize: 10,
-      color: colors.muted,
-      letterSpacing: 2,
-      marginTop: 4,
     },
     scroll: {
       padding: 20,

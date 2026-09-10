@@ -93,18 +93,6 @@ function renderBuddy() {
   );
 }
 
-function person(
-  overrides: Partial<BuddyPerson> & Pick<BuddyPerson, "id" | "name" | "username">,
-): BuddyPerson {
-  return {
-    avatarId: null,
-    goals: [],
-    experience: null,
-    frequency: null,
-    ...overrides,
-  };
-}
-
 function noneState(overrides: Partial<BuddyState> = {}): BuddyState {
   return {
     status: "none",
@@ -173,31 +161,34 @@ const DAVE_SQUAT: BuddyHome["buddyRecords"][number] = {
   reactions: ["fire"],
 };
 
-const dave = person({
+const dave: BuddyPerson = {
   id: "dave",
   name: "Dave",
   username: "davefitness",
+  avatarId: null,
   goals: ["build-muscle"],
   experience: "intermediate",
   frequency: "5-6x",
-});
-const rita = person({
+};
+const rita: BuddyPerson = {
   id: "rita",
   name: "Rita",
   username: "rita",
+  avatarId: null,
   goals: ["tone-up"],
   experience: "beginner",
   frequency: "3-4x",
-});
-const alex = person({
+};
+const alex: BuddyPerson = {
   id: "alex",
   name: "Alex",
   username: "alex",
+  avatarId: null,
   goals: ["general-fitness"],
   experience: "intermediate",
   frequency: "3-4x",
   invitedYou: true,
-});
+};
 
 describe("BuddyScreen", () => {
   beforeEach(() => {

@@ -24,10 +24,3 @@ export function canSubmitSupport(
     trimmed.length <= SUPPORT_MESSAGE_MAX
   );
 }
-
-export function supportCategoryLabel(
-  id: SupportCategoryId | null,
-): string | null {
-  if (!id) return null;
-  return SUPPORT_CATEGORIES.find((item) => item.id === id)?.label ?? null;
-}

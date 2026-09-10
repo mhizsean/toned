@@ -15,6 +15,7 @@ import { submitSupport } from "../api/support";
 import { getErrorMessage } from "../api/errors";
 import BottomSheet from "../components/BottomSheet";
 import PrimaryButton from "../components/PrimaryButton";
+import SettingsStackHeader from "../components/SettingsStackHeader";
 import { ColorScheme, fonts, radius } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import {
@@ -22,7 +23,6 @@ import {
   SUPPORT_MESSAGE_MAX,
   SUPPORT_MESSAGE_MIN,
   canSubmitSupport,
-  supportCategoryLabel,
   type SupportCategoryId,
 } from "../data/support";
 import { useProfileStore } from "../store/profileStore";
@@ -40,7 +40,9 @@ export default function SupportScreen() {
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
-  const categoryLabel = supportCategoryLabel(category);
+  const categoryLabel = category
+    ? SUPPORT_CATEGORIES.find((item) => item.id === category)?.label
+    : null;
   const canSend = canSubmitSupport(username, category, message) && !sending;
 
   const resetForm = useCallback(() => {
@@ -50,22 +52,10 @@ export default function SupportScreen() {
     if (!lockedUsername) setUsername("");
   }, [lockedUsername]);
 
-  useFocusEffect(
-    useCallback(() => {
-      return () => {
-        resetForm();
-      };
-    }, [resetForm]),
-  );
+  useFocusEffect(useCallback(() => resetForm, [resetForm]));
 
   const handleSubmit = () => {
-    if (
-      !category ||
-      !canSubmitSupport(username, category, message) ||
-      sending
-    ) {
-      return;
-    }
+    if (!canSend || !category) return;
     setSending(true);
     void (async () => {
       try {
@@ -95,20 +85,10 @@ export default function SupportScreen() {
 
   return (
     <SafeAreaView style={s.safe} edges={["top"]}>
-      <View style={s.header}>
-        <TouchableOpacity
-          onPress={() => router.replace("/settings")}
-          style={s.backBtn}
-          accessibilityLabel="Go back"
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Ionicons name="chevron-back" size={28} color={colors.text} />
-        </TouchableOpacity>
-        <View style={s.headerText}>
-          <Text style={s.title}>SUPPORT</Text>
-          <Text style={s.sub}>QUESTIONS, BUGS, FEEDBACK</Text>
-        </View>
-      </View>
+      <SettingsStackHeader
+        title="SUPPORT"
+        subtitle="QUESTIONS, BUGS, FEEDBACK"
+      />
 
       <ScrollView
         style={s.body}
@@ -210,36 +190,6 @@ function createStyles(colors: ColorScheme) {
     safe: {
       flex: 1,
       backgroundColor: colors.background,
-    },
-    header: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      paddingHorizontal: 12,
-      paddingTop: 8,
-      paddingBottom: 8,
-      gap: 4,
-    },
-    backBtn: {
-      padding: 8,
-      marginTop: 2,
-    },
-    headerText: {
-      flex: 1,
-      paddingRight: 20,
-    },
-    title: {
-      fontFamily: fonts.display,
-      fontSize: 36,
-      color: colors.text,
-      letterSpacing: 2,
-      lineHeight: 38,
-    },
-    sub: {
-      fontFamily: fonts.mono,
-      fontSize: 10,
-      color: colors.muted,
-      letterSpacing: 2,
-      marginTop: 4,
     },
     body: {
       flex: 1,

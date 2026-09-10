@@ -29,16 +29,12 @@ export function buddyFirstName(name: string): string {
   return first || "them";
 }
 
-export function buddyMentionName(person: Pick<BuddyPerson, "name" | "username">): string {
-  return profileDisplayHandle(person) ?? buddyFirstName(person.name);
-}
-
 export function buddyCardCopy(
   status: Exclude<BuddyStatus, "none">,
   person: Pick<BuddyPerson, "name" | "username">,
 ): { waiting: string; headline: string | null } {
   const first = buddyFirstName(person.name);
-  const mention = buddyMentionName(person);
+  const mention = profileDisplayHandle(person) ?? first;
 
   if (status === "outgoing") {
     return {
