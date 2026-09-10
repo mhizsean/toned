@@ -15,6 +15,7 @@ import { fonts } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import { useProfileStore } from "../../store/profileStore";
 import { parseGoalsParam, paramValue } from "../../utils/profile";
+import { PROFILE_HINTS } from "../../content/profileHints";
 
 export default function MoreAboutYouScreen() {
   const { colors } = useTheme();
@@ -58,7 +59,7 @@ export default function MoreAboutYouScreen() {
   return (
     <AuthScreenShell
       title="A BIT MORE ABOUT YOU"
-      subtitle="Optional but helpful"
+      subtitle={PROFILE_HINTS.onboardingStep2}
       showBack={false}
       progress={{ current: 2, total: 2 }}
       testID="auth-more-about-you"

@@ -102,7 +102,7 @@ describe("auth screens", () => {
     expect(screen.getByTestId("auth-get-to-know-you")).toBeTruthy();
     expect(screen.getByText("LET'S GET TO KNOW YOU")).toBeTruthy();
     expect(
-      screen.getByText("This helps us personalise your experience"),
+      screen.getByText("We'll use this later to suggest training that fits you."),
     ).toBeTruthy();
     expect(screen.getByText("Step 1 of 2")).toBeTruthy();
     expect(screen.getByText("NEXT →")).toBeTruthy();
@@ -114,7 +114,11 @@ describe("auth screens", () => {
 
     expect(screen.getByTestId("auth-more-about-you")).toBeTruthy();
     expect(screen.getByText("A BIT MORE ABOUT YOU")).toBeTruthy();
-    expect(screen.getByText("Optional but helpful")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Optional. We'll use this later to size your week and skip what doesn't suit you.",
+      ),
+    ).toBeTruthy();
     expect(screen.getByText("Step 2 of 2")).toBeTruthy();
     expect(screen.getByText("LET'S GO →")).toBeTruthy();
     expect(screen.getByText("Skip for now")).toBeTruthy();

@@ -14,6 +14,7 @@ import {
 import { fonts, ColorScheme } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import { toggleTrainingGoal } from "../../utils/onboarding";
+import { PROFILE_HINTS } from "../../content/profileHints";
 
 type Props = {
   goals: TrainingGoalId[];
@@ -43,7 +44,7 @@ export default function ProfileTrainingSection({
     <View style={s.section} testID="profile-training">
       <View>
         <Text style={s.sectionTitle}>TRAINING PROFILE</Text>
-        <Text style={s.sectionSub}>Used to personalise your experience</Text>
+        <Text style={s.sectionSub}>{PROFILE_HINTS.training}</Text>
       </View>
 
       <TrainingGoalGrid

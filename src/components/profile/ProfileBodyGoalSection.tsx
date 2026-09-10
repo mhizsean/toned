@@ -9,6 +9,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { fonts, ColorScheme, radius } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
+import { PROFILE_HINTS } from "../../content/profileHints";
 
 type Props = {
   bodyGoal: string;
@@ -32,7 +33,7 @@ export default function ProfileBodyGoalSection({
     <View style={s.section} testID="profile-body-goal">
       <View>
         <Text style={s.sectionTitle}>BODY GOAL (Optional)</Text>
-        <Text style={s.sectionSub}>AI will track your progress toward this</Text>
+        <Text style={s.sectionSub}>{PROFILE_HINTS.bodyGoal}</Text>
       </View>
 
       <TextInput

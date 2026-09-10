@@ -13,6 +13,7 @@ import {
   toggleTrainingGoal,
 } from "../../utils/onboarding";
 import { paramValue } from "../../utils/profile";
+import { PROFILE_HINTS } from "../../content/profileHints";
 
 export default function GetToKnowYouScreen() {
   const { email: emailParam } = useLocalSearchParams<{ email?: string }>();
@@ -43,7 +44,7 @@ export default function GetToKnowYouScreen() {
   return (
     <AuthScreenShell
       title="LET'S GET TO KNOW YOU"
-      subtitle="This helps us personalise your experience"
+      subtitle={PROFILE_HINTS.onboardingStep1}
       showBack={false}
       progress={{ current: 1, total: 2 }}
       testID="auth-get-to-know-you"

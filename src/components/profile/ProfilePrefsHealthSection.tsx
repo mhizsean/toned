@@ -9,6 +9,7 @@ import {
 import { fonts, ColorScheme } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import AuthTextArea from "../auth/AuthTextArea";
+import { PROFILE_HINTS } from "../../content/profileHints";
 
 type Props = {
   trainLocation: TrainLocationId | null;
@@ -37,6 +38,7 @@ export default function ProfilePrefsHealthSection({
       <View style={s.section}>
         <View>
           <Text style={s.sectionTitle}>TRAINING PREFERENCES (Optional)</Text>
+          <Text style={s.sectionSub}>{PROFILE_HINTS.trainPrefs}</Text>
         </View>
 
         <AuthChoiceChips
@@ -50,7 +52,6 @@ export default function ProfilePrefsHealthSection({
 
         <View>
           <Text style={s.subLabel}>FAVOURITE EXERCISES (Optional)</Text>
-          <Text style={s.sectionSub}>AI will include these more often</Text>
           {favouriteExercises.length > 0 ? (
             <View style={s.chipRow}>
               {favouriteExercises.map((name) => (
@@ -86,7 +87,7 @@ export default function ProfilePrefsHealthSection({
         <View>
           <Text style={s.sectionTitle}>HEALTH & LIMITATIONS (Optional)</Text>
           <Text style={s.sectionSub}>
-            AI will avoid exercises that affect these areas
+            {PROFILE_HINTS.limitations}
           </Text>
         </View>
 
