@@ -275,6 +275,13 @@ function AppLayout() {
           }}
         />
         <Tabs.Screen
+          name="pr-history"
+          options={{
+            href: null,
+            tabBarStyle: { display: "none" },
+          }}
+        />
+        <Tabs.Screen
           name="buddy"
           options={{
             title: "BUDDY",

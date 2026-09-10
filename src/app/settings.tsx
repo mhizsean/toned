@@ -28,6 +28,7 @@ import { AUTH_ROUTES, PROFILE_ROUTES } from "../constants/auth";
 import { useWorkoutStore } from "../store/workoutStore";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { useProfileStore } from "../store/profileStore";
+import { useWeightLogStore } from "../store/weightLogStore";
 import { deleteAccount, logout, resetCloudData } from "../api/auth";
 import { getErrorMessage } from "../api/errors";
 import { confirmDestructive } from "../utils/alerts";
@@ -128,6 +129,7 @@ export default function SettingsScreen() {
   const resetAllTemplates = useSessionTemplateStore(
     (state) => state.resetAllTemplates,
   );
+  const resetWeightLog = useWeightLogStore((state) => state.resetWeightLog);
   const isSignedIn = useProfileStore((state) => state.isSignedIn);
   const profile = useProfileStore((state) => state.profile);
   const signOut = useProfileStore((state) => state.signOut);
@@ -173,8 +175,8 @@ export default function SettingsScreen() {
     confirmDestructive({
       title: "Reset all data?",
       message: isSignedIn
-        ? "This erases workouts, history, plans, saved exercises, and custom templates on this device and in your cloud account. Theme preference is kept. This cannot be undone."
-        : "This erases workouts, history, plans, saved exercises, and custom templates. Theme preference is kept. This cannot be undone.",
+        ? "This erases workouts, history, plans, saved exercises, custom templates, and weigh-ins on this device and in your cloud account. Theme preference is kept. This cannot be undone."
+        : "This erases workouts, history, plans, saved exercises, custom templates, and weigh-ins. Theme preference is kept. This cannot be undone.",
       confirmLabel: "Reset",
       onConfirm: () => {
         void (async () => {
@@ -183,7 +185,11 @@ export default function SettingsScreen() {
             if (isSignedIn) {
               await resetCloudData();
             }
-            await Promise.all([resetAllData(), resetAllTemplates()]);
+            await Promise.all([
+              resetAllData(),
+              resetAllTemplates(),
+              resetWeightLog(),
+            ]);
           } catch (err) {
             const message = getErrorMessage(err, "Please try again.");
             Alert.alert(
@@ -481,7 +487,7 @@ export default function SettingsScreen() {
           <SettingsRow
             icon="trophy-outline"
             title="Records"
-            subtitle="Best sets per exercise"
+            subtitle="Best sets, weekly volume, and body weight"
             onPress={() => router.push("/prs")}
             testID="settings-records"
             colors={colors}

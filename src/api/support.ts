@@ -3,6 +3,7 @@ import type { SupportCategoryId } from "../data/support";
 
 export type SupportSubmitRequest = {
   username: string;
+  email: string;
   category: SupportCategoryId;
   message: string;
 };

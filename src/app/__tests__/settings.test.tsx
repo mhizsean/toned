@@ -14,6 +14,7 @@ import type { logout, deleteAccount, resetCloudData } from "../../api/auth";
 import { confirmDestructive } from "../../utils/alerts";
 import { useWorkoutStore } from "../../store/workoutStore";
 import { useSessionTemplateStore } from "../../store/sessionTemplateStore";
+import { useWeightLogStore } from "../../store/weightLogStore";
 
 const mockLogout = jest.fn<typeof logout>();
 const mockDeleteAccount = jest.fn<typeof deleteAccount>();
@@ -233,8 +234,10 @@ describe("SettingsScreen account card", () => {
   it("resets local data only when signed out", async () => {
     const resetAllData = jest.fn(async () => undefined);
     const resetAllTemplates = jest.fn(async () => undefined);
+    const resetWeightLog = jest.fn(async () => undefined);
     useWorkoutStore.setState({ resetAllData });
     useSessionTemplateStore.setState({ resetAllTemplates });
+    useWeightLogStore.setState({ resetWeightLog });
 
     renderSettings();
     fireEvent.press(screen.getByTestId("settings-reset-data-btn"));
@@ -242,6 +245,7 @@ describe("SettingsScreen account card", () => {
     await waitFor(() => {
       expect(resetAllData).toHaveBeenCalled();
       expect(resetAllTemplates).toHaveBeenCalled();
+      expect(resetWeightLog).toHaveBeenCalled();
     });
     expect(mockResetCloudData).not.toHaveBeenCalled();
     expect(confirmDestructive).toHaveBeenCalledWith(
@@ -255,8 +259,10 @@ describe("SettingsScreen account card", () => {
   it("wipes cloud then local data when signed in", async () => {
     const resetAllData = jest.fn(async () => undefined);
     const resetAllTemplates = jest.fn(async () => undefined);
+    const resetWeightLog = jest.fn(async () => undefined);
     useWorkoutStore.setState({ resetAllData });
     useSessionTemplateStore.setState({ resetAllTemplates });
+    useWeightLogStore.setState({ resetWeightLog });
     useProfileStore.setState({
       isSignedIn: true,
       loaded: true,
@@ -273,6 +279,7 @@ describe("SettingsScreen account card", () => {
       expect(mockResetCloudData).toHaveBeenCalled();
       expect(resetAllData).toHaveBeenCalled();
       expect(resetAllTemplates).toHaveBeenCalled();
+      expect(resetWeightLog).toHaveBeenCalled();
     });
     expect(confirmDestructive).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -284,8 +291,10 @@ describe("SettingsScreen account card", () => {
   it("keeps local data if cloud reset fails", async () => {
     const resetAllData = jest.fn(async () => undefined);
     const resetAllTemplates = jest.fn(async () => undefined);
+    const resetWeightLog = jest.fn(async () => undefined);
     useWorkoutStore.setState({ resetAllData });
     useSessionTemplateStore.setState({ resetAllTemplates });
+    useWeightLogStore.setState({ resetWeightLog });
     mockResetCloudData.mockRejectedValueOnce(new Error("Network error"));
     useProfileStore.setState({
       isSignedIn: true,
@@ -304,5 +313,6 @@ describe("SettingsScreen account card", () => {
     });
     expect(resetAllData).not.toHaveBeenCalled();
     expect(resetAllTemplates).not.toHaveBeenCalled();
+    expect(resetWeightLog).not.toHaveBeenCalled();
   });
 });

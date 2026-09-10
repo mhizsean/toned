@@ -10,14 +10,14 @@ export type WeekDayCell = {
   isComplete: boolean;
 };
 
-function toLocalDayKey(date: Date): string {
+export function toLocalDayKey(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
 
-function startOfWeekMonday(ref: Date): Date {
+export function startOfWeekMonday(ref: Date): Date {
   const date = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
   const jsDay = date.getDay(); // 0 Sun .. 6 Sat
   const offset = jsDay === 0 ? -6 : 1 - jsDay;

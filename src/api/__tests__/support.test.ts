@@ -26,6 +26,7 @@ describe("support api", () => {
 
     const result = await submitSupport({
       username: "seanseun",
+      email: "sean@example.com",
       category: "feedback",
       message: "Love the rest timer.",
     });
@@ -39,6 +40,7 @@ describe("support api", () => {
         method: "POST",
         body: JSON.stringify({
           username: "seanseun",
+          email: "sean@example.com",
           category: "feedback",
           message: "Love the rest timer.",
         }),

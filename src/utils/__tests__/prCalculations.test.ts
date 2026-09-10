@@ -5,7 +5,9 @@ import {
   comparePRs,
   formatPRPrimary,
   formatPRSecondary,
+  formatPRSet,
   PersonalRecord,
+  prHistoryForExercise,
   rankedPersonalRecords,
 } from "../prCalculations";
 
@@ -167,6 +169,110 @@ describe("calculatePRs", () => {
   });
 });
 
+describe("prHistoryForExercise", () => {
+  it("records each time the all-time best moves, oldest first", () => {
+    const sessions = [
+      makeSession("2", "2026-06-10", [
+        { name: "Hip Thrust (Barbell)", sets: [{ weight: 85, reps: 5 }] },
+      ]),
+      makeSession("1", "2026-06-01", [
+        { name: "Hip Thrust (Barbell)", sets: [{ weight: 80, reps: 8 }] },
+      ]),
+      makeSession("3", "2026-06-20", [
+        { name: "Hip Thrust (Barbell)", sets: [{ weight: 80, reps: 10 }] },
+      ]),
+    ];
+
+    const history = prHistoryForExercise(sessions, "Hip Thrust (Barbell)");
+
+    expect(history.map((pr) => pr.weight)).toEqual([80, 85]);
+    expect(history[0].date).toBe("2026-06-01");
+    expect(history[1].date).toBe("2026-06-10");
+  });
+
+  it("includes intermediate bests in the same session", () => {
+    const sessions = [
+      makeSession("1", "2026-06-01", [
+        {
+          name: "Hip Thrust (Barbell)",
+          sets: [
+            { weight: 80, reps: 8 },
+            { weight: 100, reps: 5 },
+          ],
+        },
+      ]),
+    ];
+
+    expect(
+      prHistoryForExercise(sessions, "Hip Thrust (Barbell)").map(
+        (pr) => pr.weight,
+      ),
+    ).toEqual([80, 100]);
+  });
+
+  it("tracks timed and bodyweight PRs by reps", () => {
+    const sessions = [
+      makeSession("1", "2026-06-01", [
+        { name: "Jump Rope", sets: [{ weight: 0, reps: 30 }] },
+        { name: "Push-Up", sets: [{ weight: 0, reps: 12 }] },
+      ]),
+      makeSession("2", "2026-06-08", [
+        { name: "Jump Rope", sets: [{ weight: 0, reps: 45 }] },
+        { name: "Push-Up", sets: [{ weight: 0, reps: 20 }] },
+      ]),
+    ];
+
+    expect(
+      prHistoryForExercise(sessions, "Jump Rope").map((pr) => pr.reps),
+    ).toEqual([30, 45]);
+    expect(
+      prHistoryForExercise(sessions, "Push-Up").map((pr) => pr.reps),
+    ).toEqual([12, 20]);
+  });
+
+  it("matches calculatePRs on the latest best", () => {
+    const sessions = [
+      makeSession("1", "2026-06-01", [
+        { name: "Hip Thrust (Barbell)", sets: [{ weight: 90, reps: 6 }] },
+      ]),
+      makeSession("2", "2026-06-10", [
+        { name: "Hip Thrust (Barbell)", sets: [{ weight: 110, reps: 4 }] },
+      ]),
+    ];
+
+    const history = prHistoryForExercise(sessions, "Hip Thrust (Barbell)");
+    const current = calculatePRs(sessions)["Hip Thrust (Barbell)"];
+
+    expect(history[history.length - 1]).toEqual(current);
+  });
+});
+
+describe("formatPRSet", () => {
+  it("formats weighted, bodyweight, and timed PRs", () => {
+    expect(
+      formatPRSet("Hip Thrust (Barbell)", {
+        weight: 100,
+        reps: 5,
+        date: "2026-06-01",
+      }),
+    ).toBe("100kg × 5");
+    expect(
+      formatPRSet("Push-Up", {
+        weight: 0,
+        reps: 20,
+        date: "2026-06-01",
+      }),
+    ).toBe("20 reps");
+    expect(
+      formatPRSet("Jump Rope", {
+        weight: 0,
+        reps: 45,
+        date: "2026-06-01",
+        repLabel: "seconds",
+      }),
+    ).toBe("45s");
+  });
+});
 describe("rankedPersonalRecords", () => {
   it("orders lifts the same way the Records screen does", () => {
     const sessions = [

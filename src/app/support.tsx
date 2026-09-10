@@ -26,6 +26,7 @@ import {
   type SupportCategoryId,
 } from "../data/support";
 import { useProfileStore } from "../store/profileStore";
+import { isValidEmail } from "../utils/authForm";
 import { normalizeUsername } from "../utils/username";
 
 export default function SupportScreen() {
@@ -33,6 +34,9 @@ export default function SupportScreen() {
   const s = useMemo(() => createStyles(colors), [colors]);
   const profileUsername = useProfileStore(
     (state) => state.profile?.username ?? "",
+  );
+  const profileEmail = useProfileStore(
+    (state) => state.profile?.email?.trim() ?? "",
   );
   const lockedUsername = normalizeUsername(profileUsername);
   const [username, setUsername] = useState(lockedUsername);
@@ -43,7 +47,9 @@ export default function SupportScreen() {
   const categoryLabel = category
     ? SUPPORT_CATEGORIES.find((item) => item.id === category)?.label
     : null;
-  const canSend = canSubmitSupport(username, category, message) && !sending;
+  const replyEmail = isValidEmail(profileEmail) ? profileEmail : "";
+  const canSend =
+    canSubmitSupport(username, replyEmail, category, message) && !sending;
 
   const resetForm = useCallback(() => {
     setCategory(null);
@@ -55,12 +61,13 @@ export default function SupportScreen() {
   useFocusEffect(useCallback(() => resetForm, [resetForm]));
 
   const handleSubmit = () => {
-    if (!canSend || !category) return;
+    if (!canSend || !category || !replyEmail) return;
     setSending(true);
     void (async () => {
       try {
         await submitSupport({
           username: username.trim(),
+          email: replyEmail.toLowerCase(),
           category,
           message: message.trim(),
         });
@@ -109,6 +116,12 @@ export default function SupportScreen() {
           maxLength={20}
           testID="support-username"
         />
+
+        {!replyEmail ? (
+          <Text style={s.hint} testID="support-sign-in-hint">
+            Sign in so we can reply by email.
+          </Text>
+        ) : null}
 
         <Text style={[s.label, s.labelSpaced]}>SUBJECT CATEGORY</Text>
         <TouchableOpacity
@@ -223,6 +236,12 @@ function createStyles(colors: ColorScheme) {
     },
     labelSpaced: {
       marginTop: 16,
+    },
+    hint: {
+      marginTop: 8,
+      fontFamily: fonts.body,
+      fontSize: 13,
+      color: colors.subtext,
     },
     input: {
       minHeight: 48,

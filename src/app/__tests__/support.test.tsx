@@ -74,26 +74,34 @@ describe("SupportScreen", () => {
     expect(screen.getByText("QUESTIONS, BUGS, FEEDBACK")).toBeTruthy();
   });
 
-  it("prefills username from the profile and locks it", () => {
+  it("prefills username from the profile and locks it without showing email", () => {
     useProfileStore.setState({
       isSignedIn: true,
       loaded: true,
-      profile: { ...EMPTY_PROFILE, username: "seanseun" },
+      profile: {
+        ...EMPTY_PROFILE,
+        username: "seanseun",
+        email: "sean@example.com",
+      },
     });
 
     renderSupport();
 
-    const input = screen.getByTestId("support-username");
-    expect(input.props.value).toBe("seanseun");
-    expect(input.props.editable).toBe(false);
+    const username = screen.getByTestId("support-username");
+    expect(username.props.value).toBe("seanseun");
+    expect(username.props.editable).toBe(false);
+    expect(screen.queryByTestId("support-email")).toBeNull();
+    expect(screen.queryByTestId("support-sign-in-hint")).toBeNull();
   });
 
-  it("leaves username empty and editable when there is no profile username", () => {
+  it("leaves username editable and asks to sign in when there is no account email", () => {
     renderSupport();
 
-    const input = screen.getByTestId("support-username");
-    expect(input.props.value).toBe("");
-    expect(input.props.editable).toBe(true);
+    const username = screen.getByTestId("support-username");
+    expect(username.props.value).toBe("");
+    expect(username.props.editable).toBe(true);
+    expect(screen.getByTestId("support-sign-in-hint")).toBeTruthy();
+    expect(screen.queryByTestId("support-email")).toBeNull();
   });
 
   it("lets the user type a message", () => {
@@ -107,7 +115,7 @@ describe("SupportScreen", () => {
       "The rest timer froze after the third set.",
     );
     expect(screen.getByTestId("support-message-count")).toHaveTextContent(
-      "-min 8 char",
+      "min 8 char",
     );
   });
 
@@ -120,11 +128,15 @@ describe("SupportScreen", () => {
     expect(screen.getByText("Feedback")).toBeTruthy();
   });
 
-  it("submits the form to the support API", async () => {
+  it("submits with the account email in the background", async () => {
     useProfileStore.setState({
       isSignedIn: true,
       loaded: true,
-      profile: { ...EMPTY_PROFILE, username: "seanseun" },
+      profile: {
+        ...EMPTY_PROFILE,
+        username: "seanseun",
+        email: "sean@example.com",
+      },
     });
 
     renderSupport();
@@ -140,6 +152,7 @@ describe("SupportScreen", () => {
     await waitFor(() => {
       expect(mockSubmitSupport).toHaveBeenCalledWith({
         username: "seanseun",
+        email: "sean@example.com",
         category: "feedback",
         message: "Love the rest timer, keep it.",
       });

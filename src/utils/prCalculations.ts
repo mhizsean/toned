@@ -99,6 +99,19 @@ export function formatPRSecondary(
   return `${reps} reps`;
 }
 
+function toRecord(
+  exerciseName: string,
+  set: WorkoutSet,
+  date: string,
+): PersonalRecord {
+  return {
+    weight: set.weight,
+    reps: set.reps,
+    date,
+    repLabel: getRepLabel(exerciseName),
+  };
+}
+
 export function calculatePRs(
   sessions: Session[],
 ): Record<string, PersonalRecord> {
@@ -108,17 +121,59 @@ export function calculatePRs(
     session.exercises.forEach((exercise) =>
       exercise.sets.forEach((set) => {
         if (!isBetterSet(exercise.name, set, prs[exercise.name])) return;
-        prs[exercise.name] = {
-          weight: set.weight,
-          reps: set.reps,
-          date: session.date,
-          repLabel: getRepLabel(exercise.name),
-        };
+        prs[exercise.name] = toRecord(exercise.name, set, session.date);
       }),
     ),
   );
 
   return prs;
+}
+
+/** Chronological list of times the all-time best moved for one lift. Oldest first. */
+export function prHistoryForExercise(
+  sessions: Session[],
+  exerciseName: string,
+): PersonalRecord[] {
+  const history: PersonalRecord[] = [];
+  let current: PersonalRecord | undefined;
+
+  const sorted = [...sessions].sort((a, b) => {
+    const dt = new Date(a.date).getTime() - new Date(b.date).getTime();
+    if (dt !== 0) return dt;
+    return a.id.localeCompare(b.id);
+  });
+
+  for (const session of sorted) {
+    for (const exercise of session.exercises) {
+      if (exercise.name !== exerciseName) continue;
+      for (const set of exercise.sets) {
+        if (!isBetterSet(exerciseName, set, current)) continue;
+        current = toRecord(exerciseName, set, session.date);
+        history.push(current);
+      }
+    }
+  }
+
+  return history;
+}
+
+/** Compact set line for PR timeline, e.g. 100kg × 5, 20 reps, 45s. */
+export function formatPRSet(exerciseName: string, pr: PersonalRecord): string {
+  const primary = formatPRPrimary(exerciseName, pr);
+  const secondary = formatPRSecondary(exerciseName, pr);
+  if (secondary == null) return primary;
+
+  const weight = finiteNumber(pr.weight);
+  if (weight != null && weight > 0) {
+    const reps = finiteNumber(pr.reps);
+    if (reps == null) return primary;
+    if (pr.repLabel && pr.repLabel !== "reps") {
+      return `${primary} × ${reps} ${pr.repLabel}`;
+    }
+    return `${primary} × ${reps}`;
+  }
+
+  return `${primary} ${secondary}`;
 }
 
 /** Best set per exercise, heaviest (or most reps) first — shared by Records and Buddy. */
