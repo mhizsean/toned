@@ -23,7 +23,7 @@ import { useTheme } from "../context/ThemeContext";
 import { fonts, ColorScheme, radius } from "../constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTabBarInset } from "../hooks/useTabBarInset";
-import { MZSN_SITE_URL, PRIVACY_POLICY_URL } from "../constants/links";
+import { MZSN_SITE_URL, PRIVACY_POLICY_URL, TERMS_URL } from "../constants/links";
 import { AUTH_ROUTES, PROFILE_ROUTES } from "../constants/auth";
 import { useWorkoutStore } from "../store/workoutStore";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
@@ -158,6 +158,10 @@ export default function SettingsScreen() {
       return;
     }
     router.push("/privacy");
+  };
+
+  const openTerms = () => {
+    Linking.openURL(TERMS_URL);
   };
 
   const openSupport = () => {
@@ -376,6 +380,16 @@ export default function SettingsScreen() {
             subtitle="How your data is handled"
             onPress={openPrivacy}
             testID="settings-privacy"
+            colors={colors}
+            s={s}
+            showDivider
+          />
+          <SettingsRow
+            icon="document-text-outline"
+            title="Terms & Conditions"
+            subtitle="Rules for using Toned"
+            onPress={openTerms}
+            testID="settings-terms"
             colors={colors}
             s={s}
             showDivider

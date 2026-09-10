@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Linking, StyleSheet, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import AuthScreenShell from "../../components/auth/AuthScreenShell";
 import AuthTextField from "../../components/auth/AuthTextField";
@@ -7,6 +7,7 @@ import AuthPrimaryButton from "../../components/auth/AuthPrimaryButton";
 import AuthFooterLink from "../../components/auth/AuthFooterLink";
 import PasswordStrengthMeter from "../../components/auth/PasswordStrengthMeter";
 import { AUTH_ROUTES } from "../../constants/auth";
+import { PRIVACY_POLICY_URL, TERMS_URL } from "../../constants/links";
 import { fonts } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import { useUsernameAvailability } from "../../hooks/useUsernameAvailability";
@@ -105,12 +106,35 @@ export default function SignUpScreen() {
       subtitle="Join Toned. Train smarter."
       testID="auth-signup"
       cta={
-        <AuthPrimaryButton
-          label={submitting ? "CREATING…" : "CREATE ACCOUNT →"}
-          onPress={handleSubmit}
-          disabled={!canSubmit}
-          testID="auth-signup-submit"
-        />
+        <View style={styles.ctaBlock}>
+          <Text style={[styles.legal, { color: colors.muted }]} testID="auth-signup-legal">
+            By creating an account you agree to the{" "}
+            <Text
+              style={[styles.legalLink, { color: colors.amber }]}
+              onPress={() => Linking.openURL(TERMS_URL)}
+              accessibilityRole="link"
+              accessibilityLabel="Terms"
+            >
+              Terms
+            </Text>
+            {" and "}
+            <Text
+              style={[styles.legalLink, { color: colors.amber }]}
+              onPress={() => Linking.openURL(PRIVACY_POLICY_URL)}
+              accessibilityRole="link"
+              accessibilityLabel="Privacy Policy"
+            >
+              Privacy Policy
+            </Text>
+            .
+          </Text>
+          <AuthPrimaryButton
+            label={submitting ? "CREATING…" : "CREATE ACCOUNT →"}
+            onPress={handleSubmit}
+            disabled={!canSubmit}
+            testID="auth-signup-submit"
+          />
+        </View>
       }
       footer={
         <AuthFooterLink
@@ -250,6 +274,18 @@ export default function SignUpScreen() {
 }
 
 const styles = StyleSheet.create({
+  ctaBlock: {
+    gap: 12,
+  },
+  legal: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: "center",
+  },
+  legalLink: {
+    fontFamily: fonts.bodyMedium,
+  },
   error: {
     fontFamily: fonts.body,
     fontSize: 13,

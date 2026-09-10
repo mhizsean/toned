@@ -1,9 +1,11 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
+import { Linking } from "react-native";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import SettingsScreen from "../settings";
 import { AUTH_ROUTES, PROFILE_ROUTES } from "../../constants/auth";
+import { TERMS_URL } from "../../constants/links";
 import { useProfileStore } from "../../store/profileStore";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -216,6 +218,16 @@ describe("SettingsScreen account card", () => {
     renderSettings();
     fireEvent.press(screen.getByTestId("settings-support"));
     expect(router.push).toHaveBeenCalledWith("/support");
+  });
+
+  it("opens terms from the about section", () => {
+    const spy = jest
+      .spyOn(Linking, "openURL")
+      .mockResolvedValue(undefined as never);
+    renderSettings();
+    fireEvent.press(screen.getByTestId("settings-terms"));
+    expect(spy).toHaveBeenCalledWith(TERMS_URL);
+    spy.mockRestore();
   });
 
   it("resets local data only when signed out", async () => {

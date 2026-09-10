@@ -1,9 +1,11 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
+import { Linking } from "react-native";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import SignUpScreen from "../auth/signup";
 import { AUTH_ROUTES } from "../../constants/auth";
+import { PRIVACY_POLICY_URL, TERMS_URL } from "../../constants/links";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useProfileStore } from "../../store/profileStore";
@@ -128,6 +130,21 @@ describe("SignUpScreen", () => {
     expect(screen.getByTestId("auth-signup-submit").props.accessibilityState).toEqual(
       expect.objectContaining({ disabled: true }),
     );
+  });
+
+  it("opens terms and privacy from the agreement line", () => {
+    const spy = jest
+      .spyOn(Linking, "openURL")
+      .mockResolvedValue(undefined as never);
+    renderSignUp();
+
+    expect(screen.getByTestId("auth-signup-legal")).toBeTruthy();
+    fireEvent.press(screen.getByLabelText("Terms"));
+    fireEvent.press(screen.getByLabelText("Privacy Policy"));
+
+    expect(spy).toHaveBeenCalledWith(TERMS_URL);
+    expect(spy).toHaveBeenCalledWith(PRIVACY_POLICY_URL);
+    spy.mockRestore();
   });
 
   it("shows password strength as the user types", () => {
