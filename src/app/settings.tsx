@@ -23,7 +23,7 @@ import { useTheme } from "../context/ThemeContext";
 import { fonts, ColorScheme, radius } from "../constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTabBarInset } from "../hooks/useTabBarInset";
-import { PRIVACY_POLICY_URL } from "../constants/links";
+import { MZSN_SITE_URL, PRIVACY_POLICY_URL } from "../constants/links";
 import { AUTH_ROUTES, PROFILE_ROUTES } from "../constants/auth";
 import { useWorkoutStore } from "../store/workoutStore";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
@@ -388,7 +388,7 @@ export default function SettingsScreen() {
           <View style={s.divider} />
           <TouchableOpacity
             style={s.infoRow}
-            onPress={() => Linking.openURL("https://mzsn.app")}
+            onPress={() => Linking.openURL(MZSN_SITE_URL)}
             activeOpacity={0.7}
             testID="settings-built-by"
           >

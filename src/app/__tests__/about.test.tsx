@@ -1,10 +1,12 @@
 import { describe, it, expect, jest } from "@jest/globals";
 import React from "react";
+import { Linking } from "react-native";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 import { router } from "expo-router";
 import AboutScreen from "../about";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { MZSN_SITE_URL } from "../../constants/links";
 
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
@@ -43,9 +45,18 @@ describe("AboutScreen", () => {
     renderAbout();
 
     expect(screen.getByText("ABOUT TONED")).toBeTruthy();
-    expect(
-      screen.getByText(/Toned is a workout app for planning your training week/),
-    ).toBeTruthy();
+    expect(screen.getByLabelText("MZSN")).toBeTruthy();
+    expect(screen.getByText(/currently free/)).toBeTruthy();
+  });
+
+  it("opens mzsn.app from the MZSN link", () => {
+    const spy = jest
+      .spyOn(Linking, "openURL")
+      .mockResolvedValue(undefined as never);
+    renderAbout();
+    fireEvent.press(screen.getByLabelText("MZSN"));
+    expect(spy).toHaveBeenCalledWith(MZSN_SITE_URL);
+    spy.mockRestore();
   });
 
   it("goes back when the back button is pressed", () => {

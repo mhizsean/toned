@@ -45,8 +45,10 @@ describe("HowToUseScreen", () => {
     expect(screen.getByText("HOW TO USE")).toBeTruthy();
     expect(screen.queryByText("ABOUT TONED")).toBeNull();
     expect(screen.getByText("Build your library")).toBeTruthy();
+    expect(screen.getByText("Reuse a session")).toBeTruthy();
+    expect(screen.getByText("Add one training buddy")).toBeTruthy();
+    expect(screen.getByText("Get support")).toBeTruthy();
     expect(screen.getByText("Log another workout")).toBeTruthy();
-    expect(screen.getByText("Review progress")).toBeTruthy();
   });
 
   it("goes back when the back button is pressed", () => {

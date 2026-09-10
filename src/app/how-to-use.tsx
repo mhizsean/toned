@@ -5,7 +5,7 @@ import SettingsStackHeader from "../components/SettingsStackHeader";
 import { fonts, ColorScheme } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { useTabBarInset } from "../hooks/useTabBarInset";
-import { HOW_TO_USE_STEPS } from "../content/howToUse";
+import { HOW_TO_USE_SECTIONS } from "../content/howToUse";
 
 export default function HowToUseScreen() {
   const { colors } = useTheme();
@@ -23,23 +23,34 @@ export default function HowToUseScreen() {
         contentContainerStyle={[s.scroll, { paddingBottom: tabBarInset }]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={s.sectionLabel}>GETTING STARTED</Text>
-        <View style={s.card}>
-          {HOW_TO_USE_STEPS.map((step, index) => (
-            <View key={step.title}>
-              {index > 0 ? <View style={s.divider} /> : null}
-              <View style={s.step}>
-                <Text style={s.stepNum}>
-                  {String(index + 1).padStart(2, "0")}
-                </Text>
-                <View style={s.stepContent}>
-                  <Text style={s.stepTitle}>{step.title}</Text>
-                  <Text style={s.stepBody}>{step.body}</Text>
+        {HOW_TO_USE_SECTIONS.map((section, sectionIndex) => (
+          <View key={section.label}>
+            <Text
+              style={[
+                s.sectionLabel,
+                sectionIndex === 0 && s.sectionLabelFirst,
+              ]}
+            >
+              {section.label}
+            </Text>
+            <View style={s.card}>
+              {section.steps.map((step, index) => (
+                <View key={step.title}>
+                  {index > 0 ? <View style={s.divider} /> : null}
+                  <View style={s.step}>
+                    <Text style={s.stepNum}>
+                      {String(index + 1).padStart(2, "0")}
+                    </Text>
+                    <View style={s.stepContent}>
+                      <Text style={s.stepTitle}>{step.title}</Text>
+                      <Text style={s.stepBody}>{step.body}</Text>
+                    </View>
+                  </View>
                 </View>
-              </View>
+              ))}
             </View>
-          ))}
-        </View>
+          </View>
+        ))}
       </ScrollView>
     </SafeAreaView>
   );
@@ -61,6 +72,9 @@ function createStyles(colors: ColorScheme) {
       color: colors.muted,
       letterSpacing: 2,
       marginBottom: 8,
+      marginTop: 20,
+    },
+    sectionLabelFirst: {
       marginTop: 8,
     },
     card: {
