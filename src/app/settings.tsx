@@ -23,7 +23,7 @@ import { useTheme } from "../context/ThemeContext";
 import { fonts, ColorScheme, radius } from "../constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTabBarInset } from "../hooks/useTabBarInset";
-import { PRIVACY_POLICY_URL, SUPPORT_FORM_URL } from "../constants/links";
+import { PRIVACY_POLICY_URL } from "../constants/links";
 import { AUTH_ROUTES, PROFILE_ROUTES } from "../constants/auth";
 import { useWorkoutStore } from "../store/workoutStore";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
@@ -161,12 +161,7 @@ export default function SettingsScreen() {
   };
 
   const openSupport = () => {
-    const url = SUPPORT_FORM_URL.trim();
-    if (url) {
-      Linking.openURL(url);
-      return;
-    }
-    Alert.alert("Support", "Support form coming soon.");
+    router.push("/support");
   };
 
   const handleResetAllData = () => {

@@ -330,6 +330,13 @@ function AppLayout() {
           }}
         />
         <Tabs.Screen
+          name="support"
+          options={{
+            href: null,
+            tabBarStyle: { display: "none" },
+          }}
+        />
+        <Tabs.Screen
           name="about"
           options={{
             href: null,

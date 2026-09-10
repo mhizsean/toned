@@ -212,6 +212,12 @@ describe("SettingsScreen account card", () => {
     expect(router.push).toHaveBeenCalledWith(AUTH_ROUTES.changePassword);
   });
 
+  it("opens the in-app support screen", () => {
+    renderSettings();
+    fireEvent.press(screen.getByTestId("settings-support"));
+    expect(router.push).toHaveBeenCalledWith("/support");
+  });
+
   it("resets local data only when signed out", async () => {
     const resetAllData = jest.fn(async () => undefined);
     const resetAllTemplates = jest.fn(async () => undefined);
