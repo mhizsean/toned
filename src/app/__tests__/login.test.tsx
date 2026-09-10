@@ -147,6 +147,40 @@ describe("LoginScreen", () => {
     expect(useProfileStore.getState().profile?.id).toBe("u1");
   });
 
+  it("keeps the login button disabled until cloud sync finishes", async () => {
+    let finishSync: () => void = () => {};
+    jest.mocked(pullSignedInCloudData).mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishSync = resolve;
+        }),
+    );
+
+    renderLogin();
+    fillLogin({ email: "sean@example.com", password: "secret12" });
+    fireEvent.press(screen.getByTestId("auth-login-submit"));
+
+    await waitFor(() => {
+      expect(pullSignedInCloudData).toHaveBeenCalledWith({
+        offerLocalMerge: true,
+      });
+    });
+    expect(screen.getByText("LOGGING IN…")).toBeTruthy();
+    expect(
+      screen.getByTestId("auth-login-submit").props.accessibilityState,
+    ).toEqual(expect.objectContaining({ disabled: true }));
+    expect(router.replace).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId("auth-login-submit"));
+    expect(mockSignIn).toHaveBeenCalledTimes(1);
+
+    finishSync();
+
+    await waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith("/");
+    });
+  });
+
   it("shows an API error and stays on the screen", async () => {
     mockSignIn.mockRejectedValue(new ApiError(401, "Invalid login credentials"));
     renderLogin();

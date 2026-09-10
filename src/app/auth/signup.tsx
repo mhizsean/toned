@@ -80,7 +80,6 @@ export default function SignUpScreen() {
           if (hydrated.status === "unavailable") {
             await signInLocal({ email: trimmed, username: handle });
           }
-          setSubmitting(false);
           await pullSignedInCloudData({ offerLocalMerge: true });
           router.push({
             pathname: AUTH_ROUTES.getToKnowYou,
