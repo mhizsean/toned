@@ -57,12 +57,12 @@ describe("auth screens", () => {
     expect(screen.queryByText("or continue with")).toBeNull();
   });
 
-  it("replaces to login from the sign up footer", () => {
+  it("pushes login from the sign up footer", () => {
     renderScreen(<SignUpScreen />);
 
     fireEvent.press(screen.getByTestId("auth-signup-login-link"));
 
-    expect(router.replace).toHaveBeenCalledWith(AUTH_ROUTES.login);
+    expect(router.push).toHaveBeenCalledWith(AUTH_ROUTES.login);
   });
 
   it("renders login chrome without social login", () => {
@@ -78,12 +78,12 @@ describe("auth screens", () => {
     expect(screen.queryByText("or continue with")).toBeNull();
   });
 
-  it("replaces to sign up from the login footer", () => {
+  it("pushes sign up from the login footer", () => {
     renderScreen(<LoginScreen />);
 
     fireEvent.press(screen.getByTestId("auth-login-signup-link"));
 
-    expect(router.replace).toHaveBeenCalledWith(AUTH_ROUTES.signup);
+    expect(router.push).toHaveBeenCalledWith(AUTH_ROUTES.signup);
   });
 
   it("renders the verification shell", () => {

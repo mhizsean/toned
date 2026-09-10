@@ -115,6 +115,13 @@ describe("LoginScreen", () => {
     );
   });
 
+  it("goes to settings from the back button", () => {
+    renderLogin();
+    fireEvent.press(screen.getByLabelText("Go back"));
+    expect(router.replace).toHaveBeenCalledWith("/settings");
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
   it("signs in via the API and goes home when the form is valid", async () => {
     renderLogin();
     fillLogin({ email: "sean@example.com", password: "secret12" });

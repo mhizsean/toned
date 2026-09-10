@@ -104,6 +104,7 @@ export default function SignUpScreen() {
     <AuthScreenShell
       title="CREATE ACCOUNT"
       subtitle="Join Toned. Train smarter."
+      onBack={() => router.replace("/settings")}
       testID="auth-signup"
       cta={
         <View style={styles.ctaBlock}>
@@ -140,7 +141,7 @@ export default function SignUpScreen() {
         <AuthFooterLink
           prompt="Already have an account?"
           actionLabel="Log In"
-          onPress={() => router.replace(AUTH_ROUTES.login)}
+          onPress={() => router.push(AUTH_ROUTES.login)}
           testID="auth-signup-login-link"
         />
       }

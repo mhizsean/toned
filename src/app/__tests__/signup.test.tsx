@@ -132,6 +132,13 @@ describe("SignUpScreen", () => {
     );
   });
 
+  it("goes to settings from the back button", () => {
+    renderSignUp();
+    fireEvent.press(screen.getByLabelText("Go back"));
+    expect(router.replace).toHaveBeenCalledWith("/settings");
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
   it("opens terms and privacy from the agreement line", () => {
     const spy = jest
       .spyOn(Linking, "openURL")

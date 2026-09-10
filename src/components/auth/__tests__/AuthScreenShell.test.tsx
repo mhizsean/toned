@@ -1,4 +1,4 @@
-import { describe, it, expect, jest } from "@jest/globals";
+import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
 import { Text } from "react-native";
 import { render, screen, fireEvent } from "@testing-library/react-native";
@@ -42,6 +42,10 @@ function renderShell(
 }
 
 describe("AuthScreenShell", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   it("renders the title, subtitle, and back button", () => {
     renderShell({ subtitle: "Join Toned. Train smarter." });
 
@@ -65,6 +69,16 @@ describe("AuthScreenShell", () => {
     fireEvent.press(screen.getByLabelText("Go back"));
 
     expect(router.back).toHaveBeenCalled();
+  });
+
+  it("uses a custom back handler when provided", () => {
+    const onBack = jest.fn();
+    renderShell({ onBack });
+
+    fireEvent.press(screen.getByLabelText("Go back"));
+
+    expect(onBack).toHaveBeenCalled();
+    expect(router.back).not.toHaveBeenCalled();
   });
 
   it("hides the back button when showBack is false", () => {

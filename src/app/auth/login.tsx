@@ -77,6 +77,7 @@ export default function LoginScreen() {
     <AuthScreenShell
       title="WELCOME BACK"
       subtitle="Good to have you back."
+      onBack={() => router.replace("/settings")}
       testID="auth-login"
       cta={
         <AuthPrimaryButton
@@ -90,7 +91,7 @@ export default function LoginScreen() {
         <AuthFooterLink
           prompt="Don't have an account?"
           actionLabel="Sign Up"
-          onPress={() => router.replace(AUTH_ROUTES.signup)}
+          onPress={() => router.push(AUTH_ROUTES.signup)}
           testID="auth-login-signup-link"
         />
       }

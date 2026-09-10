@@ -27,6 +27,7 @@ type Props = {
   cta?: ReactNode;
   footer?: ReactNode;
   showBack?: boolean;
+  onBack?: () => void;
   progress?: Progress;
   testID?: string;
 };
@@ -39,11 +40,13 @@ export default function AuthScreenShell({
   cta,
   footer,
   showBack = true,
+  onBack,
   progress,
   testID,
 }: Props) {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
+  const handleBack = onBack ?? (() => goBack("/settings"));
 
   return (
     <SafeAreaView style={s.safe} edges={["top", "bottom"]} testID={testID}>
@@ -54,7 +57,7 @@ export default function AuthScreenShell({
         <View style={s.header}>
           {showBack ? (
             <TouchableOpacity
-              onPress={() => goBack("/settings")}
+              onPress={handleBack}
               style={s.backBtn}
               accessibilityLabel="Go back"
               testID="auth-back"
