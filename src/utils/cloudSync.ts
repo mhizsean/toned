@@ -14,6 +14,7 @@ import { useProfileStore } from "../store/profileStore";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { useWorkoutStore } from "../store/workoutStore";
 import { confirmSyncLocalData } from "./alerts";
+import { loadSignupNudgeState } from "./signupNudge";
 
 export type SyncCloudMode = "auto" | "push-pull" | "after-auth";
 
@@ -28,6 +29,7 @@ export async function buildLocalSyncSnapshot(): Promise<SyncPushRequest> {
   const profile = useProfileStore.getState().profile;
   const notif = await getNotificationPrefs();
   const master = await getNotificationsMaster();
+  const signupNudge = await loadSignupNudgeState();
 
   return {
     workouts: workout.workouts,
@@ -43,6 +45,12 @@ export async function buildLocalSyncSnapshot(): Promise<SyncPushRequest> {
       notify_buddy_eod: notif.endOfDay,
       notify_buddy_reacted: notif.buddyReacted,
       notifications_enabled: master,
+      ...(signupNudge.lastShownAt
+        ? { signup_nudge_last_shown_at: signupNudge.lastShownAt }
+        : {}),
+      ...(signupNudge.dismissedAt
+        ? { signup_nudge_dismissed_at: signupNudge.dismissedAt }
+        : {}),
     },
   };
 }

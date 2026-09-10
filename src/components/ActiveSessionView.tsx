@@ -33,6 +33,10 @@ import { getTopReps, getTopWeight } from "../utils/formatWorkout";
 import { formatDuration } from "../utils/formatDuration";
 import { findExercise, isTimedExercise } from "../utils/exerciseCatalogue";
 import { confirmDestructive } from "../utils/alerts";
+import { maybePromptSignupNudgeAfterSession } from "../utils/signupNudge";
+import { useProfileStore } from "../store/profileStore";
+import { AUTH_ROUTES } from "../constants/auth";
+import { router } from "expo-router";
 import {
   isValidSetInputs,
   parseSetInputs,
@@ -233,6 +237,12 @@ export default function ActiveSessionView({
   const saveSession = async () => {
     restTimer.skip();
     await finishSession();
+    const sessionCount = useWorkoutStore.getState().sessions.length;
+    await maybePromptSignupNudgeAfterSession({
+      isSignedIn: useProfileStore.getState().isSignedIn,
+      sessionCount,
+      onSignUp: () => router.push(AUTH_ROUTES.signup),
+    });
   };
 
   const handleFinish = () => {

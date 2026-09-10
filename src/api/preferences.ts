@@ -24,6 +24,8 @@ export type PreferencesUpdate = Partial<
     | "notify_buddy_eod"
     | "notify_buddy_reacted"
     | "notifications_enabled"
+    | "signup_nudge_last_shown_at"
+    | "signup_nudge_dismissed_at"
   >
 >;
 

@@ -11,7 +11,7 @@ import { useWorkoutStore } from "../store/workoutStore";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useTheme } from "../context/ThemeContext";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useToday } from "../hooks/useToday";
 import { useTabBarInset } from "../hooks/useTabBarInset";
 import { WorkoutSet } from "../types";
@@ -23,8 +23,11 @@ import GetStartedTimeline, {
 } from "../components/GetStartedTimeline";
 import HomeQuoteCard from "../components/HomeQuoteCard";
 import QuickStartSessions from "../components/QuickStartSessions";
+import SignupNudgeCard from "../components/SignupNudgeCard";
 import PrimaryButton from "../components/PrimaryButton";
 import ExerciseTag, { ExerciseTagRow } from "../components/ExerciseTag";
+import { AUTH_ROUTES } from "../constants/auth";
+import { useProfileStore } from "../store/profileStore";
 import { pluralize } from "../utils/text";
 import { isDoneForToday, isSameCalendarDay } from "../utils/todayWorkout";
 import {
@@ -41,6 +44,14 @@ import {
   selectHomeQuote,
   shouldShowHomeQuoteCard,
 } from "../utils/homeQuote";
+import {
+  EMPTY_SIGNUP_NUDGE,
+  loadSignupNudgeState,
+  markSignupNudgeDismissed,
+  markSignupNudgeShown,
+  shouldShowSignupNudge,
+  type SignupNudgeState,
+} from "../utils/signupNudge";
 
 export default function HomeScreen() {
   const today = useToday();
@@ -54,8 +65,13 @@ export default function HomeScreen() {
     libraryExercises,
     finishedForTodayDate,
   } = useWorkoutStore();
+  const isSignedIn = useProfileStore((state) => state.isSignedIn);
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
+  const [nudgeState, setNudgeState] =
+    useState<SignupNudgeState>(EMPTY_SIGNUP_NUDGE);
+  const [nudgeLoaded, setNudgeLoaded] = useState(false);
+  const [nudgeVisible, setNudgeVisible] = useState(false);
   const hasLibrary = libraryExercises.length > 0;
   const hasSchedule = useMemo(
     () => Object.values(weeklySchedule).some((day) => isDayConfigured(day)),
@@ -75,6 +91,35 @@ export default function HomeScreen() {
   const weekProgress = useMemo(() => buildWeekProgress(sessions), [sessions]);
   const streakDays = useMemo(() => getCurrentStreak(sessions), [sessions]);
   const streakChip = formatStreakChip(streakDays);
+
+  const showSignupNudge = nudgeLoaded && nudgeVisible && !isSignedIn;
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const state = await loadSignupNudgeState();
+      if (cancelled) return;
+      setNudgeState(state);
+      const eligible = shouldShowSignupNudge({
+        isSignedIn: useProfileStore.getState().isSignedIn,
+        sessionCount: useWorkoutStore.getState().sessions.length,
+        state,
+      });
+      if (eligible) {
+        setNudgeVisible(true);
+        const next = await markSignupNudgeShown();
+        if (!cancelled) setNudgeState(next);
+      }
+      setNudgeLoaded(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isSignedIn) setNudgeVisible(false);
+  }, [isSignedIn]);
 
   const homeQuote = useMemo(
     () =>
@@ -181,6 +226,19 @@ export default function HomeScreen() {
           <HomeQuoteCard
             title={homeQuote.title}
             subtitle={homeQuote.subtitle}
+          />
+        ) : null}
+
+        {showSignupNudge ? (
+          <SignupNudgeCard
+            onSignUp={() => {
+              setNudgeVisible(false);
+              router.push(AUTH_ROUTES.signup);
+            }}
+            onDismiss={() => {
+              setNudgeVisible(false);
+              void markSignupNudgeDismissed().then(setNudgeState);
+            }}
           />
         ) : null}
 

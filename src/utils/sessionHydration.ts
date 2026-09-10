@@ -7,6 +7,7 @@ import { useSessionTemplateStore } from "../store/sessionTemplateStore";
 import { useWorkoutStore } from "../store/workoutStore";
 import { syncSignedInCloudData } from "./cloudSync";
 import { refreshCatalogueForCurrentUser } from "./exerciseCatalogue";
+import { syncSignupNudgePrefsAfterSignIn } from "./syncSignupNudgePrefs";
 
 /**
  * Apply GET /auth/me to the local profile store.
@@ -53,4 +54,5 @@ export async function pullSignedInCloudData(options?: {
     void useWorkoutStore.getState().pullCloudWorkouts();
     void useSessionTemplateStore.getState().pullCloudTemplates();
   }
+  void syncSignupNudgePrefsAfterSignIn();
 }

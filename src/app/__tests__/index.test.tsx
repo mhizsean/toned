@@ -19,6 +19,10 @@ import { formatDate } from "../../constants/storage";
 import { Session } from "../../types";
 import { useSessionTemplateStore } from "../../store/sessionTemplateStore";
 import { TEST_SESSION_TEMPLATES } from "../../test-utils/sessionTemplateFixtures";
+import { useProfileStore } from "../../store/profileStore";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { SIGNUP_NUDGE_STORAGE_KEY } from "../../utils/signupNudge";
+import { EMPTY_PROFILE } from "../../types/profile";
 
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
@@ -90,6 +94,11 @@ function resetStore() {
     cloudIds: {},
     loaded: true,
   });
+  useProfileStore.setState({
+    profile: null,
+    loaded: true,
+    isSignedIn: true,
+  });
 }
 
 function setTodayPlan(
@@ -111,11 +120,12 @@ function setTodayPlan(
 }
 
 describe("HomeScreen", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
     jest.useFakeTimers();
     jest.setSystemTime(SAMPLE_DAY);
     jest.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
+    await AsyncStorage.removeItem(SIGNUP_NUDGE_STORAGE_KEY);
     resetStore();
   });
 
@@ -407,5 +417,60 @@ describe("HomeScreen", () => {
 
     expect(screen.getByText("RECENT SESSIONS")).toBeTruthy();
     expect(screen.getAllByText("1 exercise ›")).toHaveLength(3);
+  });
+
+  it("shows a signup nudge for guests after they have logged a session", async () => {
+    useProfileStore.setState({
+      isSignedIn: false,
+      loaded: true,
+      profile: null,
+    });
+    setTodayPlan();
+    useWorkoutStore.setState({
+      sessions: [
+        {
+          id: "1",
+          date: TODAY_ISO,
+          exercises: [{ name: "Push-Up", sets: [{ weight: 0, reps: 12 }] }],
+        },
+      ],
+    });
+
+    renderHome();
+    await flushPromises();
+
+    expect(screen.getByTestId("signup-nudge-card")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("signup-nudge-signup"));
+    expect(router.push).toHaveBeenCalledWith("/auth/signup");
+  });
+
+  it("hides the signup nudge after Not now", async () => {
+    useProfileStore.setState({
+      isSignedIn: false,
+      loaded: true,
+      profile: { ...EMPTY_PROFILE },
+    });
+    setTodayPlan();
+    useWorkoutStore.setState({
+      sessions: [
+        {
+          id: "1",
+          date: TODAY_ISO,
+          exercises: [{ name: "Push-Up", sets: [{ weight: 0, reps: 12 }] }],
+        },
+      ],
+    });
+
+    renderHome();
+    await flushPromises();
+    expect(screen.getByTestId("signup-nudge-card")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("signup-nudge-dismiss"));
+    await flushPromises();
+
+    expect(screen.queryByTestId("signup-nudge-card")).toBeNull();
+    expect(await AsyncStorage.getItem(SIGNUP_NUDGE_STORAGE_KEY)).toContain(
+      "dismissedAt",
+    );
   });
 });

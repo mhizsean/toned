@@ -10,6 +10,9 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { confirmDestructive } from "../../utils/alerts";
 import { Session } from "../../types";
 import { useRestTimer } from "../../hooks/useRestTimer";
+import { useProfileStore } from "../../store/profileStore";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { SIGNUP_NUDGE_STORAGE_KEY } from "../../utils/signupNudge";
 
 const TEST_SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -19,6 +22,7 @@ const TEST_SAFE_AREA = {
 jest.mock("expo-router", () => ({
   router: {
     replace: jest.fn(),
+    push: jest.fn(),
   },
 }));
 
@@ -167,6 +171,7 @@ function getAlertButtons(mock: jest.Mock) {
 describe("ActiveSessionView", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    useProfileStore.setState({ isSignedIn: true, loaded: true, profile: null });
     useWorkoutStore.setState({
       sessions: [],
       activeSession: null,
@@ -416,6 +421,31 @@ describe("ActiveSessionView", () => {
     expect(useWorkoutStore.getState().sessions).toHaveLength(1);
     expect(useWorkoutStore.getState().activeSession).toBeNull();
     expect(useWorkoutStore.getState().sessionSheetOpen).toBe(false);
+  });
+
+  it("offers signup after a guest saves their first session", async () => {
+    await AsyncStorage.removeItem(SIGNUP_NUDGE_STORAGE_KEY);
+    useProfileStore.setState({ isSignedIn: false, loaded: true, profile: null });
+    setActiveSession({
+      id: "1",
+      date: "2026-06-17T10:00:00.000Z",
+      exercises: [{ name: "Push-Up", sets: [{ weight: 0, reps: 12 }] }],
+    });
+
+    renderSession();
+    fireEvent.press(screen.getByText("FINISH SESSION ✓"));
+    const finish = getAlertButtons(Alert.alert as jest.Mock).find(
+      (b) => b.text === "Save session",
+    );
+    await act(async () => {
+      await finish?.onPress?.();
+    });
+
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "Save your progress?",
+      expect.stringContaining("free account"),
+      expect.any(Array),
+    );
   });
 
   it("keeps the active session when continuing later with a complete workout", () => {
