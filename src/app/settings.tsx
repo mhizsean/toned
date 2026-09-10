@@ -8,7 +8,13 @@ import {
   Linking,
   Alert,
 } from "react-native";
-import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { router } from "expo-router";
@@ -28,10 +34,7 @@ import { confirmDestructive } from "../utils/alerts";
 import { refreshCatalogueForCurrentUser } from "../utils/exerciseCatalogue";
 import { SYNC_ENABLED_KEY } from "../constants/sync";
 import { syncSignedInCloudData } from "../utils/cloudSync";
-import {
-  profileDisplayHandle,
-  profileDisplayName,
-} from "../utils/username";
+import { profileDisplayHandle, profileDisplayName } from "../utils/username";
 import PrimaryButton, {
   getPrimaryButtonLabelStyle,
 } from "../components/PrimaryButton";
@@ -71,10 +74,16 @@ function SettingsRow({
   const content = (
     <>
       <View style={[s.iconWrap, destructive && s.iconWrapDestructive]}>
-        <Ionicons name={icon} size={18} color={iconColor ?? accent ?? colors.subtext} />
+        <Ionicons
+          name={icon}
+          size={18}
+          color={iconColor ?? accent ?? colors.subtext}
+        />
       </View>
       <View style={s.rowLeft}>
-        <Text style={[s.rowTitle, destructive && { color: colors.destructive }]}>
+        <Text
+          style={[s.rowTitle, destructive && { color: colors.destructive }]}
+        >
           {title}
         </Text>
         {subtitle ? <Text style={s.rowSub}>{subtitle}</Text> : null}
@@ -249,8 +258,7 @@ export default function SettingsScreen() {
                 {profileDisplayName(profile)}
               </Text>
               {profileDisplayHandle(profile) &&
-              profileDisplayName(profile) !==
-                profileDisplayHandle(profile) ? (
+              profileDisplayName(profile) !== profileDisplayHandle(profile) ? (
                 <Text style={s.accountSub} numberOfLines={1}>
                   {profileDisplayHandle(profile)}
                 </Text>
@@ -385,13 +393,13 @@ export default function SettingsScreen() {
           <View style={s.divider} />
           <TouchableOpacity
             style={s.infoRow}
-            onPress={() => Linking.openURL("https://github.com/mhizsean")}
+            onPress={() => Linking.openURL("https://mzsn.app")}
             activeOpacity={0.7}
             testID="settings-built-by"
           >
             <Text style={s.infoLabel}>Built by</Text>
             <View style={s.linkValue}>
-              <Text style={[s.infoValue, { color: colors.amber }]}>__mzsn</Text>
+              <Text style={[s.infoValue, { color: colors.amber }]}>mzsn</Text>
               <Ionicons
                 name="open-outline"
                 size={14}
