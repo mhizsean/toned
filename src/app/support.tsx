@@ -1,19 +1,27 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Alert,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { submitSupport } from "../api/support";
+import { getErrorMessage } from "../api/errors";
 import BottomSheet from "../components/BottomSheet";
+import PrimaryButton from "../components/PrimaryButton";
 import { ColorScheme, fonts, radius } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import {
   SUPPORT_CATEGORIES,
+  SUPPORT_MESSAGE_MAX,
+  SUPPORT_MESSAGE_MIN,
+  canSubmitSupport,
   supportCategoryLabel,
   type SupportCategoryId,
 } from "../data/support";
@@ -30,7 +38,56 @@ export default function SupportScreen() {
   const [username, setUsername] = useState(lockedUsername);
   const [category, setCategory] = useState<SupportCategoryId | null>(null);
   const [categoryOpen, setCategoryOpen] = useState(false);
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
   const categoryLabel = supportCategoryLabel(category);
+  const canSend = canSubmitSupport(username, category, message) && !sending;
+
+  const resetForm = useCallback(() => {
+    setCategory(null);
+    setCategoryOpen(false);
+    setMessage("");
+    if (!lockedUsername) setUsername("");
+  }, [lockedUsername]);
+
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        resetForm();
+      };
+    }, [resetForm]),
+  );
+
+  const handleSubmit = () => {
+    if (
+      !category ||
+      !canSubmitSupport(username, category, message) ||
+      sending
+    ) {
+      return;
+    }
+    setSending(true);
+    void (async () => {
+      try {
+        await submitSupport({
+          username: username.trim(),
+          category,
+          message: message.trim(),
+        });
+        resetForm();
+        Alert.alert("Sent", "Thanks — we got your message.", [
+          { text: "OK", onPress: () => router.replace("/settings") },
+        ]);
+      } catch (err) {
+        Alert.alert(
+          "Couldn’t send",
+          getErrorMessage(err, "Please try again in a moment."),
+        );
+      } finally {
+        setSending(false);
+      }
+    })();
+  };
 
   useEffect(() => {
     if (lockedUsername) setUsername(lockedUsername);
@@ -53,7 +110,12 @@ export default function SupportScreen() {
         </View>
       </View>
 
-      <View style={s.body}>
+      <ScrollView
+        style={s.body}
+        contentContainerStyle={s.bodyContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={s.label}>USERNAME</Text>
         <TextInput
           style={[s.input, lockedUsername ? s.inputLocked : null]}
@@ -80,7 +142,32 @@ export default function SupportScreen() {
           </Text>
           <Ionicons name="chevron-down" size={18} color={colors.muted} />
         </TouchableOpacity>
-      </View>
+
+        <Text style={[s.label, s.labelSpaced]}>MESSAGE</Text>
+        <TextInput
+          style={[s.input, s.message]}
+          value={message}
+          onChangeText={setMessage}
+          placeholder="Describe the issue or share feedback"
+          placeholderTextColor={colors.muted}
+          multiline
+          textAlignVertical="top"
+          maxLength={SUPPORT_MESSAGE_MAX}
+          testID="support-message"
+        />
+        <Text style={s.minCount} testID="support-message-count">
+          min {SUPPORT_MESSAGE_MIN} char
+        </Text>
+
+        <View style={s.submit}>
+          <PrimaryButton
+            label={sending ? "Sending…" : "Send"}
+            onPress={handleSubmit}
+            disabled={!canSend}
+            testID="support-submit"
+          />
+        </View>
+      </ScrollView>
 
       <BottomSheet
         visible={categoryOpen}
@@ -155,8 +242,27 @@ function createStyles(colors: ColorScheme) {
       marginTop: 4,
     },
     body: {
+      flex: 1,
+    },
+    bodyContent: {
       paddingHorizontal: 20,
       paddingTop: 10,
+      paddingBottom: 32,
+    },
+    message: {
+      minHeight: 140,
+      paddingTop: 12,
+      paddingBottom: 12,
+    },
+    minCount: {
+      marginTop: 6,
+      fontFamily: fonts.mono,
+      fontSize: 11,
+      color: colors.muted,
+      textAlign: "right",
+    },
+    submit: {
+      marginTop: 24,
     },
     label: {
       fontFamily: fonts.body,
