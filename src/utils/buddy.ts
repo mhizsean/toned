@@ -3,8 +3,7 @@ import {
   TRAINING_GOALS,
   WORKOUT_FREQUENCIES,
 } from "../constants/onboarding";
-import { MOCK_BUDDY_USERS } from "../data/buddyDirectory";
-import { DAILY_NUDGE_LIMIT } from "../data/buddySnapshots";
+import { DAILY_NUDGE_LIMIT } from "../constants/buddy";
 import type {
   BuddyPerson,
   BuddyReaction,
@@ -13,7 +12,6 @@ import type {
   BuddyTrainingStatus,
 } from "../types/buddy";
 import { Session } from "../types";
-import { displayNameFromEmail } from "./profile";
 import { formatPRPrimary, rankedPersonalRecords } from "./prCalculations";
 import { normalizeUsername, profileDisplayHandle } from "./username";
 
@@ -66,40 +64,6 @@ export function normalizeBuddyEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-export function findDirectoryUserByEmail(
-  email: string,
-): BuddyPerson | undefined {
-  const normalized = normalizeBuddyEmail(email);
-  return MOCK_BUDDY_USERS.find(
-    (user) => user.email && normalizeBuddyEmail(user.email) === normalized,
-  );
-}
-
-export function findDirectoryUserByUsername(
-  username: string,
-): BuddyPerson | undefined {
-  const normalized = normalizeUsername(username);
-  return MOCK_BUDDY_USERS.find(
-    (user) => normalizeUsername(user.username) === normalized,
-  );
-}
-
-export function personFromEmail(email: string): BuddyPerson {
-  const match = findDirectoryUserByEmail(email);
-  if (match) return match;
-
-  const normalized = normalizeBuddyEmail(email);
-  return {
-    id: `email:${normalized}`,
-    name: displayNameFromEmail(normalized),
-    username: "",
-    email: normalized,
-    goals: [],
-    experience: null,
-    frequency: null,
-  };
-}
-
 const FREQUENCY_DISPLAY: Record<string, string> = {
   "1-2x": "1-2 days / week",
   "3-4x": "3-4 days / week",
@@ -131,19 +95,6 @@ export function buddyFrequencyLabel(
     WORKOUT_FREQUENCIES.find((option) => option.id === id)?.label ??
     id
   );
-}
-
-export function searchBuddyDirectory(query: string): BuddyPerson[] {
-  const q = query.trim().toLowerCase().replace(/^@+/, "");
-  if (!q) return [...MOCK_BUDDY_USERS];
-
-  return MOCK_BUDDY_USERS.filter((user) => {
-    return (
-      user.name.toLowerCase().includes(q) ||
-      user.username.toLowerCase().includes(q) ||
-      user.email?.toLowerCase().includes(q)
-    );
-  });
 }
 
 export function isCurrentUserPerson(

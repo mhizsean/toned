@@ -24,7 +24,6 @@ import {
   toggleBuddyRecordReaction,
 } from "../../api/buddy";
 import { ThemeProvider } from "../../context/ThemeContext";
-import { MOCK_BUDDY_USERS } from "../../data/buddyDirectory";
 import { useBuddyStore } from "../../store/buddyStore";
 import { useProfileStore } from "../../store/profileStore";
 import { useWorkoutStore } from "../../store/workoutStore";
@@ -94,11 +93,15 @@ function renderBuddy() {
   );
 }
 
-function asSearchHit(user: (typeof MOCK_BUDDY_USERS)[number]): BuddyPerson {
-  const { email: _email, ...rest } = user;
+function person(
+  overrides: Partial<BuddyPerson> & Pick<BuddyPerson, "id" | "name" | "username">,
+): BuddyPerson {
   return {
-    ...rest,
-    avatarId: user.avatarId ?? null,
+    avatarId: null,
+    goals: [],
+    experience: null,
+    frequency: null,
+    ...overrides,
   };
 }
 
@@ -170,9 +173,31 @@ const DAVE_SQUAT: BuddyHome["buddyRecords"][number] = {
   reactions: ["fire"],
 };
 
-const dave = asSearchHit(MOCK_BUDDY_USERS[0]);
-const rita = asSearchHit(MOCK_BUDDY_USERS[1]);
-const alex = asSearchHit(MOCK_BUDDY_USERS[2]);
+const dave = person({
+  id: "dave",
+  name: "Dave",
+  username: "davefitness",
+  goals: ["build-muscle"],
+  experience: "intermediate",
+  frequency: "5-6x",
+});
+const rita = person({
+  id: "rita",
+  name: "Rita",
+  username: "rita",
+  goals: ["tone-up"],
+  experience: "beginner",
+  frequency: "3-4x",
+});
+const alex = person({
+  id: "alex",
+  name: "Alex",
+  username: "alex",
+  goals: ["general-fitness"],
+  experience: "intermediate",
+  frequency: "3-4x",
+  invitedYou: true,
+});
 
 describe("BuddyScreen", () => {
   beforeEach(() => {

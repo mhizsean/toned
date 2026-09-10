@@ -6,7 +6,6 @@ import type { BuddyInviteTarget } from "../../../api/buddy";
 import { searchBuddies } from "../../../api/buddy";
 import { ApiError } from "../../../api/errors";
 import { ThemeProvider } from "../../../context/ThemeContext";
-import { MOCK_BUDDY_USERS } from "../../../data/buddyDirectory";
 import type { BuddyPerson } from "../../../types/buddy";
 import BuddyInviteSheet from "../BuddyInviteSheet";
 
@@ -28,18 +27,24 @@ const TEST_SAFE_AREA = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
-function asSearchHit(user: (typeof MOCK_BUDDY_USERS)[number]): BuddyPerson {
-  return {
-    id: user.id,
-    name: user.name,
-    username: user.username,
-    avatarId: user.avatarId ?? null,
-    goals: user.goals,
-    experience: user.experience,
-    frequency: user.frequency,
-    invitedYou: user.invitedYou,
-  };
-}
+const dave: BuddyPerson = {
+  id: "dave",
+  name: "Dave",
+  username: "davefitness",
+  avatarId: null,
+  goals: ["build-muscle"],
+  experience: "intermediate",
+  frequency: "5-6x",
+};
+const rita: BuddyPerson = {
+  id: "rita",
+  name: "Rita",
+  username: "rita",
+  avatarId: null,
+  goals: ["tone-up"],
+  experience: "beginner",
+  frequency: "3-4x",
+};
 
 function renderSheet(
   props: Partial<React.ComponentProps<typeof BuddyInviteSheet>> = {},
@@ -84,7 +89,6 @@ describe("BuddyInviteSheet search", () => {
   });
 
   it("searches by username and hides email", async () => {
-    const dave = asSearchHit(MOCK_BUDDY_USERS[0]);
     jest.mocked(searchBuddies).mockResolvedValue({ users: [dave] });
     const { onInvite } = renderSheet();
 
@@ -106,7 +110,7 @@ describe("BuddyInviteSheet search", () => {
 
   it("looks up an exact email without showing it", async () => {
     jest.mocked(searchBuddies).mockResolvedValue({
-      users: [asSearchHit(MOCK_BUDDY_USERS[1])],
+      users: [rita],
     });
     renderSheet();
 

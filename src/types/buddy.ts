@@ -12,8 +12,6 @@ export type BuddyPerson = {
   invitedYou?: boolean;
 };
 
-export type BuddyDirectoryUser = BuddyPerson;
-
 export type BuddyTrainingStatus = "not_started" | "in_progress" | "completed";
 
 export const BUDDY_REACTIONS = ["clap", "fire", "flex", "heart", "hands"] as const;
@@ -70,14 +68,4 @@ export type BuddyHome = {
   nudgesUsed: number;
   nudgesLeft: number;
   nudgeLimit: number;
-};
-
-export type BuddySnapshot = {
-  trainingStatus: BuddyTrainingStatus;
-  sessionLabel: string;
-  updatedAgo: string;
-  streakDays: number;
-  weekSessions: number;
-  records: BuddyRecord[];
-  activity: BuddyActivityItem[];
 };

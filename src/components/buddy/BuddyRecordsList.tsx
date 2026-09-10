@@ -2,9 +2,7 @@ import { useMemo, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { ColorScheme, fonts } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
-import {
-  BUDDY_REACTION_EMOJI,
-} from "../../data/buddySnapshots";
+import { BUDDY_REACTION_EMOJI } from "../../constants/buddy";
 import {
   BUDDY_REACTIONS,
   type BuddyReaction,

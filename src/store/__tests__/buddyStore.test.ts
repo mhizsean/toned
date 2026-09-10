@@ -15,8 +15,13 @@ import {
   toggleBuddyRecordReaction,
 } from "../../api/buddy";
 import { ApiError } from "../../api/errors";
-import { MOCK_BUDDY_USERS } from "../../data/buddyDirectory";
-import type { BuddyActivityItem, BuddyHome, BuddyRecord, BuddyState } from "../../types/buddy";
+import type {
+  BuddyActivityItem,
+  BuddyHome,
+  BuddyPerson,
+  BuddyRecord,
+  BuddyState,
+} from "../../types/buddy";
 import { INITIAL_BUDDY_STATE, useBuddyStore } from "../buddyStore";
 
 jest.mock("../../api/buddy", () => ({
@@ -35,8 +40,23 @@ jest.mock("../../api/buddy", () => ({
   blockBuddy: jest.fn(),
 }));
 
-const dave = MOCK_BUDDY_USERS[0];
-const alex = MOCK_BUDDY_USERS[2];
+const dave: BuddyPerson = {
+  id: "dave",
+  name: "Dave",
+  username: "davefitness",
+  goals: ["build-muscle"],
+  experience: "intermediate",
+  frequency: "5-6x",
+};
+const alex: BuddyPerson = {
+  id: "alex",
+  name: "Alex",
+  username: "alex",
+  goals: ["general-fitness"],
+  experience: "intermediate",
+  frequency: "3-4x",
+  invitedYou: true,
+};
 
 function noneState(overrides: Partial<BuddyState> = {}): BuddyState {
   return {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
+import type { BuddyPerson } from "../../types/buddy";
 import {
   buddyCardCopy,
   buddyExperienceLabel,
@@ -8,15 +9,22 @@ import {
   buddyStatusLabel,
   buddyUtcDayKey,
   canStartBuddyInvite,
-  findDirectoryUserByEmail,
   formatTimeAgo,
   isCurrentUserPerson,
   nextNudgeLabel,
-  personFromEmail,
   rankWeekSessions,
   recordsFromSessions,
-  searchBuddyDirectory,
 } from "../buddy";
+
+const dave: BuddyPerson = {
+  id: "dave",
+  name: "Dave",
+  username: "davefitness",
+  email: "dave@example.com",
+  goals: ["build-muscle"],
+  experience: "intermediate",
+  frequency: "5-6x",
+};
 
 describe("buddy helpers", () => {
   it("only allows a new invite when the user has no buddy thread", () => {
@@ -45,34 +53,6 @@ describe("buddy helpers", () => {
       waiting: "Waiting for Sam to accept your invite",
       headline: "You invited Sam to be your buddy",
     });
-  });
-
-  it("resolves known emails to directory users", () => {
-    expect(findDirectoryUserByEmail("dave@example.com")?.username).toBe(
-      "davefitness",
-    );
-    expect(personFromEmail("new.friend@email.com")).toEqual(
-      expect.objectContaining({
-        name: "New.friend",
-        email: "new.friend@email.com",
-        username: "",
-      }),
-    );
-  });
-
-  it("searches the local directory by name, username, or email", () => {
-    expect(searchBuddyDirectory("").map((user) => user.id)).toEqual([
-      "dave",
-      "rita",
-      "alex",
-    ]);
-    expect(searchBuddyDirectory("@dave").map((user) => user.id)).toEqual([
-      "dave",
-    ]);
-    expect(searchBuddyDirectory("rita@").map((user) => user.id)).toEqual([
-      "rita",
-    ]);
-    expect(searchBuddyDirectory("zzz")).toEqual([]);
   });
 
   it("labels training status and nudge counts", () => {
@@ -155,7 +135,6 @@ describe("buddy helpers", () => {
   });
 
   it("labels public-card profile ids", () => {
-    const dave = personFromEmail("dave@example.com");
     expect(buddyPrimaryGoalLabel(dave)).toBe("Build Muscle");
     expect(buddyExperienceLabel(dave)).toBe("Intermediate");
     expect(buddyFrequencyLabel(dave)).toBe("5-6 days / week");
@@ -163,7 +142,6 @@ describe("buddy helpers", () => {
   });
 
   it("detects the current user by email or username", () => {
-    const dave = personFromEmail("dave@example.com");
     expect(
       isCurrentUserPerson(dave, { email: "dave@example.com", username: "x" }),
     ).toBe(true);

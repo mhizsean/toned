@@ -17,7 +17,7 @@ import {
 } from "../api/buddy";
 import { ApiError } from "../api/errors";
 import type { BuddyPresenceStatus } from "../api/types/buddy";
-import { DAILY_NUDGE_LIMIT } from "../data/buddySnapshots";
+import { DAILY_NUDGE_LIMIT } from "../constants/buddy";
 import type {
   BuddyActivityItem,
   BuddyHome,

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { ColorScheme, fonts, radius } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
-import { DAILY_NUDGE_LIMIT } from "../../data/buddySnapshots";
+import { DAILY_NUDGE_LIMIT } from "../../constants/buddy";
 import { buddyFirstName, nudgesLeft } from "../../utils/buddy";
 
 type Props = {

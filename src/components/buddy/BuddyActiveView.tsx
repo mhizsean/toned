@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from "react-native";
 import { getErrorMessage } from "../../api/errors";
-import { DAILY_NUDGE_LIMIT } from "../../data/buddySnapshots";
+import { DAILY_NUDGE_LIMIT } from "../../constants/buddy";
 import { useBuddyStore } from "../../store/buddyStore";
 import { useProfileStore } from "../../store/profileStore";
 import { useWorkoutStore } from "../../store/workoutStore";
