@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { usePullToRefresh } from "../hooks/usePullToRefresh";
+import { refreshBuddyScreen } from "../utils/screenRefresh";
 import { useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { BuddyInviteTarget } from "../api/buddy";
@@ -75,6 +77,8 @@ export default function BuddyScreen() {
   };
 
   const showLoading = isSignedIn && !loaded;
+  const onPullRefresh = useCallback(() => refreshBuddyScreen(), []);
+  const { refreshControl } = usePullToRefresh(onPullRefresh);
 
   return (
     <SafeAreaView style={s.safe} edges={["top"]} testID="buddy-screen">
@@ -86,10 +90,16 @@ export default function BuddyScreen() {
         </View>
       ) : status === "none" ? (
         <View style={s.emptyWrap}>
-          <BuddyEmptyState
-            onInvite={() => openSheet("email")}
-            onSearch={() => openSheet("search")}
-          />
+          <ScrollView
+            contentContainerStyle={[s.emptyScroll, s.scroll]}
+            refreshControl={refreshControl}
+            testID="buddy-empty-scroll"
+          >
+            <BuddyEmptyState
+              onInvite={() => openSheet("email")}
+              onSearch={() => openSheet("search")}
+            />
+          </ScrollView>
           {declinedNotice ? (
             <View style={[s.toastWrap, { bottom: tabBarInset + 8 }]}>
               <BuddyDeclinedToast
@@ -102,10 +112,15 @@ export default function BuddyScreen() {
           ) : null}
         </View>
       ) : person && status === "active" ? (
-        <BuddyActiveView person={person} tabBarInset={tabBarInset} />
+        <BuddyActiveView
+          person={person}
+          tabBarInset={tabBarInset}
+          refreshControl={refreshControl}
+        />
       ) : person && (status === "outgoing" || status === "incoming") ? (
         <ScrollView
           contentContainerStyle={[s.scroll, { paddingBottom: tabBarInset }]}
+          refreshControl={refreshControl}
         >
           <BuddyRequestCard
             person={person}
@@ -145,6 +160,9 @@ function createStyles(colors: ColorScheme) {
     },
     emptyWrap: {
       flex: 1,
+    },
+    emptyScroll: {
+      flexGrow: 1,
     },
     loading: {
       flex: 1,

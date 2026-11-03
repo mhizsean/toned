@@ -8,7 +8,9 @@ import {
 import { ColorScheme, fonts, radius, spacing } from "../constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useWorkoutStore } from "../store/workoutStore";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePullToRefresh } from "../hooks/usePullToRefresh";
+import { refreshHistoryScreen } from "../utils/screenRefresh";
 import { useTheme } from "../context/ThemeContext";
 import { useLocalSearchParams } from "expo-router";
 import { goBack } from "../utils/navigation";
@@ -48,6 +50,8 @@ export default function HistoryScreen() {
   const { colors, isDark } = useTheme();
   const tabBarInset = useTabBarInset();
   const s = useMemo(() => createStyles(colors), [colors]);
+  const onPullRefresh = useCallback(() => refreshHistoryScreen(), []);
+  const { refreshControl } = usePullToRefresh(onPullRefresh);
 
   const dayGroups = useMemo(() => groupSessionsByDay(sessions), [sessions]);
   const availableCategories = useMemo(
@@ -175,10 +179,14 @@ export default function HistoryScreen() {
       <SafeAreaView style={s.safe} edges={["top"]}>
         {header}
         {filters}
-        <View style={s.empty}>
+        <ScrollView
+          contentContainerStyle={[s.empty, { flexGrow: 1, paddingBottom: tabBarInset }]}
+          refreshControl={refreshControl}
+          testID="history-empty-scroll"
+        >
           <Text style={s.emptyTitle}>NO HISTORY</Text>
           <Text style={s.emptySub}>Complete a session to see it here</Text>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -191,6 +199,8 @@ export default function HistoryScreen() {
       <ScrollView
         contentContainerStyle={[s.list, { paddingBottom: tabBarInset }]}
         showsVerticalScrollIndicator={false}
+        refreshControl={refreshControl}
+        testID="history-scroll"
       >
         {sections.length === 0 ? (
           <View style={s.emptyInline}>

@@ -5,7 +5,9 @@ import {
   ScrollView,
   TouchableOpacity,
 } from "react-native";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePullToRefresh } from "../hooks/usePullToRefresh";
+import { refreshSessionsScreen } from "../utils/screenRefresh";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -57,6 +59,8 @@ export default function SessionsScreen() {
   );
 
   const sortActive = sort !== "default";
+  const onPullRefresh = useCallback(() => refreshSessionsScreen(), []);
+  const { refreshControl } = usePullToRefresh(onPullRefresh);
 
   const openTemplate = (id: string) => {
     router.push({
@@ -109,6 +113,7 @@ export default function SessionsScreen() {
 
       <ScrollView
         contentContainerStyle={[s.list, { paddingBottom: tabBarInset }]}
+        refreshControl={refreshControl}
         testID="sessions-list"
       >
         {templates.map((template) => (

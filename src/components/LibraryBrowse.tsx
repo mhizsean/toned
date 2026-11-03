@@ -14,7 +14,9 @@ import {
   StyleProp,
   ViewStyle,
   TextStyle,
+  RefreshControlProps,
 } from "react-native";
+import type { ReactElement } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { ColorScheme, fonts, radius, spacing } from "../constants/theme";
@@ -283,6 +285,7 @@ function letterAtPageY(
 
 type Props = {
   contentPaddingBottom?: number;
+  refreshControl?: ReactElement<RefreshControlProps>;
 };
 
 function AlphabetIndexBar({
@@ -383,7 +386,10 @@ function AlphabetIndexBar({
   );
 }
 
-export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
+export default function LibraryBrowse({
+  contentPaddingBottom = 24,
+  refreshControl,
+}: Props) {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
   const libraryExercises = useWorkoutStore((state) => state.libraryExercises);
@@ -686,6 +692,7 @@ export default function LibraryBrowse({ contentPaddingBottom = 24 }: Props) {
           removeClippedSubviews={!IS_TEST}
           keyboardShouldPersistTaps="always"
           showsVerticalScrollIndicator={!IS_IOS}
+          refreshControl={refreshControl}
           contentContainerStyle={[
             s.scrollContent,
             { paddingBottom: contentPaddingBottom },

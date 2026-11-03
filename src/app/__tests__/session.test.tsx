@@ -498,7 +498,6 @@ describe("ActiveSessionView", () => {
     });
 
     renderSession();
-    fireEvent.press(screen.getByText("Push-Up"));
 
     expect(screen.getByText("0")).toBeTruthy();
     expect(screen.getByText("12")).toBeTruthy();
@@ -512,7 +511,6 @@ describe("ActiveSessionView", () => {
     });
 
     renderSession();
-    fireEvent.press(screen.getByText("Hip Thrust (Barbell)"));
 
     const kgInput = screen.getByLabelText("kg");
     const repsInput = screen.getByLabelText("reps");
@@ -534,7 +532,6 @@ describe("ActiveSessionView", () => {
     });
 
     renderSession();
-    fireEvent.press(screen.getByText("Bulgarian Split Squat"));
 
     fireEvent.changeText(screen.getByLabelText("kg"), "20");
     fireEvent.changeText(screen.getByTestId("set-reps-0"), "0");
@@ -553,7 +550,6 @@ describe("ActiveSessionView", () => {
     });
 
     renderSession();
-    fireEvent.press(screen.getByText("Plank"));
     fireEvent.press(screen.getByLabelText("add time"));
     fireEvent.press(screen.getByLabelText("confirm-duration"));
     fireEvent.press(screen.getByText("LOG WORKOUT"));
@@ -571,7 +567,6 @@ describe("ActiveSessionView", () => {
     });
 
     renderSession();
-    fireEvent.press(screen.getByText("Hip Thrust (Barbell)"));
     fireEvent.press(screen.getByLabelText("Pick weight"));
     fireEvent.press(screen.getByLabelText("confirm-weight"));
     fireEvent.changeText(screen.getByLabelText("reps"), "8");
@@ -590,7 +585,6 @@ describe("ActiveSessionView", () => {
     });
 
     renderSession();
-    fireEvent.press(screen.getByText("Hip Thrust (Barbell)"));
     fireEvent.changeText(screen.getByLabelText("kg"), "22.5");
     fireEvent.changeText(screen.getByLabelText("reps"), "6");
     fireEvent.press(screen.getByText("LOG WORKOUT"));
@@ -622,7 +616,6 @@ describe("ActiveSessionView", () => {
     });
 
     renderSession();
-    fireEvent.press(screen.getByText("Hip Thrust (Barbell)"));
 
     expect(screen.getByTestId("last-session-0")).toBeTruthy();
     expect(screen.getByText(/LAST SESSION/)).toBeTruthy();
@@ -636,7 +629,7 @@ describe("ActiveSessionView", () => {
     );
   });
 
-  it("shows a missing-media message when the expanded exercise has no gif", () => {
+  it("opens the first exercise by default without a media panel", () => {
     setActiveSession({
       id: "1",
       date: "2026-06-17T10:00:00.000Z",
@@ -648,9 +641,9 @@ describe("ActiveSessionView", () => {
 
     renderSession();
 
-    fireEvent.press(screen.getByText("Sumo Squat (Dumbbell)"));
-    expect(screen.getByTestId("exercise-illustration")).toBeTruthy();
-    expect(screen.getByText("No image/gif found")).toBeTruthy();
+    expect(screen.getByText("LOG WORKOUT")).toBeTruthy();
+    expect(screen.queryByTestId("exercise-media-frame")).toBeNull();
+    expect(screen.queryByText(/COMING SOON/)).toBeNull();
 
     fireEvent.changeText(screen.getByLabelText("kg"), "16");
     fireEvent.changeText(screen.getByLabelText("reps"), "10");

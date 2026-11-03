@@ -28,6 +28,11 @@ import {
   getCalendarDayKey,
   getDayWorkoutSummary,
 } from "../utils/sessionHistory";
+import { usePullToRefresh } from "../hooks/usePullToRefresh";
+import {
+  refreshLibraryCatalogue,
+  refreshPlanScreen,
+} from "../utils/screenRefresh";
 
 const COPPER = "#C1653F";
 
@@ -75,6 +80,12 @@ export default function PlanScreen() {
     }
     return map;
   }, [sessions]);
+
+  const onPullRefresh = useCallback(() => refreshPlanScreen(), []);
+  const { refreshControl } = usePullToRefresh(onPullRefresh);
+  const onLibraryRefresh = useCallback(() => refreshLibraryCatalogue(), []);
+  const { refreshControl: libraryRefreshControl } =
+    usePullToRefresh(onLibraryRefresh);
 
   const scrollToDayKey = useCallback((dayKey: string) => {
     const y = dayOffsetsRef.current[dayKey];
@@ -152,11 +163,15 @@ export default function PlanScreen() {
       </View>
 
       {tab === "library" ? (
-        <LibraryBrowse contentPaddingBottom={tabBarInset} />
+        <LibraryBrowse
+          contentPaddingBottom={tabBarInset}
+          refreshControl={libraryRefreshControl}
+        />
       ) : (
         <ScrollView
           ref={scrollRef}
           contentContainerStyle={[styles.scroll, { paddingBottom: tabBarInset }]}
+          refreshControl={refreshControl}
           testID="plan-scroll"
         >
           <View>

@@ -7,7 +7,9 @@ import {
   Platform,
   Alert,
 } from "react-native";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { usePullToRefresh } from "../hooks/usePullToRefresh";
+import { refreshSessionsScreen } from "../utils/screenRefresh";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { leaveTemplateScreen } from "../utils/navigation";
@@ -44,6 +46,8 @@ import type { PlanDayType } from "../utils/addTemplateToPlan";
 export default function SessionTemplateScreen() {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
+  const onPullRefresh = useCallback(() => refreshSessionsScreen(), []);
+  const { refreshControl } = usePullToRefresh(onPullRefresh);
   const { id, fromTab } = useLocalSearchParams<{
     id?: string;
     fromTab?: string;
@@ -178,6 +182,8 @@ export default function SessionTemplateScreen() {
       <ScrollView
         contentContainerStyle={s.scroll}
         showsVerticalScrollIndicator={false}
+        refreshControl={refreshControl}
+        testID="session-template-scroll"
       >
         <Text style={s.heroTitle}>{template.title.toUpperCase()}</Text>
         <Text style={s.description}>{template.description}</Text>

@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePullToRefresh } from "../hooks/usePullToRefresh";
+import { refreshRecordsScreen } from "../utils/screenRefresh";
 import {
   ScrollView,
   StyleSheet,
@@ -62,6 +64,9 @@ export default function PRsScreen() {
     void seedFromProfile(profile);
   }, [weighInsLoaded, profile, seedFromProfile]);
 
+  const onPullRefresh = useCallback(() => refreshRecordsScreen(), []);
+  const { refreshControl } = usePullToRefresh(onPullRefresh);
+
   return (
     <SafeAreaView style={s.safe} edges={["top"]}>
       <View style={s.header}>
@@ -73,6 +78,8 @@ export default function PRsScreen() {
 
       <ScrollView
         contentContainerStyle={[s.scroll, { paddingBottom: tabBarInset }]}
+        refreshControl={refreshControl}
+        testID="records-scroll"
       >
         <VolumeTrendCard weeks={weeks} />
         <WeightTrendCard

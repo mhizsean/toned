@@ -1,3 +1,9 @@
+/**
+ * Gym Visual GIFs stay off until media is licensed or replaced.
+ * Flip to true to restore dataset images in the session card and exercise sheet.
+ */
+export const SHOW_EXERCISE_MEDIA = false as boolean;
+
 /** Pinned exercises-dataset media (180×180, © Gym visual). Keep in sync with Toned-backend/data/exercises_dataset.sha when the snapshot moves. */
 export const EXERCISE_MEDIA_BASE =
   "https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/";

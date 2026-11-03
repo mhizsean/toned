@@ -10,7 +10,10 @@ import { useEffect, useMemo, useState } from "react";
 import { fonts, ColorScheme } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { findExercise, formatRepLabel } from "../utils/exerciseCatalogue";
-import { EXERCISE_MEDIA_ATTRIBUTION } from "../constants/exerciseMedia";
+import {
+  EXERCISE_MEDIA_ATTRIBUTION,
+  SHOW_EXERCISE_MEDIA,
+} from "../constants/exerciseMedia";
 import BottomSheet from "./BottomSheet";
 
 type Props = {
@@ -190,7 +193,9 @@ function ExerciseMedia({
     setUri(preferred);
   }, [preferred]);
 
-  if (!preferred) return null;
+  if (!SHOW_EXERCISE_MEDIA || !preferred || !uri) {
+    return null;
+  }
 
   return (
     <View testID="exercise-media">

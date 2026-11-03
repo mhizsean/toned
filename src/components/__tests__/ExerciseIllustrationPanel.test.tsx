@@ -1,6 +1,6 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react-native";
+import { render, screen } from "@testing-library/react-native";
 import ExerciseIllustrationPanel from "../ExerciseIllustrationPanel";
 import { ThemeProvider } from "../../context/ThemeContext";
 import type { ExerciseInfo } from "../../data/exerciseCatalogue";
@@ -35,7 +35,7 @@ describe("ExerciseIllustrationPanel", () => {
     mockFindExercise.mockReset();
   });
 
-  it("shows the dataset gif when gifUrl is present", () => {
+  it("shows an empty media frame instead of dataset images", () => {
     mockFindExercise.mockReturnValue({
       ...BASE_EXERCISE,
       gifUrl: "https://example.com/hip-thrust.gif",
@@ -44,46 +44,18 @@ describe("ExerciseIllustrationPanel", () => {
 
     renderPanel();
 
-    expect(screen.getByTestId("exercise-illustration-gif").props.source).toEqual({
-      uri: "https://example.com/hip-thrust.gif",
-    });
-    expect(screen.queryByText("GLUTES & LEGS")).toBeNull();
+    expect(screen.getByTestId("exercise-media-frame")).toBeTruthy();
+    expect(screen.getAllByText("COMING SOON").length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("exercise-illustration-gif")).toBeNull();
+    expect(screen.queryByText(/No image\/gif/)).toBeNull();
   });
 
-  it("falls back to the still image when the gif fails", () => {
-    mockFindExercise.mockReturnValue({
-      ...BASE_EXERCISE,
-      gifUrl: "https://example.com/hip-thrust.gif",
-      imageUrl: "https://example.com/hip-thrust.jpg",
-    });
-
-    renderPanel();
-    fireEvent(screen.getByTestId("exercise-illustration-gif"), "error");
-
-    expect(screen.getByTestId("exercise-illustration-gif").props.source).toEqual({
-      uri: "https://example.com/hip-thrust.jpg",
-    });
-  });
-
-  it("shows a compact empty state when the exercise has no media", () => {
+  it("shows the same empty frame when the exercise has no media", () => {
     mockFindExercise.mockReturnValue(BASE_EXERCISE);
 
     renderPanel();
 
+    expect(screen.getByTestId("exercise-media-frame")).toBeTruthy();
     expect(screen.queryByTestId("exercise-illustration-gif")).toBeNull();
-    expect(screen.getByText("No image/gif found")).toBeTruthy();
-  });
-
-  it("shows a compact empty state when every media url fails", () => {
-    mockFindExercise.mockReturnValue({
-      ...BASE_EXERCISE,
-      gifUrl: "https://example.com/missing.gif",
-    });
-
-    renderPanel();
-    fireEvent(screen.getByTestId("exercise-illustration-gif"), "error");
-
-    expect(screen.queryByTestId("exercise-illustration-gif")).toBeNull();
-    expect(screen.getByText("No image/gif found")).toBeTruthy();
   });
 });

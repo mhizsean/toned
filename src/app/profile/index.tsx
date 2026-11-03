@@ -1,4 +1,6 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
+import { usePullToRefresh } from "../../hooks/usePullToRefresh";
+import { refreshProfileScreen } from "../../utils/screenRefresh";
 import {
   View,
   Text,
@@ -48,6 +50,8 @@ export default function ProfileViewScreen() {
   const goalsRows = buildGoalsRows(profile);
   const bodyRows = buildBodyMetricsRows(profile);
   const trainingRows = buildTrainingPrefsRows(profile);
+  const onPullRefresh = useCallback(() => refreshProfileScreen(), []);
+  const { refreshControl } = usePullToRefresh(onPullRefresh);
   const favourites = profile.favouriteExercises ?? [];
 
   return (
@@ -82,6 +86,8 @@ export default function ProfileViewScreen() {
         style={s.flex}
         contentContainerStyle={s.scroll}
         showsVerticalScrollIndicator={false}
+        refreshControl={refreshControl}
+        testID="profile-scroll"
       >
         <View style={s.identity} testID="profile-view-identity">
           <ProfileAvatar

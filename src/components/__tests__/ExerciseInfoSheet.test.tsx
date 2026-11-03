@@ -54,15 +54,13 @@ describe("ExerciseInfoSheet", () => {
     mockFindExercise.mockReset();
   });
 
-  it("shows the gif and hides empty tips and mistakes", () => {
+  it("hides media and empty tips and mistakes when demos are off", () => {
     mockFindExercise.mockReturnValue(BASE_EXERCISE);
     renderSheet();
 
-    expect(screen.getByTestId("exercise-media")).toBeTruthy();
-    expect(screen.getByTestId("exercise-media-image").props.source).toEqual({
-      uri: BASE_EXERCISE.gifUrl,
-    });
-    expect(screen.getByText("© Gym visual — https://gymvisual.com/")).toBeTruthy();
+    expect(screen.queryByTestId("exercise-media")).toBeNull();
+    expect(screen.queryByTestId("exercise-media-image")).toBeNull();
+    expect(screen.queryByText("© Gym visual — https://gymvisual.com/")).toBeNull();
     expect(screen.getByText("HOW TO PERFORM")).toBeTruthy();
     expect(screen.getByText("Body Weight")).toBeTruthy();
     expect(screen.getByText("Abs")).toBeTruthy();

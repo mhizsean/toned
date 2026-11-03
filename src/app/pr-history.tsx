@@ -1,5 +1,7 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { usePullToRefresh } from "../hooks/usePullToRefresh";
+import { refreshHistoryScreen } from "../utils/screenRefresh";
 import { useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import SettingsStackHeader from "../components/SettingsStackHeader";
@@ -24,6 +26,8 @@ export default function PRHistoryScreen() {
     [sessions, exerciseName],
   );
   const newestFirst = [...history].reverse();
+  const onPullRefresh = useCallback(() => refreshHistoryScreen(), []);
+  const { refreshControl } = usePullToRefresh(onPullRefresh);
 
   return (
     <SafeAreaView style={s.safe} edges={["top"]}>
@@ -36,6 +40,8 @@ export default function PRHistoryScreen() {
       <ScrollView
         contentContainerStyle={[s.scroll, { paddingBottom: tabBarInset }]}
         showsVerticalScrollIndicator={false}
+        refreshControl={refreshControl}
+        testID="pr-history-scroll"
       >
         {!exerciseName || newestFirst.length === 0 ? (
           <View style={s.empty}>

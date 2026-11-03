@@ -11,7 +11,9 @@ import { useWorkoutStore } from "../store/workoutStore";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useTheme } from "../context/ThemeContext";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePullToRefresh } from "../hooks/usePullToRefresh";
+import { refreshHomeScreen } from "../utils/screenRefresh";
 import { useToday } from "../hooks/useToday";
 import { useTabBarInset } from "../hooks/useTabBarInset";
 import { WorkoutSet } from "../types";
@@ -206,10 +208,15 @@ export default function HomeScreen() {
     });
   };
 
+  const onPullRefresh = useCallback(() => refreshHomeScreen(), []);
+  const { refreshControl } = usePullToRefresh(onPullRefresh);
+
   return (
     <SafeAreaView style={s.safe} edges={["top"]}>
       <ScrollView
         contentContainerStyle={[s.scroll, { paddingBottom: tabBarInset }]}
+        refreshControl={refreshControl}
+        testID="home-scroll"
       >
         <View style={s.header}>
           <Text style={s.date} testID="home-date">

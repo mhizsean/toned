@@ -45,7 +45,6 @@ import {
 } from "../utils/setInput";
 import { formatWeightLabel } from "../utils/weightOptions";
 import SessionTimerHeader from "./SessionTimerHeader";
-import ExerciseIllustrationPanel from "./ExerciseIllustrationPanel";
 import RestTimerBanner from "./RestTimerBanner";
 import { useSessionTimer } from "../hooks/useSessionTimer";
 import { RestTimerState } from "../hooks/useRestTimer";
@@ -124,7 +123,8 @@ export default function ActiveSessionView({
 
   useEffect(() => {
     const nextId = activeSession?.id ?? null;
-    setExpandedEx(null);
+    const hasExercises = (activeSession?.exercises.length ?? 0) > 0;
+    setExpandedEx(hasExercises ? 0 : null);
     setInputs({});
     setDurationPickerExIdx(null);
     setWeightPickerExIdx(null);
@@ -136,6 +136,8 @@ export default function ActiveSessionView({
       restTimer.skip();
     }
     previousSessionId.current = nextId;
+    // Only reset expand when the session identity changes — not when exercises are added.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: open first exercise on session start only
   }, [activeSession?.id, restTimer.skip]);
 
   useEffect(() => {
@@ -454,8 +456,6 @@ export default function ActiveSessionView({
                         ))}
                       </View>
                     ) : null}
-
-                    <ExerciseIllustrationPanel exerciseName={ex.name} />
 
                     {lastSessionLabel ? (
                       <Text

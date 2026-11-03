@@ -1,5 +1,12 @@
-import { useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from "react-native";
+import { useMemo, useRef, useState, type ReactElement } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  RefreshControlProps,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import { getErrorMessage } from "../../api/errors";
 import { DAILY_NUDGE_LIMIT } from "../../constants/buddy";
 import { useBuddyStore } from "../../store/buddyStore";
@@ -25,9 +32,14 @@ import BuddyWeekSessionsCard from "./BuddyWeekSessionsCard";
 type Props = {
   person: BuddyPerson;
   tabBarInset: number;
+  refreshControl?: ReactElement<RefreshControlProps>;
 };
 
-export default function BuddyActiveView({ person, tabBarInset }: Props) {
+export default function BuddyActiveView({
+  person,
+  tabBarInset,
+  refreshControl,
+}: Props) {
   const home = useBuddyStore((state) => state.home);
   const nudgesUsed = useBuddyStore((state) => state.nudgesUsed);
   const lastNudgeAt = useBuddyStore((state) => state.lastNudgeAt);
@@ -131,6 +143,7 @@ export default function BuddyActiveView({ person, tabBarInset }: Props) {
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={[s.scroll, { paddingBottom: tabBarInset }]}
+        refreshControl={refreshControl}
         testID="buddy-active"
       >
         <BuddyStatusCard
