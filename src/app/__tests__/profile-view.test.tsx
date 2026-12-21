@@ -1,6 +1,6 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react-native";
+import { act, render, screen, fireEvent } from "@testing-library/react-native";
 import { router } from "expo-router";
 import ProfileViewScreen from "../profile/index";
 import { PROFILE_ROUTES } from "../../constants/auth";
@@ -139,6 +139,31 @@ describe("ProfileViewScreen", () => {
 
     renderView();
 
+    expect(router.replace).toHaveBeenCalledWith("/settings");
+  });
+
+  it("keeps hook order when the profile disappears after render", () => {
+    const view = renderView();
+
+    expect(screen.getByTestId("profile-view-screen")).toBeTruthy();
+
+    act(() => {
+      useProfileStore.setState({
+        isSignedIn: false,
+        loaded: true,
+        profile: null,
+      });
+    });
+
+    view.rerender(
+      <SafeAreaProvider initialMetrics={TEST_SAFE_AREA}>
+        <ThemeProvider>
+          <ProfileViewScreen />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+
+    expect(screen.queryByTestId("profile-view-screen")).toBeNull();
     expect(router.replace).toHaveBeenCalledWith("/settings");
   });
 });

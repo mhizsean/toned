@@ -34,6 +34,9 @@ export default function ProfileViewScreen() {
   const profile = useProfileStore((state) => state.profile);
   const isSignedIn = useProfileStore((state) => state.isSignedIn);
 
+  const onPullRefresh = useCallback(() => refreshProfileScreen(), []);
+  const { refreshControl } = usePullToRefresh(onPullRefresh);
+
   useEffect(() => {
     if (!isSignedIn || !profile) {
       router.replace("/settings");
@@ -50,8 +53,6 @@ export default function ProfileViewScreen() {
   const goalsRows = buildGoalsRows(profile);
   const bodyRows = buildBodyMetricsRows(profile);
   const trainingRows = buildTrainingPrefsRows(profile);
-  const onPullRefresh = useCallback(() => refreshProfileScreen(), []);
-  const { refreshControl } = usePullToRefresh(onPullRefresh);
   const favourites = profile.favouriteExercises ?? [];
 
   return (
