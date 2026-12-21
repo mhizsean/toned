@@ -15,7 +15,7 @@ import {
   toggleBuddyRecordReaction,
   type BuddyInviteTarget,
 } from "../api/buddy";
-import { ApiError } from "../api/errors";
+import { ApiError, getErrorMessage } from "../api/errors";
 import type { BuddyPresenceStatus } from "../api/types/buddy";
 import { DAILY_NUDGE_LIMIT } from "../constants/buddy";
 import type {
@@ -41,6 +41,10 @@ function fromServer(state: BuddyState): Partial<BuddyStoreState> {
     declinedNotice: state.declinedNotice,
     loaded: true,
     busy: false,
+    loadFailed: false,
+    loadError: null,
+    homeFailed: false,
+    homeError: null,
   };
   if (state.status !== "active") {
     next.home = null;
@@ -93,6 +97,10 @@ export type BuddyStoreState = {
   declinedNotice: boolean;
   loaded: boolean;
   busy: boolean;
+  loadFailed: boolean;
+  loadError: string | null;
+  homeFailed: boolean;
+  homeError: string | null;
   home: BuddyHome | null;
   nudgesUsed: number;
   nudgeDayKey: string | null;
@@ -129,6 +137,10 @@ export const INITIAL_BUDDY_STATE: BuddyStoreState = {
   declinedNotice: false,
   loaded: false,
   busy: false,
+  loadFailed: false,
+  loadError: null,
+  homeFailed: false,
+  homeError: null,
   home: null,
   nudgesUsed: 0,
   nudgeDayKey: null,
@@ -141,14 +153,22 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
   ...INITIAL_BUDDY_STATE,
 
   refresh: async () => {
+    if (get().loadFailed && get().status === "none" && !get().person) {
+      set({ loaded: false });
+    }
     try {
       const state = await getBuddy();
       set(fromServer(state));
       if (state.status === "active") {
         await Promise.all([get().refreshHome(), get().refreshActivity()]);
       }
-    } catch {
-      set({ loaded: true, busy: false });
+    } catch (error) {
+      set({
+        loaded: true,
+        busy: false,
+        loadFailed: true,
+        loadError: getErrorMessage(error, "Couldn't load your buddy"),
+      });
     }
   },
 
@@ -238,14 +258,20 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
 
   refreshHome: async () => {
     if (get().status !== "active") {
-      set({ home: null });
+      set({ home: null, homeFailed: false, homeError: null });
       return;
+    }
+    if (get().homeFailed && !get().home) {
+      set({ homeFailed: false, homeError: null });
     }
     try {
       const home = await getBuddyHome();
-      set(applyHome(home));
-    } catch {
-      set({ home: null });
+      set({ ...applyHome(home), homeFailed: false, homeError: null });
+    } catch (error) {
+      set({
+        homeFailed: true,
+        homeError: getErrorMessage(error, "Couldn't load buddy details"),
+      });
     }
   },
 

@@ -23,6 +23,7 @@ import {
   searchBuddies,
   toggleBuddyRecordReaction,
 } from "../../api/buddy";
+import { ApiError } from "../../api/errors";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { useBuddyStore } from "../../store/buddyStore";
 import { useProfileStore } from "../../store/profileStore";
@@ -227,6 +228,54 @@ describe("BuddyScreen", () => {
         person,
         person.id === "alex" ? { buddyRecords: [ALEX_PRESS] } : {},
       );
+    });
+  });
+
+  it("shows an error and retry when GET /buddy fails", async () => {
+    jest
+      .mocked(getBuddy)
+      .mockRejectedValueOnce(new ApiError(503, "Could not fetch auth signing keys"))
+      .mockResolvedValueOnce(noneState());
+    renderBuddy();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("buddy-load-error")).toBeTruthy();
+    });
+    expect(screen.getByText("Couldn't load buddy")).toBeTruthy();
+    expect(screen.getByText("Could not fetch auth signing keys")).toBeTruthy();
+    expect(screen.queryByTestId("buddy-empty")).toBeNull();
+    expect(screen.queryByTestId("buddy-invite")).toBeNull();
+
+    fireEvent.press(screen.getByTestId("buddy-load-error-retry"));
+    await waitFor(() => {
+      expect(screen.getByTestId("buddy-empty")).toBeTruthy();
+    });
+    expect(getBuddy).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows an error and retry when paired home fails to load", async () => {
+    jest.mocked(getBuddy).mockResolvedValue({
+      status: "active",
+      person: dave,
+      inviteId: null,
+      declinedNotice: false,
+    });
+    jest
+      .mocked(getBuddyHome)
+      .mockRejectedValueOnce(new ApiError(503, "Buddy home unavailable"))
+      .mockResolvedValueOnce(homeFor(dave));
+    renderBuddy();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("buddy-home-error")).toBeTruthy();
+    });
+    expect(screen.getByText("Buddy home unavailable")).toBeTruthy();
+    expect(screen.queryByTestId("buddy-home-loading")).toBeNull();
+    expect(screen.queryByTestId("buddy-active")).toBeNull();
+
+    fireEvent.press(screen.getByTestId("buddy-home-error-retry"));
+    await waitFor(() => {
+      expect(screen.getByTestId("buddy-active")).toBeTruthy();
     });
   });
 

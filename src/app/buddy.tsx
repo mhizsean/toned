@@ -9,6 +9,7 @@ import { getErrorMessage } from "../api/errors";
 import BuddyActiveView from "../components/buddy/BuddyActiveView";
 import BuddyDeclinedToast from "../components/buddy/BuddyDeclinedToast";
 import BuddyEmptyState from "../components/buddy/BuddyEmptyState";
+import BuddyLoadError from "../components/buddy/BuddyLoadError";
 import BuddyInviteSheet, {
   BuddyInviteMode,
 } from "../components/buddy/BuddyInviteSheet";
@@ -37,6 +38,8 @@ export default function BuddyScreen() {
   const person = useBuddyStore((state) => state.person);
   const declinedNotice = useBuddyStore((state) => state.declinedNotice);
   const loaded = useBuddyStore((state) => state.loaded);
+  const loadFailed = useBuddyStore((state) => state.loadFailed);
+  const loadError = useBuddyStore((state) => state.loadError);
   const refresh = useBuddyStore((state) => state.refresh);
   const invite = useBuddyStore((state) => state.invite);
   const cancelInvite = useBuddyStore((state) => state.cancelInvite);
@@ -77,17 +80,32 @@ export default function BuddyScreen() {
   };
 
   const showLoading = isSignedIn && !loaded;
+  const showLoadError = isSignedIn && loaded && loadFailed && status === "none";
   const onPullRefresh = useCallback(() => refreshBuddyScreen(), []);
   const { refreshControl } = usePullToRefresh(onPullRefresh);
+  const retryLoad = useCallback(() => {
+    void refresh();
+  }, [refresh]);
 
   return (
     <SafeAreaView style={s.safe} edges={["top"]} testID="buddy-screen">
-      <Text style={s.header}>{HEADERS[status]}</Text>
+      <Text style={s.header}>{showLoadError ? "BUDDY" : HEADERS[status]}</Text>
 
       {showLoading ? (
         <View style={s.loading} testID="buddy-loading">
           <ActivityIndicator color={colors.amber} />
         </View>
+      ) : showLoadError ? (
+        <ScrollView
+          contentContainerStyle={[s.emptyScroll, s.scroll]}
+          refreshControl={refreshControl}
+          testID="buddy-error-scroll"
+        >
+          <BuddyLoadError
+            message={loadError ?? "Check your connection and try again."}
+            onRetry={retryLoad}
+          />
+        </ScrollView>
       ) : status === "none" ? (
         <View style={s.emptyWrap}>
           <ScrollView

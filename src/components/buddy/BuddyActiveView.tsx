@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { getErrorMessage } from "../../api/errors";
+import { useTheme } from "../../context/ThemeContext";
 import { DAILY_NUDGE_LIMIT } from "../../constants/buddy";
 import { useBuddyStore } from "../../store/buddyStore";
 import { useProfileStore } from "../../store/profileStore";
@@ -23,6 +24,7 @@ import {
   recordsFromSessions,
 } from "../../utils/buddy";
 import BuddyActivitySheet from "./BuddyActivitySheet";
+import BuddyLoadError from "./BuddyLoadError";
 import BuddyMoreSheet from "./BuddyMoreSheet";
 import BuddyNudgeSentModal from "./BuddyNudgeSentModal";
 import BuddyRecordsList from "./BuddyRecordsList";
@@ -41,6 +43,9 @@ export default function BuddyActiveView({
   refreshControl,
 }: Props) {
   const home = useBuddyStore((state) => state.home);
+  const homeFailed = useBuddyStore((state) => state.homeFailed);
+  const homeError = useBuddyStore((state) => state.homeError);
+  const refreshHome = useBuddyStore((state) => state.refreshHome);
   const nudgesUsed = useBuddyStore((state) => state.nudgesUsed);
   const lastNudgeAt = useBuddyStore((state) => state.lastNudgeAt);
   const nudgeDayKey = useBuddyStore((state) => state.nudgeDayKey);
@@ -53,6 +58,7 @@ export default function BuddyActiveView({
   const removeBuddy = useBuddyStore((state) => state.removeBuddy);
   const blockBuddy = useBuddyStore((state) => state.blockBuddy);
 
+  const { colors } = useTheme();
   const [activityOpen, setActivityOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [nudgeSent, setNudgeSent] = useState(false);
@@ -130,10 +136,28 @@ export default function BuddyActiveView({
     });
   };
 
+  if (!home && homeFailed) {
+    return (
+      <ScrollView
+        contentContainerStyle={s.errorScroll}
+        refreshControl={refreshControl}
+        testID="buddy-home-error-scroll"
+      >
+        <BuddyLoadError
+          message={homeError ?? "Check your connection and try again."}
+          onRetry={() => {
+            void refreshHome();
+          }}
+          testID="buddy-home-error"
+        />
+      </ScrollView>
+    );
+  }
+
   if (!home) {
     return (
       <View style={s.loading} testID="buddy-home-loading">
-        <ActivityIndicator color="#C4A35A" />
+        <ActivityIndicator color={colors.amber} />
       </View>
     );
   }
@@ -238,5 +262,10 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingTop: 48,
+  },
+  errorScroll: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingTop: 24,
   },
 });

@@ -169,6 +169,36 @@ describe("buddyStore", () => {
       person: dave,
       inviteId: "inv-1",
       loaded: true,
+      loadFailed: false,
+    });
+  });
+
+  it("records a GET /buddy failure instead of looking unpaired", async () => {
+    jest
+      .mocked(getBuddy)
+      .mockRejectedValue(new ApiError(503, "Could not fetch auth signing keys"));
+    await useBuddyStore.getState().refresh();
+    expect(useBuddyStore.getState()).toMatchObject({
+      status: "none",
+      person: null,
+      loaded: true,
+      loadFailed: true,
+      loadError: "Could not fetch auth signing keys",
+    });
+  });
+
+  it("keeps the last pairing if a later GET /buddy fails", async () => {
+    useBuddyStore.setState({
+      ...outgoingDave(),
+      loaded: true,
+    });
+    jest.mocked(getBuddy).mockRejectedValue(new ApiError(503, "Unavailable"));
+    await useBuddyStore.getState().refresh();
+    expect(useBuddyStore.getState()).toMatchObject({
+      status: "outgoing",
+      person: dave,
+      loaded: true,
+      loadFailed: true,
     });
   });
 
@@ -245,6 +275,35 @@ describe("buddyStore", () => {
       streakDays: 7,
     });
     expect(useBuddyStore.getState().activity).toEqual([ALEX_COMPLETED]);
+  });
+
+  it("keeps home empty and flags failure when GET /buddy/home fails", async () => {
+    jest.mocked(getBuddy).mockResolvedValue(activeAlex());
+    jest
+      .mocked(getBuddyHome)
+      .mockRejectedValue(new ApiError(503, "Buddy home unavailable"));
+    await useBuddyStore.getState().refresh();
+    expect(useBuddyStore.getState()).toMatchObject({
+      status: "active",
+      loaded: true,
+      home: null,
+      homeFailed: true,
+      homeError: "Buddy home unavailable",
+    });
+  });
+
+  it("keeps the last home payload if a later home refresh fails", async () => {
+    useBuddyStore.setState({
+      ...activeAlex(),
+      loaded: true,
+      home: alexHome({ streakDays: 7 }),
+    });
+    jest
+      .mocked(getBuddyHome)
+      .mockRejectedValue(new ApiError(503, "Buddy home unavailable"));
+    await useBuddyStore.getState().refreshHome();
+    expect(useBuddyStore.getState().home?.streakDays).toBe(7);
+    expect(useBuddyStore.getState().homeFailed).toBe(true);
   });
 
   it("posts presence and stores the returned home", async () => {
