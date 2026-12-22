@@ -117,6 +117,7 @@ type WorkoutStore = {
   resumeSessionTimer: () => void;
   finishSession: () => Promise<void>;
   discardSession: () => void;
+  clearActiveSession: () => void;
   loadSessions: () => void;
   loadActiveSession: () => void;
   loadFinishedForToday: () => void;
@@ -519,7 +520,11 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     const exercises = activeSession.exercises.map((ex, i) =>
       i !== exIndex ? ex : { ...ex, sets: [...ex.sets, { weight, reps }] }
     );
-    const next = { ...activeSession, exercises };
+    const next = {
+      ...activeSession,
+      exercises,
+      lastLoggedAt: new Date().toISOString(),
+    };
     set({ activeSession: next });
     persistActiveSession(next);
   },
@@ -591,6 +596,11 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     set({ activeSession: null, sessionSheetOpen: false });
     persistActiveSession(null);
     void useBuddyStore.getState().reportPresence('finished');
+  },
+
+  clearActiveSession: () => {
+    set({ activeSession: null, sessionSheetOpen: false });
+    persistActiveSession(null);
   },
 
   deleteSessionsForDay: async (dayKey: string) => {

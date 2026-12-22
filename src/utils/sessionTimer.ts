@@ -25,6 +25,7 @@ export function withPausedTimer(
     ...session,
     elapsedMs: getSessionElapsedMs(session, now),
     timerStatus: "paused",
+    pausedAt: new Date(now).toISOString(),
   };
 }
 
@@ -42,6 +43,7 @@ export function withResumedTimer(
     elapsedMs,
     startedAt: new Date(now).toISOString(),
     timerStatus: "running",
+    pausedAt: undefined,
   };
 }
 

@@ -21,6 +21,10 @@ export type Session = {
   /** Accumulated elapsed time from completed running segments */
   elapsedMs?: number;
   timerStatus?: SessionTimerStatus;
+  /** ISO timestamp of the last logged set */
+  lastLoggedAt?: string;
+  /** ISO timestamp of when the timer was paused */
+  pausedAt?: string;
 };
 
 export type PlannedExercise = {

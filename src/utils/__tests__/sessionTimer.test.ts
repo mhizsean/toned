@@ -39,6 +39,7 @@ describe("timer transitions", () => {
     const paused = withPausedTimer(base, now);
     expect(paused.timerStatus).toBe("paused");
     expect(paused.elapsedMs).toBe(15000);
+    expect(paused.pausedAt).toBe("2026-07-14T10:00:10.000Z");
   });
 
   it("resumes from paused without double-counting", () => {

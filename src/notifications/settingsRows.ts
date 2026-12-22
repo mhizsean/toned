@@ -22,7 +22,7 @@ export const NOTIFICATION_SETTING_ROWS: {
     kind: "sessionInactivity",
     icon: "timer-outline",
     title: "Idle session",
-    subtitle: "Timer running with no activity for 5 min",
+    subtitle: "15 min with no set logged, or 30 min while paused",
     testID: "settings-notify-idle-session",
   },
   {

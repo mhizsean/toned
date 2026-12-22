@@ -135,7 +135,11 @@ export default function NotificationController() {
         router.push("/buddy");
         return;
       }
-      if (type === "session-inactivity" || type === "rest") {
+      if (
+        type === "session-inactivity" ||
+        type === "session-paused" ||
+        type === "rest"
+      ) {
         openSessionSheet();
         return;
       }

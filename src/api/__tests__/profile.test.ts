@@ -65,13 +65,13 @@ describe("profile api", () => {
       jsonResponse({ ...emptyProfile(), name: "Sam", updated_at: "2026-08-27T00:00:00Z" }),
     );
 
-    await updateProfile({ name: "Sam", avatar_id: "toned-avatar-02" });
+    await updateProfile({ name: "Sam", avatar_id: "toned-avatar-11" });
 
     const [, init] = fetchMock.mock.calls[0];
     expect(init?.method).toBe("PATCH");
     expect(JSON.parse(String(init?.body))).toEqual({
       name: "Sam",
-      avatar_id: "toned-avatar-02",
+      avatar_id: "toned-avatar-11",
     });
   });
 

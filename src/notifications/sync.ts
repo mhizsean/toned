@@ -1,12 +1,12 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getToday } from "../constants/planning";
 import type { Session, WeeklySchedule } from "../types";
 import {
   NOTIFICATION_IDS,
-  SESSION_INACTIVITY_MS,
   type NotificationPrefs,
 } from "./constants";
 import { decideEndOfDayReminder, endOfDayCopy } from "./endOfDayDecision";
-import { shouldWatchSessionInactivity } from "./inactivityDecision";
+import { decideSessionIdleReminder } from "./inactivityDecision";
 import { decideMorningPlanReminder, morningPlanCopy } from "./morningDecision";
 import { getNotificationPrefs, getNotificationsMaster } from "./preferences";
 import { cancelNotification, scheduleAt } from "./service";
@@ -52,21 +52,83 @@ export async function syncEndOfDayReminder(input: {
   });
 }
 
+const IDLE_CATCHUP_KEY = "toned_session_idle_catchup";
+
+async function catchUpFireAt(
+  sessionId: string,
+  kind: "running" | "paused",
+  anchor: string,
+  fireAt: Date,
+  now: number,
+): Promise<Date | null> {
+  const stamp = `${sessionId}:${kind}:${anchor}`;
+  if (fireAt.getTime() > now + 1000) {
+    try {
+      await AsyncStorage.setItem(IDLE_CATCHUP_KEY, stamp);
+    } catch {
+      // Scheduling still proceeds if storage is unavailable.
+    }
+    return fireAt;
+  }
+
+  try {
+    const previous = await AsyncStorage.getItem(IDLE_CATCHUP_KEY);
+    if (previous === stamp) return null;
+    await AsyncStorage.setItem(IDLE_CATCHUP_KEY, stamp);
+  } catch {
+    // Still send one catch-up if storage is unavailable.
+  }
+  return new Date(now + 2000);
+}
+
 export async function syncSessionInactivityReminder(
   session: Session | null | undefined,
   now: number = Date.now(),
 ): Promise<void> {
   const prefs = await livePrefs();
-  if (!prefs?.sessionInactivity || !shouldWatchSessionInactivity(session)) {
-    await cancelNotification(NOTIFICATION_IDS.sessionInactivity);
+  const decision = decideSessionIdleReminder(session);
+  if (!prefs?.sessionInactivity || decision.kind === "none" || !session) {
+    await Promise.all([
+      cancelNotification(NOTIFICATION_IDS.sessionInactivity),
+      cancelNotification(NOTIFICATION_IDS.sessionPaused),
+    ]);
     return;
   }
 
+  const fireAt = await catchUpFireAt(
+    session.id,
+    decision.kind,
+    decision.anchor,
+    decision.fireAt,
+    now,
+  );
+  if (!fireAt) {
+    await cancelNotification(
+      decision.kind === "running"
+        ? NOTIFICATION_IDS.sessionPaused
+        : NOTIFICATION_IDS.sessionInactivity,
+    );
+    return;
+  }
+
+  if (decision.kind === "running") {
+    await cancelNotification(NOTIFICATION_IDS.sessionPaused);
+    await scheduleAt({
+      identifier: NOTIFICATION_IDS.sessionInactivity,
+      title: "Session still running",
+      body: "You haven’t logged a set in 15 minutes. Log one or pause if you’re done.",
+      fireAt,
+      type: "session-inactivity",
+    });
+    return;
+  }
+
+  await cancelNotification(NOTIFICATION_IDS.sessionInactivity);
   await scheduleAt({
-    identifier: NOTIFICATION_IDS.sessionInactivity,
-    title: "Session still running",
-    body: "Your workout timer is on. Log a set or pause if you’re done.",
-    fireAt: new Date(now + SESSION_INACTIVITY_MS),
+    identifier: NOTIFICATION_IDS.sessionPaused,
+    title: "Session still paused",
+    body: "Your workout has been paused for 30 minutes. Resume or finish it.",
+    fireAt,
     type: "session-inactivity",
   });
 }

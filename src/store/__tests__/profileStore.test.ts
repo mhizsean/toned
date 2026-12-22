@@ -4,6 +4,7 @@ import {
   PROFILE_STORAGE_KEY,
   useProfileStore,
 } from "../profileStore";
+import { useWorkoutStore } from "../workoutStore";
 import {
   getProfile as apiGetProfile,
   listAvatars as apiListAvatars,
@@ -69,7 +70,7 @@ describe("profileStore", () => {
     );
     jest.mocked(apiListAvatars).mockResolvedValue({
       avatars: [
-        { id: "toned-avatar-01", url: "/profile/avatars/toned-avatar-01" },
+        { id: "toned-avatar-11", url: "/profile/avatars/toned-avatar-11" },
       ],
     });
   });
@@ -156,17 +157,29 @@ describe("profileStore", () => {
 
   it("signs out and clears storage", async () => {
     await useProfileStore.getState().signIn({ email: "you@example.com" });
+    useWorkoutStore.setState({
+      activeSession: {
+        id: "live",
+        date: "2026-12-22T10:00:00.000Z",
+        exercises: [{ name: "Squat", sets: [] }],
+        timerStatus: "paused",
+      },
+      sessionSheetOpen: false,
+    });
     await useProfileStore.getState().signOut();
 
     expect(useProfileStore.getState().isSignedIn).toBe(false);
     expect(useProfileStore.getState().profile).toBeNull();
+    expect(useWorkoutStore.getState().activeSession).toBeNull();
     await expect(AsyncStorage.getItem(PROFILE_STORAGE_KEY)).resolves.toBeNull();
   });
 
   it("loads avatars from the backend catalogue", async () => {
     jest.mocked(apiListAvatars).mockResolvedValue({
       avatars: [
+        { id: "toned-avatar-11", url: "/profile/avatars/toned-avatar-11" },
         { id: "toned-avatar-01", url: "/profile/avatars/toned-avatar-01" },
+        { id: "toned-avatar-02", url: "/profile/avatars/toned-avatar-02" },
         { id: "toned-avatar-99", url: "/profile/avatars/toned-avatar-99" },
       ],
     });
@@ -174,13 +187,12 @@ describe("profileStore", () => {
 
     const ids = useProfileStore.getState().avatars.map((avatar) => avatar.id);
     expect(ids).toEqual(
-      expect.arrayContaining([
-        "toned-avatar-01",
-        "toned-avatar-22",
-        "toned-avatar-99",
-      ]),
+      expect.arrayContaining(["toned-avatar-11", "toned-avatar-20"]),
     );
-    expect(ids.length).toBeGreaterThanOrEqual(23);
+    expect(ids).not.toContain("toned-avatar-01");
+    expect(ids).not.toContain("toned-avatar-02");
+    expect(ids).not.toContain("toned-avatar-99");
+    expect(ids).toHaveLength(8);
   });
 
   it("pushes profile edits including avatar to the API", async () => {
@@ -189,13 +201,13 @@ describe("profileStore", () => {
       id: "user-1",
     });
     await useProfileStore.getState().updateProfile({
-      avatarId: "toned-avatar-01",
+      avatarId: "toned-avatar-11",
     });
     await flushPromises();
 
-    expect(useProfileStore.getState().profile?.avatarId).toBe("toned-avatar-01");
+    expect(useProfileStore.getState().profile?.avatarId).toBe("toned-avatar-11");
     expect(apiUpdateProfile).toHaveBeenCalledWith(
-      expect.objectContaining({ avatar_id: "toned-avatar-01" }),
+      expect.objectContaining({ avatar_id: "toned-avatar-11" }),
     );
   });
 
@@ -208,7 +220,7 @@ describe("profileStore", () => {
       emptyCloudProfile({
         name: "Sam",
         age: "28",
-        avatar_id: "toned-avatar-02",
+        avatar_id: "toned-avatar-11",
         updated_at: "2026-08-27T00:00:00Z",
       }),
     );
@@ -217,6 +229,6 @@ describe("profileStore", () => {
 
     expect(useProfileStore.getState().profile?.name).toBe("Sam");
     expect(useProfileStore.getState().profile?.age).toBe("28");
-    expect(useProfileStore.getState().profile?.avatarId).toBe("toned-avatar-02");
+    expect(useProfileStore.getState().profile?.avatarId).toBe("toned-avatar-11");
   });
 });

@@ -63,7 +63,7 @@ jest.mock("../../api/profile", () => ({
   updateProfile: jest.fn(async () => ({})),
   listAvatars: jest.fn(async () => ({
     avatars: [
-      { id: "toned-avatar-01", url: "/profile/avatars/toned-avatar-01" },
+      { id: "toned-avatar-11", url: "/profile/avatars/toned-avatar-11" },
     ],
   })),
 }));
@@ -276,7 +276,7 @@ describe("ProfileScreen", () => {
   it("opens the avatar picker and saves the selected portrait", async () => {
     useProfileStore.setState({
       avatars: [
-        { id: "toned-avatar-01", url: "/profile/avatars/toned-avatar-01" },
+        { id: "toned-avatar-11", url: "/profile/avatars/toned-avatar-11" },
       ],
     });
     renderProfile();
@@ -284,13 +284,13 @@ describe("ProfileScreen", () => {
     fireEvent.press(screen.getByTestId("profile-change-photo"));
 
     expect(screen.getByTestId("avatar-picker-sheet")).toBeTruthy();
-    fireEvent.press(screen.getByTestId("avatar-picker-toned-avatar-01"));
+    fireEvent.press(screen.getByTestId("avatar-picker-toned-avatar-11"));
     fireEvent.press(screen.getByTestId("profile-save-footer"));
 
     await waitFor(() => {
       expect(router.back).toHaveBeenCalled();
     });
-    expect(useProfileStore.getState().profile?.avatarId).toBe("toned-avatar-01");
+    expect(useProfileStore.getState().profile?.avatarId).toBe("toned-avatar-11");
   });
 
   it("redirects signed-out users to settings", () => {

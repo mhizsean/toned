@@ -26,8 +26,10 @@ import {
   WorkoutFrequencyId,
 } from "../constants/onboarding";
 import type { HeightUnit, WeightUnit } from "../types/profile";
+import { useWorkoutStore } from "./workoutStore";
 import {
   BUNDLED_AVATAR_OPTIONS,
+  isBundledAvatarId,
   mergeAvatarCatalogues,
 } from "../data/profileAvatars";
 import { applyCloudBuddyPrefs } from "../notifications/preferences";
@@ -86,7 +88,7 @@ function fromApiProfile(api: ProfileResponse, current: UserProfile): UserProfile
     favouriteExercises: Array.isArray(api.favourite_exercises)
       ? api.favourite_exercises
       : [],
-    avatarId: api.avatar_id ?? null,
+    avatarId: isBundledAvatarId(api.avatar_id) ? api.avatar_id : null,
   };
 }
 
@@ -109,7 +111,7 @@ function toApiProfile(profile: UserProfile): ProfileUpdateRequest {
     body_goal_date: profile.bodyGoalDate,
     train_location: profile.trainLocation,
     favourite_exercises: profile.favouriteExercises,
-    avatar_id: profile.avatarId,
+    avatar_id: isBundledAvatarId(profile.avatarId) ? profile.avatarId : null,
   };
 }
 
@@ -127,7 +129,7 @@ function hydrateLocal(parsed: Partial<UserProfile>): UserProfile {
       ? parsed.favouriteExercises
       : [],
     username: parsed.username?.trim() ?? "",
-    avatarId: parsed.avatarId ?? null,
+    avatarId: isBundledAvatarId(parsed.avatarId) ? parsed.avatarId : null,
   };
 }
 
@@ -261,5 +263,6 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
       SYNC_MERGED_USER_KEY,
       SYNC_SKIP_LOCAL_UPLOAD_KEY,
     ]).catch(() => {});
+    useWorkoutStore.getState().clearActiveSession();
   },
 }));

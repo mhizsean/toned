@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Image } from "react-native";
 import { fonts, ColorScheme, primaryButtonLabelDark } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
 import { getAvatarInitial } from "../utils/profile";
-import { avatarImageSource } from "../data/profileAvatars";
+import { avatarImageSource, isBundledAvatarId } from "../data/profileAvatars";
 
 type Props = {
   name: string;
@@ -24,7 +24,7 @@ export default function ProfileAvatar({
   const s = useMemo(() => createStyles(colors, size), [colors, size]);
   const initial = getAvatarInitial(name, email);
   const [imageFailed, setImageFailed] = useState(false);
-  const showImage = Boolean(avatarId) && !imageFailed;
+  const showImage = isBundledAvatarId(avatarId) && !imageFailed;
 
   useEffect(() => {
     setImageFailed(false);

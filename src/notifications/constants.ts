@@ -36,6 +36,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
 export const NOTIFICATION_IDS = {
   endOfDay: "toned-end-of-day",
   sessionInactivity: "toned-session-inactivity",
+  sessionPaused: "toned-session-paused",
   restComplete: "toned-rest-complete",
   morningPlan: "toned-morning-plan",
   streakAtRisk: "toned-streak-at-risk",
@@ -48,7 +49,8 @@ export const LATEST_NUDGE_HOUR = 22;
 export const LATEST_NUDGE_MINUTE = 30;
 export const LATE_NUDGE_DELAY_MS = 15 * 60 * 1000;
 
-export const SESSION_INACTIVITY_MS = 5 * 60 * 1000;
+export const SESSION_INACTIVITY_MS = 15 * 60 * 1000;
+export const SESSION_PAUSED_MS = 30 * 60 * 1000;
 
 export const MORNING_PLAN_HOUR = 8;
 export const STREAK_RISK_HOUR = 9;

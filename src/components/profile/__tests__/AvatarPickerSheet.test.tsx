@@ -14,7 +14,7 @@ const TEST_SAFE_AREA = {
 jest.mock("../../../api/profile", () => ({
   listAvatars: jest.fn(async () => ({
     avatars: [
-      { id: "toned-avatar-01", url: "/profile/avatars/toned-avatar-01" },
+      { id: "toned-avatar-11", url: "/profile/avatars/toned-avatar-11" },
     ],
   })),
   getProfile: jest.fn(),
@@ -54,22 +54,22 @@ describe("AvatarPickerSheet", () => {
   it("lists catalogue portraits and reports a selection", () => {
     useProfileStore.setState({
       avatars: [
-        { id: "toned-avatar-01", url: "/profile/avatars/toned-avatar-01" },
+        { id: "toned-avatar-11", url: "/profile/avatars/toned-avatar-11" },
       ],
     });
     const { onSelect } = renderSheet();
 
-    fireEvent.press(screen.getByTestId("avatar-picker-toned-avatar-01"));
-    expect(onSelect).toHaveBeenCalledWith("toned-avatar-01");
+    fireEvent.press(screen.getByTestId("avatar-picker-toned-avatar-11"));
+    expect(onSelect).toHaveBeenCalledWith("toned-avatar-11");
   });
 
   it("can revert to initials", () => {
     useProfileStore.setState({
       avatars: [
-        { id: "toned-avatar-01", url: "/profile/avatars/toned-avatar-01" },
+        { id: "toned-avatar-11", url: "/profile/avatars/toned-avatar-11" },
       ],
     });
-    const { onSelect } = renderSheet({ selectedId: "toned-avatar-01" });
+    const { onSelect } = renderSheet({ selectedId: "toned-avatar-11" });
 
     fireEvent.press(screen.getByTestId("avatar-picker-initials"));
     expect(onSelect).toHaveBeenCalledWith(null);
