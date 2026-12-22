@@ -12,15 +12,24 @@ import type { WeekSessionRow } from "../../utils/buddy";
 type Props = {
   rows: WeekSessionRow[];
   updatedLabel: string;
+  highlighted?: boolean;
 };
 
-export default function BuddyWeekSessionsCard({ rows, updatedLabel }: Props) {
+export default function BuddyWeekSessionsCard({
+  rows,
+  updatedLabel,
+  highlighted = false,
+}: Props) {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
 
   return (
-    <View style={s.card} testID="buddy-week-sessions">
-      <Text style={s.title}>This Week's Sessions</Text>
+    <View
+      style={[s.card, highlighted && s.cardHighlighted]}
+      testID="buddy-week-sessions"
+    >
+      <Text style={s.title}>Leaderboard</Text>
+      <Text style={s.subtitle}>This week's sessions</Text>
       <View style={s.list}>
         {rows.map((row) => (
           <View
@@ -56,10 +65,19 @@ function createStyles(colors: ColorScheme) {
       borderColor: colors.border,
       padding: 18,
     },
+    cardHighlighted: {
+      borderColor: colors.amber,
+    },
     title: {
       fontFamily: fonts.bodySemi,
       fontSize: 16,
       color: colors.text,
+    },
+    subtitle: {
+      fontFamily: fonts.body,
+      fontSize: 12,
+      color: colors.subtext,
+      marginTop: 4,
       marginBottom: 14,
     },
     list: {

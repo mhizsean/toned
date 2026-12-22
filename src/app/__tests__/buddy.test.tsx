@@ -6,6 +6,7 @@ import {
   jest,
 } from "@jest/globals";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import React from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import {
@@ -153,6 +154,14 @@ const YOU_NUDGED_DAVE: BuddyActivityItem = {
   title: "You nudged Dave",
 };
 
+const DAVE_NUDGED_YOU: BuddyActivityItem = {
+  id: "nudge:dave-in",
+  section: "today",
+  timeLabel: "1:12 PM",
+  kind: "nudge",
+  title: "Dave nudged you",
+};
+
 const DAVE_SQUAT: BuddyHome["buddyRecords"][number] = {
   id: "buddy:dave:squat",
   owner: "buddy",
@@ -192,8 +201,9 @@ const alex: BuddyPerson = {
 };
 
 describe("BuddyScreen", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    await AsyncStorage.clear();
     useBuddyStore.getState().reset();
     useWorkoutStore.setState({ sessions: [] });
     useProfileStore.setState({
@@ -432,12 +442,64 @@ describe("BuddyScreen", () => {
     expect(screen.getByTestId("buddy-training-status")).toHaveTextContent(
       "○ Not started",
     );
-    expect(screen.getByText("This Week's Sessions")).toBeTruthy();
+    expect(screen.getByText("Leaderboard")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("buddy-view-leaderboard"));
+    expect(screen.getByTestId("buddy-week-sessions")).toBeTruthy();
     expect(screen.getByText("Alex's Records")).toBeTruthy();
     expect(screen.queryByTestId("buddy-invite")).toBeNull();
     expect(await useBuddyStore.getState().invite({ username: "davefitness" })).toBe(
       false,
     );
+  });
+
+  it("shows today's planned session before the buddy starts", async () => {
+    jest.mocked(getBuddy).mockResolvedValue({
+      status: "active",
+      person: dave,
+      inviteId: null,
+      declinedNotice: false,
+    });
+    jest.mocked(getBuddyHome).mockResolvedValue(
+      homeFor(dave, {
+        trainingStatus: "not_started",
+        sessionLabel: "Upper Body",
+      }),
+    );
+    renderBuddy();
+
+    await waitFor(() => screen.getByTestId("buddy-status-card"));
+    expect(screen.getByTestId("buddy-training-status")).toHaveTextContent(
+      "○ Not started",
+    );
+    expect(screen.getByText("Today · Upper Body")).toBeTruthy();
+  });
+
+  it("shows an in-app banner when the buddy nudged you", async () => {
+    jest.mocked(getBuddy).mockResolvedValue({
+      status: "active",
+      person: dave,
+      inviteId: null,
+      declinedNotice: false,
+    });
+    jest.mocked(getBuddyHome).mockResolvedValue(homeFor(dave));
+    jest.mocked(getBuddyActivity).mockResolvedValue({
+      items: [DAVE_NUDGED_YOU],
+    });
+    renderBuddy();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("buddy-incoming-nudge")).toBeTruthy();
+    });
+    expect(screen.getByText("Dave nudged you to train")).toBeTruthy();
+    expect(screen.getByTestId("buddy-activity-unseen")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("buddy-view-activity"));
+    await waitFor(() => {
+      expect(screen.getByText("Buddy Activity")).toBeTruthy();
+    });
+    fireEvent.press(screen.getByTestId("buddy-activity-close"));
+    expect(screen.queryByTestId("buddy-activity-unseen")).toBeNull();
+    expect(screen.getByTestId("buddy-incoming-nudge")).toBeTruthy();
   });
 
   it("shows in-progress status, nudges, activity, and reactions for Dave", async () => {

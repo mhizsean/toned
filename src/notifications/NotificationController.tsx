@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 import { router } from "expo-router";
 import { reportBuddyEodNudge } from "../api/buddy";
+import { useBuddyStore } from "../store/buddyStore";
 import { useProfileStore } from "../store/profileStore";
 import { useWorkoutStore } from "../store/workoutStore";
 import {
@@ -120,6 +121,9 @@ export default function NotificationController() {
       void syncSessionInactivityReminder(
         useWorkoutStore.getState().activeSession,
       );
+      if (useProfileStore.getState().isSignedIn) {
+        void useBuddyStore.getState().refresh();
+      }
     };
     const sub = AppState.addEventListener("change", onChange);
     return () => sub.remove();
@@ -128,6 +132,9 @@ export default function NotificationController() {
   useEffect(() => {
     const received = addNotificationReceivedListener((type) => {
       reportEndOfDayIfNeeded(type);
+      if (type === "buddy-nudge" && useProfileStore.getState().isSignedIn) {
+        void useBuddyStore.getState().refresh();
+      }
     });
     const sub = addNotificationResponseListener((type) => {
       reportEndOfDayIfNeeded(type);

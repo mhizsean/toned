@@ -6,8 +6,10 @@ import {
   buddyFirstName,
   buddyFrequencyLabel,
   buddyPrimaryGoalLabel,
+  buddyPlanMeta,
   buddyStatusLabel,
   buddyUtcDayKey,
+  incomingBuddyNudgesToday,
   canStartBuddyInvite,
   formatTimeAgo,
   isCurrentUserPerson,
@@ -59,6 +61,31 @@ describe("buddy helpers", () => {
     expect(buddyStatusLabel("in_progress")).toBe("In progress");
     expect(buddyStatusLabel("completed")).toBe("Completed today");
     expect(buddyStatusLabel("not_started")).toBe("Not started");
+    expect(buddyPlanMeta("not_started", "Upper Body", "")).toBe(
+      "Today · Upper Body",
+    );
+    expect(buddyPlanMeta("not_started", "Rest day", "")).toBe("Rest day today");
+    expect(buddyPlanMeta("in_progress", "Upper Body", "45 min ago")).toBe(
+      "Upper Body · 45 min ago",
+    );
+    expect(
+      incomingBuddyNudgesToday([
+        {
+          id: "nudge:1",
+          section: "today",
+          timeLabel: "5:00 PM",
+          kind: "nudge",
+          title: "Dave nudged you",
+        },
+        {
+          id: "nudge:2",
+          section: "today",
+          timeLabel: "4:00 PM",
+          kind: "nudge",
+          title: "You nudged Dave",
+        },
+      ]).map((item) => item.id),
+    ).toEqual(["nudge:1"]);
     expect(nextNudgeLabel(0)).toBe("Nudge 1/3");
     expect(nextNudgeLabel(2)).toBe("Nudge 3/3");
     expect(nextNudgeLabel(3)).toBe("Nudge 3/3");

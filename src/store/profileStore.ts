@@ -26,6 +26,7 @@ import {
   WorkoutFrequencyId,
 } from "../constants/onboarding";
 import type { HeightUnit, WeightUnit } from "../types/profile";
+import { useBuddyStore } from "./buddyStore";
 import { useWorkoutStore } from "./workoutStore";
 import {
   BUNDLED_AVATAR_OPTIONS,
@@ -264,5 +265,6 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
       SYNC_SKIP_LOCAL_UPLOAD_KEY,
     ]).catch(() => {});
     useWorkoutStore.getState().clearActiveSession();
+    useBuddyStore.getState().reset();
   },
 }));

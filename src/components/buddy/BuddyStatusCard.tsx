@@ -5,6 +5,7 @@ import { ColorScheme, fonts } from "../../constants/theme";
 import { useTheme } from "../../context/ThemeContext";
 import type { BuddyPerson, BuddyTrainingStatus } from "../../types/buddy";
 import {
+  buddyPlanMeta,
   buddyStatusEmoji,
   buddyStatusLabel,
   formatStreakBadge,
@@ -27,6 +28,8 @@ type Props = {
   onMore: () => void;
   onViewActivity: () => void;
   onViewLeaderboard: () => void;
+  incomingNudgeLabel?: string | null;
+  activityHasUnseen?: boolean;
 };
 
 export default function BuddyStatusCard({
@@ -42,11 +45,13 @@ export default function BuddyStatusCard({
   onMore,
   onViewActivity,
   onViewLeaderboard,
+  incomingNudgeLabel = null,
+  activityHasUnseen = false,
 }: Props) {
   const { colors } = useTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
   const handle = profileDisplayHandle(person);
-  const meta = [sessionLabel, updatedAgo].filter(Boolean).join(" · ");
+  const meta = buddyPlanMeta(trainingStatus, sessionLabel, updatedAgo);
   const statusColor =
     trainingStatus === "completed"
       ? colors.success
@@ -80,6 +85,12 @@ export default function BuddyStatusCard({
         {meta ? <Text style={s.meta}>{meta}</Text> : null}
       </View>
 
+      {incomingNudgeLabel ? (
+        <View style={s.nudgeBanner} testID="buddy-incoming-nudge">
+          <Text style={s.nudgeBannerText}>{incomingNudgeLabel}</Text>
+        </View>
+      ) : null}
+
       <View style={s.divider} />
 
       <View style={s.actions}>
@@ -107,7 +118,12 @@ export default function BuddyStatusCard({
           testID="buddy-view-activity"
           accessibilityRole="button"
         >
-          <Text style={s.link}>View Activity →</Text>
+          <View style={s.activityLink}>
+            <Text style={s.link}>View Activity →</Text>
+            {activityHasUnseen ? (
+              <View style={s.unseenDot} testID="buddy-activity-unseen" />
+            ) : null}
+          </View>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={onViewLeaderboard}
@@ -181,6 +197,18 @@ function createStyles(colors: ColorScheme) {
       flexShrink: 1,
       textAlign: "right",
     },
+    nudgeBanner: {
+      marginTop: 12,
+      backgroundColor: colors.amberDim,
+      borderRadius: 14,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+    },
+    nudgeBannerText: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 13,
+      color: colors.amber,
+    },
     divider: {
       height: StyleSheet.hairlineWidth,
       backgroundColor: colors.border,
@@ -206,6 +234,17 @@ function createStyles(colors: ColorScheme) {
       flexDirection: "row",
       justifyContent: "space-between",
       marginTop: 16,
+    },
+    activityLink: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    unseenDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.amber,
     },
     link: {
       fontFamily: fonts.bodySemi,

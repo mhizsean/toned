@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState, type ReactElement } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import {
   ActivityIndicator,
   Alert,
+  findNodeHandle,
   RefreshControlProps,
   ScrollView,
   StyleSheet,
@@ -19,6 +20,7 @@ import {
   buddyFirstName,
   buddyUtcDayKey,
   formatTimeAgo,
+  incomingBuddyNudgesToday,
   nudgesLeft,
   rankWeekSessions,
   recordsFromSessions,
@@ -55,6 +57,12 @@ export default function BuddyActiveView({
   const reactToRecord = useBuddyStore((state) => state.reactToRecord);
   const cheerActivity = useBuddyStore((state) => state.cheerActivity);
   const refreshActivity = useBuddyStore((state) => state.refreshActivity);
+  const markActivityNudgesSeen = useBuddyStore(
+    (state) => state.markActivityNudgesSeen,
+  );
+  const unseenActivityNudgeCount = useBuddyStore(
+    (state) => state.unseenActivityNudgeCount,
+  );
   const removeBuddy = useBuddyStore((state) => state.removeBuddy);
   const blockBuddy = useBuddyStore((state) => state.blockBuddy);
 
@@ -63,7 +71,12 @@ export default function BuddyActiveView({
   const [moreOpen, setMoreOpen] = useState(false);
   const [nudgeSent, setNudgeSent] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
+  const weekRef = useRef<View>(null);
   const weekOffset = useRef(0);
+  const [leaderboardHighlighted, setLeaderboardHighlighted] = useState(false);
+  const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const incomingNudges = incomingBuddyNudgesToday(activity);
+  const latestIncomingNudge = incomingNudges[0] ?? null;
 
   const sessions = useWorkoutStore((state) => state.sessions);
   const profileId = useProfileStore((state) => state.profile?.id);
@@ -124,8 +137,43 @@ export default function BuddyActiveView({
 
   const openActivity = () => {
     setActivityOpen(true);
-    void refreshActivity();
+    void refreshActivity().then(() => markActivityNudgesSeen());
   };
+
+  const scrollToLeaderboard = () => {
+    setLeaderboardHighlighted(true);
+    const scroll = scrollRef.current;
+    const week = weekRef.current;
+    const fallback = () => {
+      scroll?.scrollTo({
+        y: Math.max(0, weekOffset.current - 12),
+        animated: true,
+      });
+    };
+    const scrollNode = findNodeHandle(scroll);
+    if (week && scrollNode) {
+      week.measureLayout(
+        scrollNode,
+        (_x, y) => {
+          scroll?.scrollTo({ y: Math.max(0, y - 12), animated: true });
+        },
+        fallback,
+      );
+    } else {
+      fallback();
+    }
+    if (highlightTimer.current) clearTimeout(highlightTimer.current);
+    highlightTimer.current = setTimeout(
+      () => setLeaderboardHighlighted(false),
+      1600,
+    );
+  };
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimer.current) clearTimeout(highlightTimer.current);
+    };
+  }, []);
 
   const runPairingAction = (action: () => Promise<void>) => {
     void action().catch((error: unknown) => {
@@ -184,20 +232,27 @@ export default function BuddyActiveView({
           onNudge={handleNudge}
           onMore={() => setMoreOpen(true)}
           onViewActivity={openActivity}
-          onViewLeaderboard={() =>
-            scrollRef.current?.scrollTo({
-              y: weekOffset.current,
-              animated: true,
-            })
+          onViewLeaderboard={scrollToLeaderboard}
+          incomingNudgeLabel={
+            latestIncomingNudge
+              ? `${latestIncomingNudge.title} to train`
+              : null
           }
+          activityHasUnseen={unseenActivityNudgeCount > 0}
         />
 
         <View
+          ref={weekRef}
+          collapsable={false}
           onLayout={(event) => {
             weekOffset.current = event.nativeEvent.layout.y;
           }}
         >
-          <BuddyWeekSessionsCard rows={weekRows} updatedLabel={updatedLabel} />
+          <BuddyWeekSessionsCard
+            rows={weekRows}
+            updatedLabel={updatedLabel}
+            highlighted={leaderboardHighlighted}
+          />
         </View>
 
         <BuddyRecordsList

@@ -49,6 +49,7 @@ export default function BuddyScreen() {
     (state) => state.dismissDeclinedNotice,
   );
   const reset = useBuddyStore((state) => state.reset);
+  const markNudgesSeen = useBuddyStore((state) => state.markNudgesSeen);
   const [sheetMode, setSheetMode] = useState<BuddyInviteMode | null>(null);
 
   useFocusEffect(
@@ -57,8 +58,10 @@ export default function BuddyScreen() {
         reset();
         return;
       }
-      void refresh();
-    }, [isSignedIn, refresh, reset]),
+      void refresh().then(() => {
+        void markNudgesSeen();
+      });
+    }, [isSignedIn, markNudgesSeen, refresh, reset]),
   );
 
   const openSheet = (mode: BuddyInviteMode) => {

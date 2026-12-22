@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import {
   acceptBuddyInvite,
@@ -30,8 +31,38 @@ import type {
 import {
   buddyUtcDayKey,
   canStartBuddyInvite,
+  incomingBuddyNudgesToday,
   nudgesLeft,
 } from "../utils/buddy";
+
+const SEEN_NUDGES_KEY = "toned_seen_buddy_nudges";
+const VIEWED_ACTIVITY_NUDGES_KEY = "toned_viewed_buddy_activity_nudges";
+
+async function loadIdList(key: string): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(key);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+async function saveIdList(key: string, ids: string[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(key, JSON.stringify(ids));
+  } catch {
+    // Badge can return next launch if persistence fails.
+  }
+}
+
+function unseenCount(items: BuddyActivityItem[], seenIds: string[]): number {
+  const seen = new Set(seenIds);
+  return incomingBuddyNudgesToday(items).filter((item) => !seen.has(item.id))
+    .length;
+}
 
 function fromServer(state: BuddyState): Partial<BuddyStoreState> {
   const next: Partial<BuddyStoreState> = {
@@ -53,6 +84,8 @@ function fromServer(state: BuddyState): Partial<BuddyStoreState> {
     next.nudgeBusy = false;
     next.lastNudgeAt = null;
     next.activity = [];
+    next.unseenNudgeCount = 0;
+    next.unseenActivityNudgeCount = 0;
   }
   return next;
 }
@@ -107,6 +140,10 @@ export type BuddyStoreState = {
   nudgeBusy: boolean;
   lastNudgeAt: string | null;
   activity: BuddyActivityItem[];
+  seenNudgeIds: string[];
+  unseenNudgeCount: number;
+  viewedActivityNudgeIds: string[];
+  unseenActivityNudgeCount: number;
 };
 
 type BuddyStore = BuddyStoreState & {
@@ -127,6 +164,8 @@ type BuddyStore = BuddyStoreState & {
   sendNudge: () => Promise<boolean>;
   reactToRecord: (recordId: string, reaction: BuddyReaction) => Promise<void>;
   cheerActivity: (activityId: string) => Promise<void>;
+  markNudgesSeen: () => Promise<void>;
+  markActivityNudgesSeen: () => Promise<void>;
   reset: () => void;
 };
 
@@ -147,6 +186,10 @@ export const INITIAL_BUDDY_STATE: BuddyStoreState = {
   nudgeBusy: false,
   lastNudgeAt: null,
   activity: [],
+  seenNudgeIds: [],
+  unseenNudgeCount: 0,
+  viewedActivityNudgeIds: [],
+  unseenActivityNudgeCount: 0,
 };
 
 export const useBuddyStore = create<BuddyStore>((set, get) => ({
@@ -277,12 +320,30 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
 
   refreshActivity: async () => {
     if (get().status !== "active") {
-      set({ activity: [] });
+      set({
+        activity: [],
+        unseenNudgeCount: 0,
+        unseenActivityNudgeCount: 0,
+      });
       return;
     }
     try {
       const { items } = await getBuddyActivity();
-      set({ activity: items });
+      const seenNudgeIds =
+        get().seenNudgeIds.length > 0
+          ? get().seenNudgeIds
+          : await loadIdList(SEEN_NUDGES_KEY);
+      const viewedActivityNudgeIds =
+        get().viewedActivityNudgeIds.length > 0
+          ? get().viewedActivityNudgeIds
+          : await loadIdList(VIEWED_ACTIVITY_NUDGES_KEY);
+      set({
+        activity: items,
+        seenNudgeIds,
+        viewedActivityNudgeIds,
+        unseenNudgeCount: unseenCount(items, seenNudgeIds),
+        unseenActivityNudgeCount: unseenCount(items, viewedActivityNudgeIds),
+      });
     } catch {
       // Keep the last good feed if the request fails.
     }
@@ -397,6 +458,36 @@ export const useBuddyStore = create<BuddyStore>((set, get) => ({
       });
       throw error;
     }
+  },
+
+  markNudgesSeen: async () => {
+    const incomingIds = incomingBuddyNudgesToday(get().activity).map(
+      (item) => item.id,
+    );
+    if (incomingIds.length === 0) {
+      set({ unseenNudgeCount: 0 });
+      return;
+    }
+    const seenNudgeIds = Array.from(
+      new Set([...get().seenNudgeIds, ...incomingIds]),
+    );
+    set({ seenNudgeIds, unseenNudgeCount: 0 });
+    await saveIdList(SEEN_NUDGES_KEY, seenNudgeIds);
+  },
+
+  markActivityNudgesSeen: async () => {
+    const incomingIds = incomingBuddyNudgesToday(get().activity).map(
+      (item) => item.id,
+    );
+    if (incomingIds.length === 0) {
+      set({ unseenActivityNudgeCount: 0 });
+      return;
+    }
+    const viewedActivityNudgeIds = Array.from(
+      new Set([...get().viewedActivityNudgeIds, ...incomingIds]),
+    );
+    set({ viewedActivityNudgeIds, unseenActivityNudgeCount: 0 });
+    await saveIdList(VIEWED_ACTIVITY_NUDGES_KEY, viewedActivityNudgeIds);
   },
 
   reset: () => set({ ...INITIAL_BUDDY_STATE }),

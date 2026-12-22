@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   acceptBuddyInvite,
   blockBuddy,
@@ -121,6 +122,14 @@ const ALEX_NUDGE: BuddyActivityItem = {
   title: "You nudged Alex",
 };
 
+const ALEX_NUDGED_YOU: BuddyActivityItem = {
+  id: "nudge:in-1",
+  section: "today",
+  timeLabel: "1:12 PM",
+  kind: "nudge",
+  title: "Alex nudged you",
+};
+
 const ALEX_COMPLETED: BuddyActivityItem = {
   id: "completed:alex:today",
   section: "today",
@@ -141,7 +150,8 @@ const ALEX_SQUAT: BuddyRecord = {
 };
 
 describe("buddyStore", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
     useBuddyStore.getState().reset();
     jest.mocked(getBuddy).mockReset();
     jest.mocked(getBuddyHome).mockReset();
@@ -501,5 +511,22 @@ describe("buddyStore", () => {
     });
     useBuddyStore.getState().dismissDeclinedNotice();
     expect(useBuddyStore.getState().declinedNotice).toBe(false);
+  });
+
+  it("tracks unseen incoming nudges until they are viewed", async () => {
+    jest.mocked(getBuddy).mockResolvedValue(activeAlex());
+    jest.mocked(getBuddyActivity).mockResolvedValue({
+      items: [ALEX_NUDGED_YOU],
+    });
+    await useBuddyStore.getState().refresh();
+    expect(useBuddyStore.getState().unseenNudgeCount).toBe(1);
+    expect(useBuddyStore.getState().unseenActivityNudgeCount).toBe(1);
+
+    await useBuddyStore.getState().markNudgesSeen();
+    expect(useBuddyStore.getState().unseenNudgeCount).toBe(0);
+    expect(useBuddyStore.getState().unseenActivityNudgeCount).toBe(1);
+
+    await useBuddyStore.getState().markActivityNudgesSeen();
+    expect(useBuddyStore.getState().unseenActivityNudgeCount).toBe(0);
   });
 });

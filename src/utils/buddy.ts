@@ -5,6 +5,7 @@ import {
 } from "../constants/onboarding";
 import { DAILY_NUDGE_LIMIT } from "../constants/buddy";
 import type {
+  BuddyActivityItem,
   BuddyPerson,
   BuddyReaction,
   BuddyRecord,
@@ -116,6 +117,31 @@ export function buddyStatusLabel(status: BuddyTrainingStatus): string {
   if (status === "completed") return "Completed today";
   if (status === "in_progress") return "In progress";
   return "Not started";
+}
+
+export function buddyPlanMeta(
+  status: BuddyTrainingStatus,
+  sessionLabel: string,
+  updatedAgo: string,
+): string {
+  const plan = sessionLabel.trim();
+  if (!plan) return updatedAgo;
+  if (status === "not_started") {
+    return plan === "Rest day" ? "Rest day today" : `Today · ${plan}`;
+  }
+  return [plan, updatedAgo].filter(Boolean).join(" · ");
+}
+
+export function isIncomingBuddyNudge(item: BuddyActivityItem): boolean {
+  return item.kind === "nudge" && item.title.endsWith(" nudged you");
+}
+
+export function incomingBuddyNudgesToday(
+  items: BuddyActivityItem[],
+): BuddyActivityItem[] {
+  return items.filter(
+    (item) => item.section === "today" && isIncomingBuddyNudge(item),
+  );
 }
 
 export function buddyStatusEmoji(status: BuddyTrainingStatus): string {

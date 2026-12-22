@@ -17,6 +17,7 @@ import {
 import { fonts } from "../constants/theme";
 import { useWorkoutStore } from "../store/workoutStore";
 import { useSessionTemplateStore } from "../store/sessionTemplateStore";
+import { useBuddyStore } from "../store/buddyStore";
 import { useProfileStore } from "../store/profileStore";
 import { restoreSession } from "../api/auth";
 import { getRefreshToken } from "../api/tokenStorage";
@@ -81,6 +82,9 @@ function AppLayout() {
   const loadProfile = useProfileStore((state) => state.loadProfile);
   const signInLocal = useProfileStore((state) => state.signIn);
   const signOutLocal = useProfileStore((state) => state.signOut);
+  const isSignedIn = useProfileStore((state) => state.isSignedIn);
+  const unseenNudgeCount = useBuddyStore((state) => state.unseenNudgeCount);
+  const refreshBuddy = useBuddyStore((state) => state.refresh);
 
   useEffect(() => {
     if (!fontsLoaded) return;
@@ -123,6 +127,7 @@ function AppLayout() {
           }
           if (useProfileStore.getState().isSignedIn) {
             void pullSignedInCloudData();
+            void refreshBuddy();
           }
         })(),
         shouldShowWelcome(),
@@ -151,6 +156,14 @@ function AppLayout() {
     router.replace(pendingRoute);
     setPendingRoute(null);
   }, [showWelcome, pendingRoute]);
+
+  useEffect(() => {
+    if (!isSignedIn) {
+      useBuddyStore.getState().reset();
+      return;
+    }
+    void refreshBuddy();
+  }, [isSignedIn, refreshBuddy]);
 
   const handleWelcomeContinue = async (route: WelcomeRoute) => {
     await markWelcomeSeen();
@@ -286,6 +299,7 @@ function AppLayout() {
           options={{
             title: "BUDDY",
             tabBarButtonTestID: "tab-buddy",
+            tabBarBadge: unseenNudgeCount > 0 ? unseenNudgeCount : undefined,
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="people-outline" size={size} color={color} />
             ),
