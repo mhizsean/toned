@@ -37,6 +37,7 @@ import PreloadScreen, {
   PRELOAD_DURATION_MS,
 } from "../components/PreloadScreen";
 import WelcomeScreen from "../components/WelcomeScreen";
+import GetStartedTour from "../components/GetStartedTour";
 import ActiveSessionOverlay from "../components/ActiveSessionOverlay";
 import NotificationController from "../notifications/NotificationController";
 import {
@@ -44,6 +45,11 @@ import {
   shouldShowWelcome,
   WelcomeRoute,
 } from "../utils/welcome";
+import {
+  markGetStartedTourSeen,
+  shouldShowGetStartedTour,
+} from "../utils/getStartedTour";
+import type { GetStartedTourRoute } from "../content/getStartedTour";
 
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({
@@ -64,7 +70,10 @@ function AppLayout() {
   const [preloadDone, setPreloadDone] = useState(false);
   const [welcomeChecked, setWelcomeChecked] = useState(false);
   const [showWelcome, setShowWelcome] = useState(false);
-  const [pendingRoute, setPendingRoute] = useState<WelcomeRoute | null>(null);
+  const [showTour, setShowTour] = useState(false);
+  const [pendingRoute, setPendingRoute] = useState<
+    WelcomeRoute | GetStartedTourRoute | null
+  >(null);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const tabBarBottomInset = Math.max(insets.bottom, 12);
@@ -131,6 +140,7 @@ function AppLayout() {
           }
         })(),
         shouldShowWelcome(),
+        shouldShowGetStartedTour(),
       ] as const);
 
       await loadActiveSession();
@@ -140,7 +150,9 @@ function AppLayout() {
       void useProfileStore.getState().loadAvatars();
 
       const needsWelcome = results[7];
+      const needsTour = results[8];
       setShowWelcome(needsWelcome);
+      setShowTour(!needsWelcome && needsTour);
       setWelcomeChecked(true);
     })();
 
@@ -152,10 +164,10 @@ function AppLayout() {
   }, [fontsLoaded]);
 
   useEffect(() => {
-    if (showWelcome || !pendingRoute) return;
+    if (showWelcome || showTour || !pendingRoute) return;
     router.replace(pendingRoute);
     setPendingRoute(null);
-  }, [showWelcome, pendingRoute]);
+  }, [showWelcome, showTour, pendingRoute]);
 
   useEffect(() => {
     if (!isSignedIn) {
@@ -167,8 +179,20 @@ function AppLayout() {
 
   const handleWelcomeContinue = async (route: WelcomeRoute) => {
     await markWelcomeSeen();
+    const needsTour = await shouldShowGetStartedTour();
     setPendingRoute(route);
+    if (needsTour) setShowTour(true);
     setShowWelcome(false);
+  };
+
+  const handleTourFinish = async (route?: GetStartedTourRoute) => {
+    await markGetStartedTourSeen();
+    setShowTour(false);
+    if (route) {
+      setPendingRoute(route);
+      return;
+    }
+    setPendingRoute((current) => current ?? "/");
   };
 
   if (!fontsLoaded || !preloadDone || !welcomeChecked) {
@@ -177,6 +201,10 @@ function AppLayout() {
 
   if (showWelcome) {
     return <WelcomeScreen onContinue={handleWelcomeContinue} />;
+  }
+
+  if (showTour) {
+    return <GetStartedTour onFinish={handleTourFinish} />;
   }
 
   const tabBarShadow = Platform.select({
@@ -345,6 +373,13 @@ function AppLayout() {
         />
         <Tabs.Screen
           name="how-to-use"
+          options={{
+            href: null,
+            tabBarStyle: { display: "none" },
+          }}
+        />
+        <Tabs.Screen
+          name="get-started"
           options={{
             href: null,
             tabBarStyle: { display: "none" },

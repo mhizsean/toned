@@ -18,6 +18,7 @@ jest.mock("@expo/vector-icons", () => {
 jest.mock("expo-router", () => ({
   router: {
     back: jest.fn(),
+    push: jest.fn(),
     replace: jest.fn(),
     canGoBack: jest.fn(() => true),
   },
@@ -44,11 +45,20 @@ describe("HowToUseScreen", () => {
 
     expect(screen.getByText("HOW TO USE")).toBeTruthy();
     expect(screen.queryByText("ABOUT TONED")).toBeNull();
+    expect(screen.getByTestId("how-to-use-tour")).toBeTruthy();
     expect(screen.getByText("Build your library")).toBeTruthy();
     expect(screen.getByText("Reuse a session")).toBeTruthy();
     expect(screen.getByText("Add one training buddy")).toBeTruthy();
     expect(screen.getByText("Get support")).toBeTruthy();
     expect(screen.getByText("Log another workout")).toBeTruthy();
+  });
+
+  it("opens the get started tour", () => {
+    renderHowToUse();
+
+    fireEvent.press(screen.getByTestId("how-to-use-tour"));
+
+    expect(router.push).toHaveBeenCalledWith("/get-started");
   });
 
   it("goes back when the back button is pressed", () => {

@@ -1,6 +1,7 @@
-import { View, Text, StyleSheet, ScrollView } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
 import { useMemo } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { router } from "expo-router";
 import SettingsStackHeader from "../components/SettingsStackHeader";
 import { fonts, ColorScheme } from "../constants/theme";
 import { useTheme } from "../context/ThemeContext";
@@ -23,6 +24,17 @@ export default function HowToUseScreen() {
         contentContainerStyle={[s.scroll, { paddingBottom: tabBarInset }]}
         showsVerticalScrollIndicator={false}
       >
+        <TouchableOpacity
+          style={s.tourCard}
+          onPress={() => router.push("/get-started")}
+          testID="how-to-use-tour"
+          accessibilityRole="button"
+        >
+          <Text style={s.tourTitle}>Take the tour</Text>
+          <Text style={s.tourBody}>
+            A short walkthrough of Home, Plan, Sessions, and Buddy.
+          </Text>
+        </TouchableOpacity>
         {HOW_TO_USE_SECTIONS.map((section, sectionIndex) => (
           <View key={section.label}>
             <Text
@@ -76,6 +88,26 @@ function createStyles(colors: ColorScheme) {
     },
     sectionLabelFirst: {
       marginTop: 8,
+    },
+    tourCard: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      padding: 16,
+      marginTop: 8,
+    },
+    tourTitle: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: 14,
+      color: colors.text,
+      marginBottom: 4,
+    },
+    tourBody: {
+      fontFamily: fonts.body,
+      fontSize: 13,
+      color: colors.muted,
+      lineHeight: 20,
     },
     card: {
       backgroundColor: colors.surface,
